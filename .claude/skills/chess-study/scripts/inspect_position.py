@@ -176,6 +176,38 @@ def threatened_pieces(board: chess.Board) -> dict:
     return out
 
 
+def lined_up(board: chess.Board, sq: int) -> dict:
+    """Every piece of each side that bears on sq, in the order they can take part in an
+    exchange: direct attackers first, then pieces lined up behind them (batteries, x-rays)."""
+    b = board.copy(stack=False)
+    out = {"white": [], "black": []}
+    seen: set[int] = set()
+    behind = False
+    while True:
+        new = [s for s in chess.SquareSet(b.attackers_mask(chess.WHITE, sq) | b.attackers_mask(chess.BLACK, sq))
+               if s not in seen]
+        if not new:
+            return out
+        for s in new:
+            out[COLOR[board.piece_at(s).color].lower()].append(pdesc(board, s) + (" (behind)" if behind else ""))
+            seen.add(s)
+            b.remove_piece_at(s)
+        behind = True
+
+
+def contested(board: chess.Board) -> list[dict]:
+    """Attacked pieces (kings aside) with everything attacking and defending them."""
+    out = []
+    for sq, piece in sorted(board.piece_map().items()):
+        if piece.piece_type == chess.KING or not board.attackers(not piece.color, sq):
+            continue
+        sides = lined_up(board, sq)
+        own, opp = COLOR[piece.color].lower(), COLOR[not piece.color].lower()
+        out.append({"piece": pname(board, sq), "color": own,
+                    "attackers": sides[opp], "defenders": sides[own]})
+    return out
+
+
 RAYS = {chess.ROOK: [(1, 0), (-1, 0), (0, 1), (0, -1)],
         chess.BISHOP: [(1, 1), (1, -1), (-1, 1), (-1, -1)]}
 RAYS[chess.QUEEN] = RAYS[chess.ROOK] + RAYS[chess.BISHOP]
@@ -254,6 +286,7 @@ def inspect(board: chess.Board) -> dict:
         "king_safety": king_safety(board),
         "pawns": pawn_structure(board),
         "threatened": threatened_pieces(board),
+        "contested": contested(board),
         "pins_and_skewers": pins_and_skewers(board),
         "side_to_move_options": tactics_for_side_to_move(board),
     }
@@ -297,6 +330,13 @@ def print_text(d: dict) -> None:
     for c, t in d["threatened"].items():
         ep = [f"{x['piece']} (wins {x['wins']} via {fmt_list(x['by'])})" for x in t["en_prise"]]
         print(f"  {c.capitalize()}: en prise: {fmt_list(ep)}; loose (undefended): {fmt_list(t['loose'])}")
+    print("\nContested pieces (attackers vs defenders; 'behind' = lined up behind another piece):")
+    for x in d["contested"] or [{"piece": None}]:
+        if x["piece"] is None:
+            print("  none")
+            break
+        print(f"  {x['color'].capitalize()} {x['piece']}: {len(x['attackers'])} attacker(s) "
+              f"{fmt_list(x['attackers'])} vs {len(x['defenders'])} defender(s) {fmt_list(x['defenders'], '-')}")
     print("\nPins and skewers:")
     for p in d["pins_and_skewers"] or ["none"]:
         print(f"  {p}")

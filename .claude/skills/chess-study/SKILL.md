@@ -1,6 +1,6 @@
 ---
 name: chess-study
-description: Toolkit for studying chess games. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, or wants to see a chess position or diagram. Provides scripts that fetch games (and get Lichess server analysis for them), player profiles and whole game histories (with stats on results, openings and time trouble), analyse games and positions with a local Stockfish, list a position's tactical facts, query the opening explorer and endgame tablebase, and render positions as SVG, PNG, or HTML analysis sheets.
+description: Toolkit for studying chess games and coaching. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, wants to learn from their games or improve, asks about a position, or wants to see a chess position or diagram. Provides scripts that fetch games (and get Lichess server analysis for them), player profiles and whole game histories (with stats on results, openings and time trouble), analyse games and positions with a local Stockfish, list a position's tactical facts and name tactical motifs, query the opening explorer and endgame tablebase, and render positions as SVG, PNG, or HTML analysis sheets; plus a coaching guide for level-appropriate game reviews.
 ---
 
 # Chess study toolkit
@@ -12,11 +12,23 @@ All scripts live in `scripts/` next to this file and need Python 3.10+.
 engine tools need Stockfish (`install_stockfish.py`). `chesskit.py` is a shared
 module, not a tool.
 
-Position-based tools (`eval_position`, `inspect_position`, `tablebase`, `explorer`,
-`render_board`) share the same way of choosing a position: `--fen FEN`, or a PGN file
+Position-based tools (`eval_position`, `inspect_position`, `motifs`, `links`, `tablebase`,
+`explorer`, `render_board`) share the same way of choosing a position: `--fen FEN`, or a PGN file
 plus `--at` (`start`, `end`, `12w` / `12.` = after White's 12th move, `12b` / `12...`
 = after Black's 12th, or a ply number). `--line "Qh5 g6"` plays moves from there first,
-to look at a hypothetical position.
+to look at a hypothetical position; `pass` in a line passes the turn, which shows what the
+opponent threatens (`eval_position.py --at 21w --line pass`).
+
+## Coaching: `coach/`
+
+When the user wants to learn rather than just see (review a game of theirs, "what did I
+do wrong", "why is this move bad", patterns across their games, opening or opponent prep),
+read `coach/COACH.md` and follow it. It covers working out whose moves to focus on (or
+asking), choosing between full explanations and pointers to explore (or asking),
+pitching explanations to the user's level, picking and explaining key moments, links for
+every move discussed, and recording recurring weaknesses.
+`coach/themes.md` lists the themes to name, how to detect each, and the Lichess puzzle
+themes to train them.
 
 ## Network access
 
@@ -61,7 +73,12 @@ the list:
    for the concrete facts (hanging pieces, forks, pins, threats), `eval_position.py` to test
    the candidate moves and lines you want to talk about, `explorer.py --deviation` for the
    opening, and `tablebase.py` for endgames with 7 or fewer pieces.
+   `motifs.py` names the themes in the best line and in what was played.
 4. Show the moments with `render_board.py` (an HTML sheet for the user, PNGs for yourself).
+   When you mention a move in text, add its links from `links.py`.
+
+For a review aimed at the user's improvement, follow `coach/COACH.md` instead of stopping
+here.
 
 Never state an evaluation, a best move, or a tactic you have not checked with these
 tools. Engine output says *what*; `inspect_position` helps say *why*.
@@ -86,10 +103,10 @@ notice a pattern across games.
   `--me`) and to show the user's games from their side.
 - **`knowledge/machine.json`** holds the engine settings measured on this computer by
   `benchmark_engine.py`. The engine tools read it; don't edit it by hand.
-- **Markdown files for everything else**, one topic per file, e.g. `preferences.md`
-  (questions first or explanations first, visual or text), `repertoire.md`
-  (openings they play), `weaknesses.md` (recurring mistakes, with links to the
-  `games/<id>/` folders that show them).
+- **Markdown files for everything else**, one topic per file, e.g. `repertoire.md`
+  (openings they play), `weaknesses.md` and `strengths.md` (recurring patterns, with links
+  to the `games/<id>/` folders that show them), `preferences.md` (anything else about how
+  they like to work).
 - Keep entries short and dated. Correct or remove facts that turn out to be wrong rather
   than piling up contradictions.
 
@@ -287,7 +304,8 @@ python scripts/analyse_game.py <pgn> [--side white|black|me] [--all] [--depth 20
   `??` ≥ 15 win% points), move accuracy, and the engine's best line. Per side it reports
   accuracy (Lichess formula, approximated), ACPL, and judgment counts.
 - stdout lists the flagged moves (or all with `--all`) with an `--at` selector for each,
-  evals before and after, win% before and after, and the best line. `--side me` keeps only
+  evals before and after, win% before and after, time spent on the move and clock left
+  (from `[%clk]`), and the best line. `--side me` keeps only
   the user's moves, using the accounts in `knowledge/profile.json`.
 - `-o` writes an annotated PGN: `[%eval]` on every move, NAGs, a comment and the best line
   as a variation on flagged moves, with clocks and existing comments kept. `--json` writes
@@ -326,11 +344,48 @@ Computed exactly from the rules, so safe to quote:
 - pawns: passed, isolated, doubled, islands;
 - pieces en prise (the opponent wins material by capturing, by static exchange) and loose
   (undefended) pieces;
+- contested pieces: every attacked piece with its attackers and defenders, counting pieces
+  lined up behind others (doubled rooks, queen and bishop batteries);
 - absolute and relative pins, and skewers;
 - for the side to move: mate in one, checks, captures with exchange value, forks (and
   whether the forking piece is safe);
 - what the other side would threaten if it were its move: mate in one, winning captures,
   safe forks.
+
+### `scripts/motifs.py`: name the tactics in a line
+
+```
+python scripts/motifs.py <position> --best [PLIES] | --played [PLIES] | --line "Nxf6 c6 Nxe8+" [--json]
+```
+
+- Plays a line from the position and labels each move from the rules: check, double and
+  discovered check, fork, discovered attack, new pins and skewers, capture of an undefended
+  piece, recapture, removing a defender, interference, trapped piece, sacrifice, piece left
+  en prise, ignored mate threat, promotion, mate (back-rank, smothered).
+- From the rest of the line, on the move that starts the idea: deflection, attraction,
+  clearance, x-ray and in-between moves. These only show when the follow-up is in the line,
+  so give enough plies.
+- The moves: `--best` the engine's line (default 8 plies; material it gives is a
+  sacrifice), `--played` the next moves in the PGN (default 6), or `--line` your own.
+  Here `--line` is the line to label, not moves to play first.
+- Ends with the Lichess puzzle themes found and their training links.
+- `--best` on the position before a mistake shows what the user missed; `--played` shows
+  what went wrong. Labels are facts about the moves, not judgements: whether a "sacrifice"
+  works is the engine's call.
+
+### `scripts/links.py`: links for a move
+
+```
+python scripts/links.py <position> [--before] [--flip] [--json]
+```
+
+- `--before`: the position before the selected move, for the user to try to find it.
+
+- `game`: the game on its site at that move (Lichess games and studies: `#ply`, with
+  Lichess's analysis and clocks; Chess.com: the game page).
+- `board`: the bare position on the Lichess analysis board, to explore freely.
+- Orientation follows `meta.json`. With `--line`, the board is after the line and the
+  game link at the move before it.
 
 ### `scripts/explorer.py`: opening explorer
 
@@ -375,7 +430,8 @@ python scripts/render_board.py --spec sheet.json -o OUT.html
   - `.png`: one position. Uses cairosvg if installed, otherwise headless Chrome or Edge.
   - `.html`: one or more diagrams (repeat `--at`) in a self-contained page. Each card shows
     the move, Lichess eval and clock from the PGN, any PGN comment, your note, the FEN
-    with a copy button, and a link that opens the position in the Lichess analysis board.
+    with a copy button, a `Game ↗` link to the game at that move, and an `Analyse ↗` link
+    that opens the bare position in the Lichess analysis board.
 - Arrow and mark colors are `green`, `red`, `blue`, `yellow`. Arrows default to green and marks
   (circled squares) to red. The last move and checks are highlighted, and `[%cal]` / `[%csl]`
   arrows already in the PGN (e.g. from Lichess studies) are drawn too.

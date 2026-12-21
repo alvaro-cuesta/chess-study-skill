@@ -120,9 +120,26 @@ def analyse(game: chess.pgn.Game, limit: chess.engine.Limit, workers: int, threa
     return infos  # type: ignore[return-value]
 
 
+def time_control(game) -> tuple[float, float] | None:
+    """(base, increment) in seconds from the TimeControl header, if it's a clock game."""
+    tc = game.headers.get("TimeControl", "")
+    base, _, inc = tc.partition("+")
+    try:
+        return float(base), float(inc or 0)
+    except ValueError:
+        return None  # "-", "1/86400" (daily) ...
+
+
+def fmt_clock(seconds: float) -> str:
+    s = int(round(seconds))
+    return f"{s // 3600}:{s // 60 % 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
+
+
 def build_report(game, infos) -> dict:
     nodes = [game, *game.mainline()]
     start_color = game.board().turn
+    tc = time_control(game)
+    last_clock = {chess.WHITE: tc[0], chess.BLACK: tc[0]} if tc else {}
     white_wins = [win_percent(info["score"].white()) for info in infos]
     moves, accs = [], []
     for i in range(1, len(nodes)):
@@ -138,6 +155,10 @@ def build_report(game, infos) -> dict:
         best = best_pv[0] if best_pv else None
         j = judge(loss) if best is not None and best != node.move else None
         cp_loss = max(0, cp_of(before_info["score"].pov(mover)) - cp_of(after_info["score"].pov(mover)))
+        clock, spent = node.clock(), None
+        if clock is not None and last_clock.get(mover) is not None:
+            spent = round(max(0.0, last_clock[mover] + tc[1] - clock), 1)
+            last_clock[mover] = clock
         moves.append({
             "ply": board.ply() + 1,
             "at": selector(node),
@@ -156,7 +177,8 @@ def build_report(game, infos) -> dict:
             "best": board.san(best) if best else None,
             "best_line": line_san(board, best_pv, 10),
             "depth": before_info.get("depth"),
-            "clock": node.clock(),
+            "clock": clock,
+            "time_spent": spent,
         })
     sides = {}
     accuracy = game_accuracy(white_wins, accs, start_color)
@@ -218,6 +240,8 @@ def print_report(game, report: dict, engine_desc: str, side, show_all: bool) -> 
         mark = sym.get(m["judgment"], "")
         line = f"  [{m['at']:>4}] {m['label'] + mark:16} {m['eval_before']:>6} → {m['eval_after']:<6}"
         line += f" win {m['win_before']:5.1f}% → {m['win_after']:5.1f}%"
+        if m.get("time_spent") is not None:
+            line += f"  {m['time_spent']:>4.0f}s, {fmt_clock(m['clock'])} left"
         if m["judgment"] or show_all:
             if m["best"] and m["best"] != m["san"]:
                 line += f"  best {m['best']}: {m['best_line']}"
