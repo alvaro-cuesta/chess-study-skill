@@ -7,8 +7,8 @@ description: Toolkit for studying chess games. Use when the user shares a Liches
 
 A set of small, composable command-line tools for working with chess games.
 All scripts live in `scripts/` next to this file and need Python 3.10+.
-`fetch_game.py`, `fetch_user.py`, `player_games.py` and `install_stockfish.py` use only
-the standard library. The rest need python-chess (`python -m pip install --user chess`), and the
+`fetch_game.py`, `fetch_user.py`, `player_games.py`, `install_stockfish.py` and
+`check_network.py` use only the standard library. The rest need python-chess (`python -m pip install --user chess`), and the
 engine tools need Stockfish (`install_stockfish.py`). `chesskit.py` is a shared
 module, not a tool.
 
@@ -17,6 +17,32 @@ Position-based tools (`eval_position`, `inspect_position`, `tablebase`, `explore
 plus `--at` (`start`, `end`, `12w` / `12.` = after White's 12th move, `12b` / `12...`
 = after Black's 12th, or a ply number). `--line "Qh5 g6"` plays moves from there first,
 to look at a hypothetical position.
+
+## Network access
+
+The tools talk to these domains. Sandboxes such as Claude's code execution only reach
+domains the user has allowed, so a feature can fail just because its domain isn't on
+the list:
+
+| Feature | Domains |
+|---|---|
+| Lichess games, studies, broadcasts, players, histories, server analysis | `lichess.org` |
+| Opening explorer | `explorer.lichess.ovh` |
+| Endgame tablebase | `tablebase.lichess.ovh` |
+| Chess.com games, players, histories | `www.chess.com`, `api.chess.com` |
+| Installing Stockfish | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
+| Installing python-chess, if missing | `pypi.org`, `files.pythonhosted.org` |
+
+- When a tool fails with a network error or a "blocked" message (they mention
+  `check_network.py`), run `python scripts/check_network.py`. It probes every domain and
+  prints which features are blocked and the exact domains to allow. `--only explorer,tablebase`
+  checks just some features. In a sandboxed environment, running it once at the start of a
+  session avoids surprises.
+- Then tell the user which domains to add and what each one unlocks, and that they're
+  added in their environment's network allowlist (in Claude apps, the code execution
+  settings). Ask them to tell you when it's done, and re-run the check.
+- Don't work around a block: no mirrors, other hosts or proxies. Carry on with what works
+  (e.g. local Stockfish analysis without the explorer) and say what is missing.
 
 ## How to study a game
 

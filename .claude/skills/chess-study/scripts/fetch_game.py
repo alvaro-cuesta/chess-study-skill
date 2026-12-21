@@ -57,6 +57,27 @@ def lichess_token() -> str | None:
         return None
 
 
+def blocked_hint(url: str) -> str:
+    """Advice for network failures that may come from a sandbox's domain allowlist."""
+    host = urllib.parse.urlparse(url).hostname or url
+    return (f"; if this runs in a sandbox with a network allowlist (e.g. Claude's code "
+            f"execution), {host} may need to be allowed: run check_network.py to see every "
+            f"domain the skill needs")
+
+
+def proxy_denied(e: urllib.error.HTTPError) -> bool:
+    """True if a 403 came from an egress proxy rather than the site itself."""
+    if e.code != 403:
+        return False
+    if any(h.lower().startswith("x-deny") for h in (e.headers or {}).keys()):
+        return True
+    try:
+        body = e.read(2000).decode("utf-8", "replace").lower()
+    except Exception:
+        return False
+    return any(w in body for w in ("allowlist", "not allowed", "host_not_allowed", "egress", "proxy"))
+
+
 def _fallback_ca_bundles() -> list[str]:
     """CA bundles to try when the system store can't verify a server.
 
@@ -121,9 +142,11 @@ def http_get(url: str, accept: str | None = None, retries: int = 2,
                                  "in $LICHESS_TOKEN or .secrets/lichess_token") from None
             if e.code == 404:
                 raise FetchError(f"not found (404): {url}") from None
+            if proxy_denied(e):
+                raise FetchError(f"blocked (HTTP 403 from a proxy) for {url}{blocked_hint(url)}") from None
             raise FetchError(f"HTTP {e.code} for {url}") from None
         except urllib.error.URLError as e:
-            raise FetchError(f"network error for {url}: {e.reason}") from None
+            raise FetchError(f"network error for {url}: {e.reason}{blocked_hint(url)}") from None
     raise FetchError(f"giving up on {url}")
 
 

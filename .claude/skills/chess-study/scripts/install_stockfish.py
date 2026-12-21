@@ -28,12 +28,13 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fetch_game import USER_AGENT, FetchError, _urlopen, http_get_json  # noqa: E402
+from fetch_game import USER_AGENT, FetchError, _urlopen, blocked_hint, http_get_json  # noqa: E402
 
 REPO = "official-stockfish/Stockfish"
 DEFAULT_DEST = Path(".engines") / "stockfish"
@@ -97,7 +98,13 @@ def get_release(tag: str | None) -> dict:
 
 def download(url: str, to: Path) -> None:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with _urlopen(req) as resp, open(to, "wb") as f:
+    try:
+        resp = _urlopen(req)
+    except urllib.error.URLError as e:
+        # GitHub redirects release downloads to release-assets.githubusercontent.com.
+        raise FetchError(f"download failed for {url}: {getattr(e, 'reason', e)}"
+                         f"{blocked_hint(url)} (github.com and release-assets.githubusercontent.com)") from None
+    with resp, open(to, "wb") as f:
         total = int(resp.headers.get("Content-Length") or 0)
         done = 0
         while chunk := resp.read(1 << 20):
