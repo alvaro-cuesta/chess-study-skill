@@ -1,0 +1,388 @@
+"""Shared helpers for the chess-study scripts (not a command-line tool).
+
+- PGN loading and move selectors (start, end, 12w, 12b, 12..., ply numbers)
+- Picking a position from --fen / PGN --at command-line arguments
+- Engine startup (local Stockfish) and score formatting
+- Lichess win% / accuracy maths
+- Profile lookups (which side the user played) and the Lichess API token
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import math
+import os
+import re
+import sys
+from pathlib import Path
+
+try:
+    import chess
+    import chess.engine
+    import chess.pgn
+except ImportError:
+    sys.exit("error: python-chess is required: python -m pip install --user chess")
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+
+class ChessError(Exception):
+    pass
+
+
+PIECE_VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5,
+                chess.QUEEN: 9, chess.KING: 100}
+PIECE_NAMES = {chess.PAWN: "pawn", chess.KNIGHT: "knight", chess.BISHOP: "bishop",
+               chess.ROOK: "rook", chess.QUEEN: "queen", chess.KING: "king"}
+
+
+# --------------------------------------------------------------------------- PGN and selectors
+
+def load_game(pgn_path: str, index: int = 1) -> chess.pgn.Game:
+    if pgn_path == "-":
+        text = sys.stdin.read()
+    else:
+        try:
+            text = Path(pgn_path).read_text(encoding="utf-8-sig")
+        except OSError as e:
+            raise ChessError(f"cannot read {pgn_path}: {e.strerror}") from None
+    stream = io.StringIO(text)
+    game = None
+    for _ in range(index):
+        game = chess.pgn.read_game(stream)
+        if game is None:
+            raise ChessError(f"{pgn_path} has fewer than {index} game(s)")
+    if game.errors:
+        print(f"warning: PGN problems in game {index}: {game.errors[0]}", file=sys.stderr)
+    return game
+
+
+def find_node(game: chess.pgn.Game, at: str) -> chess.pgn.GameNode:
+    nodes = [game, *game.mainline()]
+    at = at.strip().lower()
+    if at == "start":
+        return nodes[0]
+    if at == "end":
+        return nodes[-1]
+    if at.isdigit():
+        ply = int(at)
+        start_ply = game.board().ply()
+        idx = ply - start_ply
+        if not 0 <= idx < len(nodes):
+            raise ChessError(f"ply {ply} is outside the game (plies {start_ply}..{start_ply + len(nodes) - 1})")
+        return nodes[idx]
+    m = re.fullmatch(r"(\d+)\s*(w|white|b|black|\.\.\.|\.)", at)
+    if not m:
+        raise ChessError(f"bad move selector {at!r} (try 12w, 12b, 12..., 31, start, end)")
+    num = int(m.group(1))
+    color = chess.WHITE if m.group(2) in ("w", "white", ".") else chess.BLACK
+    for node in nodes[1:]:
+        before = node.parent.board()
+        if before.fullmove_number == num and before.turn == color:
+            return node
+    side = "White" if color else "Black"
+    raise ChessError(f"{side} has no move {num} in this game")
+
+
+def selector(node: chess.pgn.GameNode) -> str:
+    """The --at selector for the position after this node's move, e.g. '23b'."""
+    if node.move is None:
+        return "start"
+    before = node.parent.board()
+    return f"{before.fullmove_number}{'w' if before.turn == chess.WHITE else 'b'}"
+
+
+def move_label(board_before: chess.Board, move: chess.Move) -> str:
+    """'23. Nf3' or '23... Nxe4'."""
+    sep = "." if board_before.turn == chess.WHITE else "..."
+    return f"{board_before.fullmove_number}{sep} {board_before.san(move)}"
+
+
+def line_san(board: chess.Board, moves: list[chess.Move], limit: int | None = None) -> str:
+    """Numbered SAN for a line starting at board, e.g. '23... Nd5 24. Qe2 Nf4'."""
+    if limit is not None:
+        moves = moves[:limit]
+    if not moves:
+        return ""
+    return board.variation_san(moves)
+
+
+# --------------------------------------------------------------------------- positions from CLI
+
+def add_position_args(ap: argparse.ArgumentParser, default_at: str = "end") -> None:
+    ap.add_argument("pgn", nargs="?", help="PGN file ('-' for stdin)")
+    ap.add_argument("--fen", help="use this FEN instead of a PGN position")
+    ap.add_argument("--game", type=int, default=1, help="which game in a multi-game PGN (1-based)")
+    ap.add_argument("--at", default=default_at,
+                    help=f"move selector in the PGN: start, end, 12w, 12b, 12..., or a ply number "
+                         f"(default {default_at})")
+    ap.add_argument("--line", help="moves to play from the chosen position first (SAN or UCI, "
+                                   "space or comma separated), e.g. 'Qh5 g6 Qxe5+'")
+
+
+def resolve_position(opts) -> tuple[chess.Board, chess.pgn.GameNode | None, chess.pgn.Game | None]:
+    game = node = None
+    if opts.fen:
+        try:
+            board = chess.Board(opts.fen)
+        except ValueError as e:
+            raise ChessError(f"bad FEN: {e}") from None
+        if not board.is_valid():
+            problems = [f.name.lower() for f in chess.Status if f and f in board.status()]
+            raise ChessError(f"illegal position: {', '.join(problems)}")
+    elif opts.pgn:
+        game = load_game(opts.pgn, opts.game)
+        node = find_node(game, opts.at)
+        board = node.board()
+    else:
+        raise ChessError("give a PGN file or --fen")
+    if getattr(opts, "line", None):
+        board = play_line(board, opts.line)
+    return board, node, game
+
+
+def play_line(board: chess.Board, line: str) -> chess.Board:
+    board = board.copy()
+    for tok in re.split(r"[,\s]+", line.strip()):
+        tok = re.sub(r"^\d+\.+", "", tok)
+        if not tok:
+            continue
+        board.push(parse_move(board, tok))
+    return board
+
+
+def parse_move(board: chess.Board, tok: str) -> chess.Move:
+    try:
+        return board.parse_san(tok)
+    except ValueError:
+        pass
+    try:
+        m = chess.Move.from_uci(tok.lower())
+        if m in board.legal_moves:
+            return m
+    except ValueError:
+        pass
+    raise ChessError(f"illegal or unreadable move {tok!r} in {board.fen()}")
+
+
+# --------------------------------------------------------------------------- engine
+
+MACHINE_FILE = Path("knowledge") / "machine.json"
+
+
+def installed_engine() -> dict:
+    """{'name', 'tag', ...} of the local Stockfish (from .engines/stockfish/engine.json)."""
+    from install_stockfish import DEFAULT_DEST, find_stockfish, installed_info
+    if not find_stockfish():
+        raise ChessError("Stockfish not found: run scripts/install_stockfish.py first")
+    return installed_info(DEFAULT_DEST) or {"name": "stockfish", "tag": None}
+
+
+_warned = False
+
+
+def engine_settings() -> dict:
+    """Benchmarked settings for this computer and engine, or conservative defaults.
+
+    Returns {"analysis_workers", "analysis_threads", "single_threads", "benchmarked"}.
+    """
+    global _warned
+    logical = os.cpu_count() or 2
+    defaults = {"analysis_workers": max(1, logical // 2), "analysis_threads": 1,
+                "single_threads": max(1, logical // 2), "benchmarked": False}
+    try:
+        data = json.loads(MACHINE_FILE.read_text(encoding="utf-8"))
+        engine = installed_engine()
+        if data.get("engine_tag") == engine.get("tag") and data.get("logical_cpus") == logical:
+            return {"analysis_workers": data["analysis"]["workers"],
+                    "analysis_threads": data["analysis"]["threads"],
+                    "single_threads": data["single"]["threads"], "benchmarked": True}
+        reason = "it was made for a different engine or CPU"
+    except (OSError, ValueError, KeyError, ChessError):
+        reason = "there is none"
+    if not _warned:
+        print(f"note: using default engine settings because {reason} in {MACHINE_FILE}; "
+              "run scripts/benchmark_engine.py to tune them for this computer", file=sys.stderr)
+        _warned = True
+    return defaults
+
+
+def open_engine(threads: int | None = None, hash_mb: int = 256) -> chess.engine.SimpleEngine:
+    """Start Stockfish. threads=None uses the benchmarked single-position setting."""
+    from install_stockfish import find_stockfish
+    path = find_stockfish()
+    if not path:
+        raise ChessError("Stockfish not found: run scripts/install_stockfish.py first")
+    engine = chess.engine.SimpleEngine.popen_uci(path)
+    threads = threads or engine_settings()["single_threads"]
+    engine.configure({"Threads": threads, "Hash": hash_mb})
+    return engine
+
+
+def open_engines(n: int, threads: int, hash_mb: int) -> list[chess.engine.SimpleEngine]:
+    """Start n engines in parallel (each loads its network, which takes a moment)."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=n) as pool:
+        return list(pool.map(lambda _: open_engine(threads, hash_mb), range(n)))
+
+
+def add_engine_args(ap: argparse.ArgumentParser, depth: int | None = None,
+                    movetime: float | None = None, threads: bool = True, hash_mb: int = 256) -> None:
+    """Search limit flags. Give the tool's default as either depth or movetime."""
+    dflt = f"default {depth}" if depth else "default: time-limited"
+    ap.add_argument("--depth", type=int, default=None, help=f"search depth ({dflt})")
+    ap.add_argument("--movetime", type=float,
+                    help=f"seconds per position{f' (default {movetime})' if movetime else ''}")
+    if threads:
+        ap.add_argument("--threads", type=int,
+                        help="engine threads (default: from knowledge/machine.json, see benchmark_engine.py)")
+    ap.add_argument("--hash", type=int, default=hash_mb,
+                    help=f"engine hash in MB{' per engine' if not threads else ''} (default {hash_mb})")
+    ap.set_defaults(default_depth=depth, default_movetime=movetime)
+
+
+def engine_limit(opts) -> chess.engine.Limit:
+    if opts.depth:
+        return chess.engine.Limit(depth=opts.depth)
+    if opts.movetime:
+        return chess.engine.Limit(time=opts.movetime)
+    if opts.default_movetime:
+        return chess.engine.Limit(time=opts.default_movetime)
+    return chess.engine.Limit(depth=opts.default_depth)
+
+
+def limit_desc(limit: chess.engine.Limit) -> str:
+    return f"{limit.time:g}s" if limit.time else f"depth {limit.depth}"
+
+
+def engine_name(engine: chess.engine.SimpleEngine) -> str:
+    return engine.id.get("name", "engine")
+
+
+def fmt_score(score: chess.engine.Score) -> str:
+    """Format a score from one side's point of view: '+0.35', '-1.20', '#3', '#-2'."""
+    if score.is_mate():
+        m = score.mate()
+        return f"#{m}" if m else "#0"
+    return f"{score.score() / 100:+.2f}"
+
+
+def fmt_pov(pov: chess.engine.PovScore) -> str:
+    """White's point of view, as Lichess shows it."""
+    return fmt_score(pov.white())
+
+
+# --------------------------------------------------------------------------- Lichess maths
+# Ported from lila (modules/analyse, AccuracyPercent / WinPercent / Advice).
+
+def cp_of(score: chess.engine.Score) -> int:
+    """Centipawns clamped to +-1000; mates count as +-1000."""
+    if score.is_mate():
+        m = score.mate()
+        return 1000 if (m is not None and m > 0) else -1000
+    return max(-1000, min(1000, score.score()))
+
+
+def win_percent(score: chess.engine.Score) -> float:
+    cp = cp_of(score)
+    return 50 + 50 * (2 / (1 + math.exp(-0.00368208 * cp)) - 1)
+
+
+def move_accuracy(win_before: float, win_after: float) -> float:
+    """Accuracy of one move from the mover's win% before and after (Lichess formula)."""
+    diff = max(0.0, win_before - win_after)
+    raw = 103.1668100711649 * math.exp(-0.04354415386753951 * diff) - 3.166924740191411
+    return max(0.0, min(100.0, raw + 1))  # lila adds a 1-point uncertainty bonus
+
+
+JUDGMENTS = [(15.0, "blunder", "??", chess.pgn.NAG_BLUNDER),
+             (10.0, "mistake", "?", chess.pgn.NAG_MISTAKE),
+             (5.0, "inaccuracy", "?!", chess.pgn.NAG_DUBIOUS_MOVE)]
+
+
+def judge(win_loss: float) -> tuple[str, str, int] | None:
+    """Lichess thresholds: a drop of 0.1/0.2/0.3 in winning chances = 5/10/15 win% points."""
+    for threshold, name, symbol, nag in JUDGMENTS:
+        if win_loss >= threshold:
+            return name, symbol, nag
+    return None
+
+
+def game_accuracy(white_wins: list[float], move_accs: list[float], start_color: chess.Color) -> dict:
+    """Per-side game accuracy, as Lichess computes it.
+
+    white_wins: White's win% for every position (initial + after each move).
+    move_accs:  accuracy of each move, in game order.
+    """
+    import statistics
+    n = len(white_wins)
+    if len(move_accs) == 0:
+        return {}
+    window = max(2, min(8, n // 10))
+    windows = [white_wins[:window]] * max(0, min(window, n) - 2)
+    windows += [white_wins[i:i + window] for i in range(0, max(1, n - window + 1))]
+    weights = [max(0.5, min(12.0, statistics.pstdev(w) if len(w) > 1 else 0.5)) for w in windows]
+    result = {}
+    for color in (chess.WHITE, chess.BLACK):
+        pairs = [(acc, weights[i] if i < len(weights) else 0.5)
+                 for i, acc in enumerate(move_accs)
+                 if (i % 2 == 0) == (color == start_color)]
+        if not pairs:
+            continue
+        wmean = sum(a * w for a, w in pairs) / sum(w for _, w in pairs)
+        hmean = len(pairs) / sum(1 / max(a, 0.01) for a, _ in pairs)
+        result["white" if color else "black"] = round((wmean + hmean) / 2, 1)
+    return result
+
+
+# --------------------------------------------------------------------------- profile and secrets
+
+def load_profile(path: str = os.path.join("knowledge", "profile.json")) -> dict:
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def user_color(game: chess.pgn.Game, profile: dict | None = None) -> chess.Color | None:
+    """Which side the user played, from the accounts in knowledge/profile.json."""
+    profile = profile if profile is not None else load_profile()
+    names = {n.lower() for n in (profile.get("accounts") or {}).values() if n}
+    white = game.headers.get("White", "").lower()
+    black = game.headers.get("Black", "").lower()
+    if white in names and black not in names:
+        return chess.WHITE
+    if black in names and white not in names:
+        return chess.BLACK
+    return None
+
+
+def parse_side(side: str | None, game: chess.pgn.Game | None) -> chess.Color | None:
+    """'white' / 'black' / 'me' (from the profile) / None for both."""
+    if not side or side == "both":
+        return None
+    if side == "white":
+        return chess.WHITE
+    if side == "black":
+        return chess.BLACK
+    if side == "me":
+        if game is None:
+            raise ChessError("--side me needs a PGN")
+        c = user_color(game)
+        if c is None:
+            raise ChessError("can't tell which side you played: neither player matches "
+                             "the accounts in knowledge/profile.json")
+        return c
+    raise ChessError(f"bad side {side!r}")
+
+
+def lichess_token() -> str | None:
+    tok = os.environ.get("LICHESS_TOKEN")
+    if tok:
+        return tok.strip()
+    p = Path(".secrets") / "lichess_token"
+    if p.exists():
+        return p.read_text(encoding="utf-8").strip() or None
+    return None
