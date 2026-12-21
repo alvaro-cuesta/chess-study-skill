@@ -48,12 +48,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chesskit import ChessError, find_node, load_game  # noqa: E402  (exits if python-chess is missing)
+from links import analysis_link, game_link, game_meta  # noqa: E402
 
 import chess  # noqa: E402
 import chess.pgn  # noqa: E402
@@ -90,6 +90,8 @@ class Diagram:
     comment: str = ""      # PGN comment at this move (annotations stripped)
     eval: str = ""
     clock: str = ""
+    ply: int | None = None # position in the game, if it comes from one
+    game_url: str = ""     # the game at this move on its site
 
 
 # --------------------------------------------------------------------------- parsing helpers
@@ -151,7 +153,7 @@ def clean_comment(node: chess.pgn.GameNode) -> str:
 
 
 def diagram_from_node(node: chess.pgn.GameNode) -> Diagram:
-    d = Diagram(board=node.board())
+    d = Diagram(board=node.board(), ply=node.ply())
     if node.move is not None:
         before = node.parent.board()
         d.lastmove = node.move
@@ -191,17 +193,6 @@ def build_diagram(item: dict, game: chess.pgn.Game | None) -> Diagram:
     d.heading = item.get("title", "")
     d.note = item.get("note", "")
     return d
-
-
-def meta_orientation(pgn_path: str | None) -> str | None:
-    """Orientation saved by fetch_game.py --into (meta.json next to the PGN), if any."""
-    if not pgn_path or pgn_path == "-":
-        return None
-    meta = Path(pgn_path).parent / "meta.json"
-    try:
-        return json.loads(meta.read_text(encoding="utf-8")).get("orientation")
-    except (OSError, ValueError):
-        return None
 
 
 def board_svg(d: Diagram, orientation: bool, size: int | None, coords: bool) -> str:
@@ -261,12 +252,6 @@ def write_png(svg: str, out: Path, size: int) -> None:
         if not dst.exists():
             raise RenderError(f"headless browser failed to render PNG: {r.stderr.strip()[-300:]}")
         shutil.copyfile(dst, out)
-
-
-def lichess_link(board: chess.Board, orientation: bool) -> str:
-    fen = board.fen().replace(" ", "_")
-    color = "white" if orientation else "black"
-    return f"https://lichess.org/analysis/standard/{urllib.parse.quote(fen, safe='/_-')}?color={color}"
 
 
 def game_summary(game: chess.pgn.Game | None) -> str:
@@ -360,6 +345,8 @@ def card_html(d: Diagram, orientation: bool, coords: bool) -> str:
     note = f'<p class="note">{e(d.note)}</p>' if d.note else ""
     comment = f'<p class="comment">{e(d.comment)}</p>' if d.comment else ""
     fen = d.board.fen()
+    game_a = (f'<a href="{e(d.game_url)}" target="_blank" rel="noopener" '
+              f'title="The game at this move">Game ↗</a>' if d.game_url else "")
     return f"""<section class="card">
   {head}{move}
   <div class="board">{board_svg(d, orientation, None, coords)}</div>
@@ -367,7 +354,8 @@ def card_html(d: Diagram, orientation: bool, coords: bool) -> str:
   {note}{comment}
   <div class="fen"><code title="{e(fen)}">{e(fen)}</code>
     <button data-fen="{e(fen)}">Copy FEN</button>
-    <a href="{e(lichess_link(d.board, orientation))}" target="_blank" rel="noopener">Analyse ↗</a></div>
+    {game_a}<a href="{e(analysis_link(d.board, orientation))}" target="_blank" rel="noopener"
+       title="This position alone on the Lichess analysis board">Analyse ↗</a></div>
 </section>"""
 
 
@@ -438,13 +426,17 @@ def main(argv: list[str] | None = None) -> int:
             raise RenderError("give a PGN file, --fen, or --spec")
         diagrams = [build_diagram(it, game) for it in items]
 
+        meta = game_meta(pgn_path)
         orient_name = "black" if opts.flip else (opts.orientation or spec.get("orientation")
-                                                 or meta_orientation(pgn_path) or "white")
+                                                 or meta.get("orientation") or "white")
         if orient_name == "auto":
             orientation = diagrams[0].board.turn
         else:
             orientation = chess.WHITE if orient_name == "white" else chess.BLACK
         coords = not opts.no_coords
+        for d in diagrams:
+            if d.ply is not None:
+                d.game_url = game_link(game, d.ply, orientation, meta.get("url")) or ""
 
         out = Path(opts.out)
         ext = out.suffix.lower()

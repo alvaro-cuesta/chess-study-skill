@@ -145,10 +145,17 @@ def resolve_position(opts) -> tuple[chess.Board, chess.pgn.GameNode | None, ches
 
 
 def play_line(board: chess.Board, line: str) -> chess.Board:
+    """Play a line of moves. "pass" (or "--") passes the turn, to see the opponent's threat."""
     board = board.copy()
     for tok in re.split(r"[,\s]+", line.strip()):
         tok = re.sub(r"^\d+\.+", "", tok)
         if not tok:
+            continue
+        if tok in ("--", "pass"):
+            if board.is_check():
+                raise ChessError(f"can't pass while in check: {board.fen()}")
+            board.push(chess.Move.null())
+            board = chess.Board(board.fen())  # engines don't accept null moves in a move list
             continue
         board.push(parse_move(board, tok))
     return board

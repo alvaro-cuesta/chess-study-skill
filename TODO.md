@@ -1,12 +1,5 @@
-- Actual analysis and coaching skills
-  - Setting to favor questioning first
-  - Choose between favoring visual or textual
-  - Themes
-    - Motif detection (fork, pin, skewer, back rank, discovered attack) from engine PV + position checks
-  - Player profile (accounts + ratings done: fetch_user.py → knowledge/profile.json)
-    - ~~Orient boards to my side~~ (done: meta.json orientation), focus analysis on my moves (analyse_game.py --side me)
-    - Pitch explanations to my level
-  - Keep settings in a file in the skill instead of asking each time
+- Try the coaching flow on real games and tune COACH.md
+- Explicitly instruct the skill to be self-healing
 - Allow to render position with additional info like clocks, sidebar with moves, evaluation bar, taken pieces... like on an online board
 - Interactive board so you can play me and explain at the same time
   - Maybe also make it Claude-chat ready
