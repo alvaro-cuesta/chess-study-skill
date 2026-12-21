@@ -1,6 +1,6 @@
 ---
 name: chess-study
-description: Toolkit for studying chess games. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, or wants to see a chess position or diagram. Provides scripts that fetch games, player profiles and whole game histories (with stats on results, openings and time trouble), analyse games and positions with a local Stockfish, list a position's tactical facts, query the opening explorer and endgame tablebase, and render positions as SVG, PNG, or HTML analysis sheets.
+description: Toolkit for studying chess games. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, or wants to see a chess position or diagram. Provides scripts that fetch games (and get Lichess server analysis for them), player profiles and whole game histories (with stats on results, openings and time trouble), analyse games and positions with a local Stockfish, list a position's tactical facts, query the opening explorer and endgame tablebase, and render positions as SVG, PNG, or HTML analysis sheets.
 ---
 
 # Chess study toolkit
@@ -21,6 +21,14 @@ to look at a hypothetical position.
 ## How to study a game
 
 1. Fetch it into its folder: `fetch_game.py --into games <link>`.
+   - **Lichess game without server analysis** (`meta.json` has `"has_evals": false`): by
+     default, get Lichess's analysis too. Run `lichess_analysis.py <folder> --open --wait
+     --into games` in the background, and tell the user that a browser tab is open and they
+     need to click "Request a computer analysis" (Lichess doesn't let API tokens request it).
+     Carry on with the next steps meanwhile. When it finishes, `source.pgn` has Lichess's
+     evals; use them as a second opinion next to the local engine. Skip this if the user
+     says not to bother.
+   - Chess.com games: no Lichess analysis unless the user explicitly asks to import the game.
 2. Run `analyse_game.py` on `source.pgn` (`--side me` if it's the user's game) and save the
    annotated PGN and JSON in `games/<id>/engine/`.
 3. For each critical moment, find out *why* before saying anything: `inspect_position.py`
@@ -209,6 +217,22 @@ python scripts/install_stockfish.py --check                   # installed vs lat
   `chess.engine.SimpleEngine.popen_uci(find_stockfish())`.
 - If `--which` fails, install it first rather than falling back to your own judgment of
   a position. After installing or updating, run `benchmark_engine.py`.
+
+### `scripts/lichess_analysis.py`: Lichess server analysis
+
+```
+python scripts/lichess_analysis.py <lichess games or games/lichess-game-<id> folders> [--open] [--wait [S]] [--into games]
+```
+
+- Reports whether each game already has Lichess's computer analysis, and if so its per-side
+  summary (accuracy, ACPL, inaccuracies, mistakes, blunders).
+- Lichess's request endpoint only accepts its official apps' token scope, so a personal
+  token can't request an analysis. For games without one, the tool prints the game link,
+  and `--open` opens it in the browser for the user to click "Request a computer analysis".
+- `--wait` polls (every 15 s, 600 s by default) until the analysis appears. `--into games`
+  then re-downloads the game into `games/<id>/source.pgn`, now with `[%eval]` on every move.
+- Only single Lichess games: no Chess.com games (import them into Lichess only if the user
+  asks), studies or broadcasts.
 
 ### `scripts/benchmark_engine.py`: tune the engine for this computer
 
