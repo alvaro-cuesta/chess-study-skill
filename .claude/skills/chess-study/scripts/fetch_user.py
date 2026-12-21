@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """Fetch player info (ratings, game counts, account details) from Lichess or Chess.com.
 
-Prints one normalised JSON object per user, as a JSON list. Standard library only.
+Prints one normalised JSON object per user, as a JSON list, and saves each to
+players/<site>-<username>/profile.json (see player_dir()). Standard library only.
 
 Users can be given as:
   lichess:<name>   chesscom:<name>
   https://lichess.org/@/<name>   https://www.chess.com/member/<name>
-  --me             the accounts stored in knowledge/profile.json
+  --me             the user's own accounts, listed in knowledge/profile.json
 
 Examples:
   fetch_user.py lichess:DrNykterstein chesscom:hikaru
   fetch_user.py --me
-  fetch_user.py lichess:MyName chesscom:MyName --update-profile  # also save to knowledge/profile.json
-  fetch_user.py chesscom:hikaru --raw                            # untouched API responses
+  fetch_user.py lichess:MyName chesscom:MyName --set-me    # record these as the user's accounts
+  fetch_user.py chesscom:hikaru --raw --no-save            # untouched API responses
 
 Normalised output per user:
   site, username, url, title, status, created, last_seen, country,
@@ -167,37 +168,51 @@ def clean(obj):
     return obj
 
 
-# --------------------------------------------------------------------------- profile
+# --------------------------------------------------------------------------- storage
 
-def load_profile(path: str) -> dict:
+PLAYERS_DIR = "players"
+PROFILE_FILE = os.path.join("knowledge", "profile.json")
+
+
+def player_dir(site: str, username: str, root: str = PLAYERS_DIR) -> str:
+    """Folder holding everything about one account: players/lichess-myname/ etc."""
+    return os.path.join(root, f"{site}-{username.lower()}")
+
+
+def load_json(path: str, default):
     try:
         with open(path, encoding="utf-8") as f:
             return json.load(f)
-    except FileNotFoundError:
-        return {"accounts": {}, "ratings": {}}
+    except (OSError, ValueError):
+        return default
 
 
-def update_profile(path: str, users: list[dict]) -> None:
-    prof = load_profile(path)
-    prof.setdefault("accounts", {})
-    prof.setdefault("ratings", {})
-    for u in users:
-        site = u["site"]
-        prof["accounts"][site] = u["username"]
-        # Replace this site's ratings wholesale so stale perfs don't linger.
-        prof["ratings"] = {k: v for k, v in prof["ratings"].items() if not k.startswith(site + "-")}
-        for perf, r in u.get("ratings", {}).items():
-            if r.get("rating") is None:
-                continue
-            entry = {"rating": r["rating"], "games": r.get("games")}
-            if r.get("provisional"):
-                entry["provisional"] = True
-            prof["ratings"][f"{site}-{perf}"] = clean(entry)
-    prof["updated"] = dt.date.today().isoformat()
+def write_json(path: str, data) -> None:
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(prof, f, indent=2)
+        json.dump(data, f, indent=2, ensure_ascii=False)
         f.write("\n")
+
+
+def my_accounts(path: str = PROFILE_FILE) -> dict[str, str]:
+    """{site: username} for the user's own accounts."""
+    return {k: v for k, v in (load_json(path, {}).get("accounts") or {}).items() if v}
+
+
+def save_player(user: dict) -> str:
+    path = os.path.join(player_dir(user["site"], user["username"]), "profile.json")
+    write_json(path, {**user, "fetched_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")})
+    return path
+
+
+def set_me(users: list[dict], path: str = PROFILE_FILE) -> None:
+    prof = load_json(path, {})
+    accounts = prof.get("accounts") or {}
+    for u in users:
+        accounts[u["site"]] = u["username"]
+    prof["accounts"] = accounts
+    prof["updated"] = dt.date.today().isoformat()
+    write_json(path, prof)
 
 
 # --------------------------------------------------------------------------- main
@@ -209,21 +224,19 @@ def main(argv: list[str] | None = None) -> int:
         epilog="Examples:" + __doc__.split("Examples:", 1)[1],
     )
     ap.add_argument("users", nargs="*", help="lichess:<name>, chesscom:<name>, or a profile URL")
-    ap.add_argument("--me", action="store_true", help="fetch the accounts in the profile file")
-    ap.add_argument("--profile", default=os.path.join("knowledge", "profile.json"),
-                    help="profile file (default: knowledge/profile.json)")
-    ap.add_argument("--update-profile", action="store_true",
-                    help="store these accounts and their ratings in the profile file")
+    ap.add_argument("--me", action="store_true", help="fetch the user's own accounts (knowledge/profile.json)")
+    ap.add_argument("--set-me", action="store_true",
+                    help="record these accounts as the user's own in knowledge/profile.json")
+    ap.add_argument("--no-save", action="store_true", help="don't save to players/<site>-<name>/profile.json")
     ap.add_argument("--raw", action="store_true", help="print the raw API responses instead")
     opts = ap.parse_args(argv)
 
     targets: list[tuple[str, str]] = []
     failures = 0
     if opts.me:
-        accounts = load_profile(opts.profile).get("accounts") or {}
-        targets += [(site, name) for site, name in accounts.items() if name]
+        targets += list(my_accounts().items())
         if not targets:
-            print(f"error: no accounts stored in {opts.profile}", file=sys.stderr)
+            print(f"error: no accounts stored in {PROFILE_FILE}", file=sys.stderr)
             failures += 1
     for raw in opts.users:
         try:
@@ -244,9 +257,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {site}:{name}: {e}", file=sys.stderr)
             failures += 1
 
-    if opts.update_profile and results:
-        update_profile(opts.profile, results)
-        print(f"updated {opts.profile}", file=sys.stderr)
+    if not opts.no_save:
+        for u in results:
+            print(f"saved {save_player(u)}", file=sys.stderr)
+    if opts.set_me and results:
+        set_me(results)
+        print(f"updated {PROFILE_FILE}", file=sys.stderr)
 
     sys.stdout.reconfigure(encoding="utf-8")
     json.dump(raws if opts.raw else results, sys.stdout, indent=2, ensure_ascii=False)

@@ -4,14 +4,13 @@
   - Themes
     - Motif detection (fork, pin, skewer, back rank, discovered attack) from engine PV + position checks
   - Player profile (accounts + ratings done: fetch_user.py → knowledge/profile.json)
-    - Orient boards to my side, focus analysis on my moves
+    - ~~Orient boards to my side~~ (done: meta.json orientation), focus analysis on my moves (analyse_game.py --side me)
     - Pitch explanations to my level
   - Keep settings in a file in the skill instead of asking each time
 - Engine
   - Request Lichess server analysis for unanalysed games, then re-fetch so the PGN has [%eval]
     - Check whether the API allows this with a token (the site's "Request a computer analysis" button may be session-only)
     - Chess.com games: import into Lichess first, then request analysis?
-- Player game history: fetch recent games for a user (both sites) to spot recurring openings / mistakes / time trouble
 - Render position with additional info like clocks, sidebar with moves, evaluation bar, taken pieces... like on an online board
 - Interactive board so you can play me and explain at the same time
   - Maybe also make it Claude-chat ready

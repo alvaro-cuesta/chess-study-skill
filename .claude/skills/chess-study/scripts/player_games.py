@@ -1,0 +1,582 @@
+#!/usr/bin/env python3
+"""A player's game history: download it, summarise it, list games, pull games out to study.
+
+Everything lives in players/<site>-<username>/ (shared with fetch_user.py):
+  profile.json         account info and ratings (fetch_user.py)
+  history.json         sync state: last game seen, when, how many games
+  games.jsonl          one line per game: date, speed, colour, opponent, ratings, result,
+                       how it ended, opening, length, clocks left at the end, URL, study id
+  games/YYYY-MM.pgn    the games themselves, one file per month
+  notes.md             your own notes about this player (style, openings, weaknesses)
+
+Standard library only.
+
+Subcommands:
+  sync    download new games (all history the first time, then only what's new)
+  stats   summary: results by colour and speed, rating trend, openings, how games end,
+          time trouble, results against stronger / weaker opponents
+  list    matching games, newest first, with links and study ids
+  extract copy games from the history into games/<id>/ for studying
+
+Players are lichess:<name>, chesscom:<name>, a profile URL, or --me (the user's
+own accounts from knowledge/profile.json).
+
+Examples:
+  player_games.py sync --me
+  player_games.py sync lichess:DrNykterstein --since 2026-01-01
+  player_games.py stats --me --speed blitz,rapid --since 2026-06-01
+  player_games.py stats chesscom:hikaru --last 200
+  player_games.py list --me --result loss --how outoftime --limit 10
+  player_games.py list lichess:MyName --opening "Sicilian" --color black
+  player_games.py extract lichess-game-abcd1234 chesscom-live-123456789012 --into games
+
+Filters (stats, list): --since/--until YYYY-MM-DD, --speed, --color, --result
+win|loss|draw, --how (mate, resign, outoftime, abandoned, agreed, repetition,
+stalemate, insufficient, 50move, timevsinsufficient, draw), --opening (substring),
+--opponent, --rated-only, --last N, --variant (default standard; 'all' for every
+variant).
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections import Counter, defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fetch_game import (USER_AGENT, FetchError, _urlopen, http_get_json,  # noqa: E402
+                        lichess_token, save_into)
+from fetch_user import load_json, my_accounts, parse_user, player_dir, write_json  # noqa: E402
+
+DRAW_CODES = {"agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"}
+CHESSCOM_LOSS = {"checkmated": "mate", "resigned": "resign", "timeout": "outoftime",
+                 "abandoned": "abandoned", "lose": "other", "kingofthehill": "variant",
+                 "threecheck": "variant", "bughousepartnerlose": "other"}
+LICHESS_STATUS = {"mate": "mate", "resign": "resign", "outoftime": "outoftime", "timeout": "abandoned",
+                  "stalemate": "stalemate", "draw": "draw", "cheat": "cheat", "variantEnd": "variant",
+                  "aborted": "aborted", "noStart": "aborted", "unknownFinish": "other"}
+FAMILY_WORDS = ("Defense", "Defence", "Opening", "Game", "Gambit", "Attack", "System")
+
+
+# --------------------------------------------------------------------------- helpers
+
+def iso(ts: float) -> str:
+    return dt.datetime.fromtimestamp(ts, tz=dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def clock_ends(pgn: str, white_first: bool = True) -> tuple[float | None, float | None]:
+    """Seconds left on (White's, Black's) clock after their last moves, from [%clk]."""
+    clocks = [int(h) * 3600 + int(m) * 60 + float(s)
+              for h, m, s in re.findall(r"\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]", pgn)]
+    if not white_first:
+        clocks = [None] + clocks
+    white = [c for c in clocks[0::2] if c is not None]
+    black = [c for c in clocks[1::2] if c is not None]
+    return (white[-1] if white else None, black[-1] if black else None)
+
+
+def count_plies(pgn: str) -> int:
+    body = pgn.split("\n\n", 1)[-1]
+    body = re.sub(r"\{[^}]*\}|\([^)]*\)|\$\d+", " ", body)
+    return sum(1 for t in body.split()
+               if not re.fullmatch(r"\d+\.+|1-0|0-1|1/2-1/2|\*", t) and not re.fullmatch(r"\d+\.+\S+", t)) + \
+        len(re.findall(r"\d+\.+[A-Za-z]", body))
+
+
+def header(pgn: str, name: str) -> str | None:
+    m = re.search(rf'^\[{name} "([^"]*)"\]', pgn, re.M)
+    return m.group(1) if m else None
+
+
+def opening_family(name: str | None) -> str | None:
+    if not name:
+        return None
+    base = name.split(":")[0].strip()
+    words = base.split()
+    for i, w in enumerate(words):
+        if w.rstrip(",") in FAMILY_WORDS:
+            return " ".join(words[:i + 1])
+    return base
+
+
+def chesscom_opening(eco_url: str | None) -> str | None:
+    if not eco_url:
+        return None
+    slug = eco_url.rstrip("/").rsplit("/", 1)[-1]
+    slug = re.split(r"[-.]+\d", slug, maxsplit=1)[0]
+    return slug.replace("-", " ").strip() or None
+
+
+def base_seconds(tc: str | None) -> float | None:
+    if not tc or "/" in tc or tc in ("-", "?"):
+        return None
+    try:
+        return float(tc.split("+")[0])
+    except ValueError:
+        return None
+
+
+# --------------------------------------------------------------------------- normalised records
+
+def lichess_record(g: dict, me: str) -> dict:
+    pw, pb = g["players"]["white"], g["players"]["black"]
+
+    def name(p):
+        if "user" in p:
+            return p["user"]["name"]
+        return f"Stockfish level {p['aiLevel']}" if "aiLevel" in p else "?"
+
+    color = "white" if (pw.get("user", {}).get("id") == me.lower()) else "black"
+    mine, theirs = (pw, pb) if color == "white" else (pb, pw)
+    winner = g.get("winner")
+    how = LICHESS_STATUS.get(g.get("status", ""), g.get("status"))
+    if how == "aborted":
+        result = "aborted"
+    elif winner is None:
+        result = "draw"
+    else:
+        result = "win" if winner == color else "loss"
+    pgn = g.get("pgn", "")
+    wclk, bclk = clock_ends(pgn)
+    clock = g.get("clock") or {}
+    tc = f"{clock['initial']}+{clock['increment']}" if clock else (
+        f"{g['daysPerTurn']} days/move" if g.get("daysPerTurn") else None)
+    op = g.get("opening") or {}
+    return {
+        "id": g["id"], "game_id": f"lichess-game-{g['id']}", "site": "lichess",
+        "url": f"https://lichess.org/{g['id']}" + ("/black" if color == "black" else ""),
+        "date": iso(g["createdAt"] / 1000), "variant": g.get("variant", "standard"),
+        "speed": g.get("speed"), "time_control": tc, "rated": bool(g.get("rated")),
+        "white": name(pw), "black": name(pb), "color": color, "opponent": name(theirs),
+        "rating": mine.get("rating"), "opponent_rating": theirs.get("rating"),
+        "rating_diff": mine.get("ratingDiff"), "result": result, "how": how,
+        "eco": op.get("eco"), "opening": op.get("name"), "plies": len((g.get("moves") or "").split()),
+        "clock_end": wclk if color == "white" else bclk,
+        "opponent_clock_end": bclk if color == "white" else wclk,
+        "accuracy": (mine.get("analysis") or {}).get("accuracy"),
+        "file": f"games/{iso(g['createdAt'] / 1000)[:7]}.pgn",
+    }
+
+
+def chesscom_record(g: dict, me: str, month: str) -> dict:
+    w, b = g["white"], g["black"]
+    color = "white" if w["username"].lower() == me.lower() else "black"
+    mine, theirs = (w, b) if color == "white" else (b, w)
+    code = mine["result"]
+    if code == "win":
+        result, how = "win", CHESSCOM_LOSS.get(theirs["result"], theirs["result"])
+    elif code in DRAW_CODES:
+        result, how = "draw", code
+    else:
+        result, how = "loss", CHESSCOM_LOSS.get(code, code)
+    pgn = g.get("pgn", "")
+    wclk, bclk = clock_ends(pgn)
+    gid = g["url"].rstrip("/").rsplit("/", 1)[-1]
+    kind = "daily" if "/daily/" in g["url"] else "live"
+    date, tm = header(pgn, "UTCDate"), header(pgn, "UTCTime")
+    when = f"{date.replace('.', '-')}T{tm}+00:00" if date and tm else iso(g["end_time"])
+    tc = g.get("time_control")
+    if tc and tc.startswith("1/"):
+        tc = f"{int(tc[2:]) // 86400} days/move"
+    return {
+        "id": gid, "game_id": f"chesscom-{kind}-{gid}", "site": "chesscom", "url": g["url"],
+        "date": when, "variant": "standard" if g.get("rules") == "chess" else g.get("rules"),
+        "speed": g.get("time_class"), "time_control": tc, "rated": bool(g.get("rated")),
+        "white": w["username"], "black": b["username"], "color": color, "opponent": theirs["username"],
+        "rating": mine.get("rating"), "opponent_rating": theirs.get("rating"), "rating_diff": None,
+        "result": result, "how": how, "eco": header(pgn, "ECO"),
+        "opening": chesscom_opening(header(pgn, "ECOUrl") or g.get("eco")),
+        "plies": count_plies(pgn),
+        "clock_end": wclk if color == "white" else bclk,
+        "opponent_clock_end": bclk if color == "white" else wclk,
+        "accuracy": (g.get("accuracies") or {}).get(color),
+        "file": f"games/{month}.pgn",
+    }
+
+
+# --------------------------------------------------------------------------- storage
+
+class History:
+    def __init__(self, site: str, username: str):
+        self.site, self.username = site, username
+        self.dir = player_dir(site, username)
+        self.index_path = os.path.join(self.dir, "games.jsonl")
+        self.state_path = os.path.join(self.dir, "history.json")
+        self.state = load_json(self.state_path, {"site": site, "username": username})
+        self.records: dict[str, dict] = {}
+        if os.path.exists(self.index_path):
+            with open(self.index_path, encoding="utf-8") as f:
+                for line in f:
+                    if line.strip():
+                        r = json.loads(line)
+                        self.records[r["id"]] = r
+
+    def append(self, rec: dict, pgn: str | None) -> None:
+        """Add a game: its PGN to the month file, its record to the index."""
+        if pgn is not None:
+            path = os.path.join(self.dir, rec["file"])
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "a", encoding="utf-8", newline="\n") as f:
+                f.write(pgn.strip() + "\n\n")
+        os.makedirs(self.dir, exist_ok=True)
+        with open(self.index_path, "a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        self.records[rec["id"]] = rec
+
+    def compact(self) -> None:
+        """Rewrite the index sorted by date, one line per game."""
+        rows = sorted(self.records.values(), key=lambda r: r["date"])
+        with open(self.index_path, "w", encoding="utf-8", newline="\n") as f:
+            for r in rows:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+    def save_state(self, **kw) -> None:
+        self.state.update(kw, games=len(self.records),
+                          synced_at=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
+        write_json(self.state_path, self.state)
+
+
+# --------------------------------------------------------------------------- sync
+
+def stream_ndjson(url: str, token: str | None):
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/x-ndjson"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    for attempt in range(3):
+        try:
+            with _urlopen(urllib.request.Request(url, headers=headers)) as resp:
+                for line in resp:
+                    if line.strip():
+                        yield json.loads(line)
+            return
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and attempt < 2:
+                print("rate limited by Lichess, waiting 60s...", file=sys.stderr)
+                time.sleep(60)
+                continue
+            raise FetchError(f"HTTP {e.code} for {url}") from None
+
+
+def sync_lichess(h: History, since: dt.datetime | None) -> int:
+    last_ms = h.state.get("last_created_ms")
+    params = {"pgnInJson": "true", "clocks": "true", "evals": "true", "opening": "true",
+              "accuracy": "true", "sort": "dateAsc"}
+    start = last_ms + 1 if last_ms else (int(since.timestamp() * 1000) if since else None)
+    if start:
+        params["since"] = start
+    url = f"https://lichess.org/api/games/user/{urllib.parse.quote(h.username)}?{urllib.parse.urlencode(params)}"
+    new = 0
+    newest = last_ms or 0
+    t0 = time.time()
+    for g in stream_ndjson(url, lichess_token()):
+        if g["id"] in h.records:
+            continue
+        rec = lichess_record(g, h.username)
+        h.append(rec, g.get("pgn", ""))
+        new += 1
+        newest = max(newest, g["createdAt"])
+        if new % 100 == 0:
+            print(f"\r  {new} new games ({time.time() - t0:.0f}s)", end="", file=sys.stderr)
+            h.save_state(last_created_ms=newest)  # resume from here if interrupted
+    if new >= 100:
+        print(file=sys.stderr)
+    h.save_state(last_created_ms=newest or None)
+    return new
+
+
+def sync_chesscom(h: History, since: dt.datetime | None) -> int:
+    base = f"https://api.chess.com/pub/player/{urllib.parse.quote(h.username.lower())}/games"
+    archives = http_get_json(f"{base}/archives").get("archives", [])
+    months = [a.rstrip("/").split("/")[-2] + "-" + a.rstrip("/").split("/")[-1] for a in archives]
+    last = h.state.get("last_month")
+    if last:
+        months = [m for m in months if m >= last]  # refetch the last month: it may have grown
+    elif since:
+        months = [m for m in months if m >= since.strftime("%Y-%m")]
+    new = 0
+    for m in months:
+        y, mo = m.split("-")
+        data = http_get_json(f"{base}/{y}/{mo}")
+        games = data.get("games", [])
+        # Rewrite this month's PGN file whole: the archive is authoritative for the month.
+        path = os.path.join(h.dir, "games", f"{m}.pgn")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            for g in games:
+                if g.get("pgn"):
+                    f.write(g["pgn"].strip() + "\n\n")
+        for g in games:
+            if not g.get("pgn"):
+                continue
+            rec = chesscom_record(g, h.username, m)
+            if rec["id"] not in h.records:
+                new += 1
+            h.append(rec, None)
+        h.save_state(last_month=m)
+        print(f"  {m}: {len(games)} games", file=sys.stderr)
+    return new
+
+
+# --------------------------------------------------------------------------- filters and stats
+
+def add_filters(ap: argparse.ArgumentParser) -> None:
+    ap.add_argument("--since", help="from this date (YYYY-MM-DD)")
+    ap.add_argument("--until", help="up to this date (YYYY-MM-DD, inclusive)")
+    ap.add_argument("--speed", help="comma separated, e.g. blitz,rapid")
+    ap.add_argument("--color", choices=["white", "black"])
+    ap.add_argument("--result", choices=["win", "loss", "draw"])
+    ap.add_argument("--how", help="how the game ended, e.g. outoftime,resign,mate")
+    ap.add_argument("--opening", help="substring of the opening name or ECO code")
+    ap.add_argument("--opponent", help="opponent's username")
+    ap.add_argument("--rated-only", action="store_true")
+    ap.add_argument("--variant", default="standard", help="'all' for every variant")
+    ap.add_argument("--last", type=int, help="only the most recent N games (after the other filters)")
+
+
+def apply_filters(rows: list[dict], o) -> list[dict]:
+    rows = [r for r in rows if r["result"] != "aborted"]
+    if o.variant != "all":
+        rows = [r for r in rows if r.get("variant") == o.variant]
+    if o.since:
+        rows = [r for r in rows if r["date"][:10] >= o.since]
+    if o.until:
+        rows = [r for r in rows if r["date"][:10] <= o.until]
+    if o.speed:
+        speeds = {s.strip() for s in o.speed.split(",")}
+        rows = [r for r in rows if r.get("speed") in speeds]
+    if o.color:
+        rows = [r for r in rows if r["color"] == o.color]
+    if o.result:
+        rows = [r for r in rows if r["result"] == o.result]
+    if o.how:
+        hows = {s.strip() for s in o.how.split(",")}
+        rows = [r for r in rows if r.get("how") in hows]
+    if o.opening:
+        q = o.opening.lower()
+        rows = [r for r in rows if q in (r.get("opening") or "").lower() or q == (r.get("eco") or "").lower()]
+    if o.opponent:
+        rows = [r for r in rows if (r.get("opponent") or "").lower() == o.opponent.lower()]
+    if o.rated_only:
+        rows = [r for r in rows if r.get("rated")]
+    rows.sort(key=lambda r: r["date"])
+    if o.last:
+        rows = rows[-o.last:]
+    return rows
+
+
+def score(rows: list[dict]) -> str:
+    n = len(rows)
+    if not n:
+        return "0 games"
+    c = Counter(r["result"] for r in rows)
+    pts = c["win"] + 0.5 * c["draw"]
+    return (f"{n} games, +{c['win']} ={c['draw']} -{c['loss']} "
+            f"(score {100 * pts / n:.0f}%)")
+
+
+def stats(rows: list[dict], who: str, top: int) -> None:
+    if not rows:
+        print(f"{who}: no games match")
+        return
+    print(f"{who}: {rows[0]['date'][:10]} to {rows[-1]['date'][:10]}")
+    print(f"Overall: {score(rows)}")
+    for c in ("white", "black"):
+        print(f"  as {c}: {score([r for r in rows if r['color'] == c])}")
+
+    print("\nBy speed (rating first → last game in range):")
+    by_speed = defaultdict(list)
+    for r in rows:
+        by_speed[r.get("speed")].append(r)
+    for sp, rs in sorted(by_speed.items(), key=lambda kv: -len(kv[1])):
+        rated = [r for r in rs if r.get("rating")]
+        trend = f", rating {rated[0]['rating']} → {rated[-1]['rating']}" if rated else ""
+        print(f"  {sp}: {score(rs)}{trend}")
+
+    print(f"\nOpenings (top {top} per colour, grouped by family):")
+    for c in ("white", "black"):
+        fam = defaultdict(list)
+        for r in rows:
+            if r["color"] == c:
+                fam[opening_family(r.get("opening")) or "?"].append(r)
+        print(f"  As {c}:")
+        for name, rs in sorted(fam.items(), key=lambda kv: -len(kv[1]))[:top]:
+            print(f"    {name}: {score(rs)}")
+
+    print("\nHow games ended:")
+    for res, label in (("win", "wins"), ("loss", "losses"), ("draw", "draws")):
+        rs = [r for r in rows if r["result"] == res]
+        if rs:
+            c = Counter(r.get("how") for r in rs)
+            print(f"  {label} ({len(rs)}): " + ", ".join(f"{k} {v} ({100 * v / len(rs):.0f}%)"
+                                                     for k, v in c.most_common()))
+
+    timed = [r for r in rows if r.get("clock_end") is not None and base_seconds(r.get("time_control"))]
+    if timed:
+        low = [r for r in timed if r["clock_end"] < max(10.0, 0.1 * base_seconds(r["time_control"]))]
+        opp_low = [r for r in timed if r.get("opponent_clock_end") is not None
+                   and r["opponent_clock_end"] < max(10.0, 0.1 * base_seconds(r["time_control"]))]
+        print("\nClock (games with clock data; 'low' = under 10% of base time or 10 s at the end):")
+        print(f"  ended with own clock low: {len(low)}/{len(timed)} "
+              f"({100 * len(low) / len(timed):.0f}%), in those: {score(low)}")
+        print(f"  ended with opponent's clock low: {len(opp_low)}/{len(timed)}, in those: {score(opp_low)}")
+
+    rated = [r for r in rows if r.get("rating") and r.get("opponent_rating")]
+    if rated:
+        avg = sum(r["opponent_rating"] for r in rated) / len(rated)
+        print(f"\nOpponents: average rating {avg:.0f}")
+        for label, cond in (("much stronger (+100 or more)", lambda d: d >= 100),
+                            ("similar (within 100)", lambda d: -100 < d < 100),
+                            ("much weaker (-100 or less)", lambda d: d <= -100)):
+            rs = [r for r in rated if cond(r["opponent_rating"] - r["rating"])]
+            print(f"  vs {label}: {score(rs)}")
+
+    lengths = [r["plies"] for r in rows if r.get("plies")]
+    if lengths:
+        print(f"\nGame length: median {sorted(lengths)[len(lengths) // 2] // 2} moves")
+    acc = [r["accuracy"] for r in rows if r.get("accuracy") is not None]
+    if acc:
+        print(f"Accuracy (games the site analysed: {len(acc)}): average {sum(acc) / len(acc):.0f}%")
+
+
+def list_games(rows: list[dict], limit: int) -> None:
+    rows = list(reversed(rows))[:limit]
+    for r in rows:
+        opp = f"{r['opponent']} ({r.get('opponent_rating') or '?'})"
+        clk = f" clock {r['clock_end']:.0f}s" if r.get("clock_end") is not None else ""
+        print(f"{r['date'][:10]} {r.get('speed') or '':8} {r['color']:5} {r['result']:4} {r.get('how') or '':10} "
+              f"vs {opp:28} {(r.get('opening') or '?')[:45]:45} {r['plies'] // 2:>3} mv{clk}  "
+              f"{r['game_id']}  {r['url']}")
+
+
+# --------------------------------------------------------------------------- extract
+
+def split_pgns(text: str) -> list[str]:
+    return [p.strip() for p in re.split(r"\n\s*\n(?=\[Event )", text) if p.strip()]
+
+
+def extract(ids: list[str], root: str, into: str) -> int:
+    """Copy games from any player's history into games/<id>/ (no network)."""
+    wanted = set(ids)
+    failures = 0
+    for d in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+        idx = os.path.join(root, d, "games.jsonl")
+        if not os.path.exists(idx) or not wanted:
+            continue
+        with open(idx, encoding="utf-8") as f:
+            recs = [json.loads(l) for l in f if l.strip()]
+        for r in recs:
+            if r["game_id"] not in wanted and r["id"] not in wanted:
+                continue
+            with open(os.path.join(root, d, r["file"]), encoding="utf-8") as f:
+                pgns = split_pgns(f.read())
+            pgn = next((p for p in pgns if f"/{r['id']}\"" in p or f"/{r['id']}/" in p
+                        or f'[GameId "{r["id"]}"]' in p), None)
+            if pgn is None and r["site"] == "chesscom":
+                # Chess.com's PGN Link uses a UUID; match by players and start time instead.
+                pgn = next((p for p in pgns if header(p, "White") == r["white"] and header(p, "Black") == r["black"]
+                            and f"{header(p, 'UTCDate')}T{header(p, 'UTCTime')}".replace(".", "-") == r["date"][:19]),
+                           None)
+            if pgn is None:
+                continue
+            # Orient the board to the player whose history this is.
+            folder = save_into(into, r["game_id"], pgn, f"history:{d}", r["url"].removesuffix("/black"),
+                               orientation=r["color"])
+            print(folder)
+            wanted -= {r["game_id"], r["id"]}
+    for w in sorted(wanted):
+        print(f"error: {w} not found in any player history under {root}/", file=sys.stderr)
+        failures += 1
+    return 1 if failures else 0
+
+
+# --------------------------------------------------------------------------- main
+
+def resolve_players(o) -> list[tuple[str, str]]:
+    targets = []
+    if getattr(o, "me", False):
+        targets += list(my_accounts().items())
+        if not targets:
+            raise FetchError("no accounts in knowledge/profile.json (see fetch_user.py --set-me)")
+    for raw in getattr(o, "players", []) or []:
+        targets.append(parse_user(raw))
+    if not targets:
+        raise FetchError("give a player (lichess:<name>, chesscom:<name>) or --me")
+    return targets
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description="Download and study a player's game history.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Examples:" + __doc__.split("Examples:", 1)[1],
+    )
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def players_args(p):
+        p.add_argument("players", nargs="*", help="lichess:<name>, chesscom:<name>, or a profile URL")
+        p.add_argument("--me", action="store_true", help="the user's own accounts")
+
+    p = sub.add_parser("sync", help="download new games")
+    players_args(p)
+    p.add_argument("--since", help="first sync only: start from this date (YYYY-MM-DD); default: everything")
+    p = sub.add_parser("stats", help="summarise the history")
+    players_args(p)
+    add_filters(p)
+    p.add_argument("--top", type=int, default=6, help="openings to list per colour (default 6)")
+    p = sub.add_parser("list", help="list matching games, newest first")
+    players_args(p)
+    add_filters(p)
+    p.add_argument("--limit", type=int, default=20)
+    p.add_argument("--json", action="store_true", help="print the index records as JSON")
+    p = sub.add_parser("extract", help="copy games from the history into games/<id>/")
+    p.add_argument("ids", nargs="+", help="study ids (lichess-game-X, chesscom-live-N) or site game ids")
+    p.add_argument("--into", default="games")
+    o = ap.parse_args(argv)
+
+    sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        if o.cmd == "extract":
+            return extract(o.ids, "players", o.into)
+        targets = resolve_players(o)
+        since = (dt.datetime.fromisoformat(o.since).replace(tzinfo=dt.timezone.utc)
+                 if o.cmd == "sync" and o.since else None)
+        for site, name in targets:
+            h = History(site, name)
+            who = f"{site}:{name}"
+            if o.cmd == "sync":
+                before = len(h.records)
+                print(f"{who}: syncing (have {before} games)...", file=sys.stderr)
+                new = sync_lichess(h, since) if site == "lichess" else sync_chesscom(h, since)
+                h.compact()
+                h.save_state()
+                print(f"{who}: {new} new, {len(h.records)} total in {h.dir}")
+                continue
+            if not h.records:
+                print(f"{who}: no history yet; run: player_games.py sync {site}:{name}", file=sys.stderr)
+                continue
+            rows = apply_filters(list(h.records.values()), o)
+            if o.cmd == "stats":
+                stats(rows, who, o.top)
+                print()
+            elif o.cmd == "list":
+                if o.json:
+                    print(json.dumps(rows[::-1][:o.limit], indent=2, ensure_ascii=False))
+                else:
+                    print(f"{who}: {len(rows)} matching, newest {min(o.limit, len(rows))}:")
+                    list_games(rows, o.limit)
+    except FetchError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
