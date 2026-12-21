@@ -124,6 +124,25 @@ python scripts/fetch_user.py <user> [<user> ...] [--me] [--update-profile] [--pr
 - Use it to refresh the user's profile at the start of a study session if `updated` is
   more than a few days old, and to size up an opponent.
 
+### `scripts/install_stockfish.py`: local Stockfish
+
+```
+python scripts/install_stockfish.py [--tag sf_19] [--force]   # install / update into .engines/stockfish/
+python scripts/install_stockfish.py --which                   # print the engine path
+python scripts/install_stockfish.py --check                   # installed vs latest release
+```
+
+- Downloads the official GitHub release for this OS (the "universal" build, which picks
+  the best CPU code path itself) into `.engines/stockfish/<tag>/` under the current directory,
+  checks that it answers UCI, and records it in `.engines/stockfish/engine.json`. Nothing is
+  installed system-wide, and `.engines/` is gitignored. Old versions are removed after
+  the new one works.
+- Engine tools find it with `find_stockfish()` from this script: `$STOCKFISH`, then
+  `.engines/stockfish/engine.json`, then `stockfish` on PATH. With python-chess:
+  `chess.engine.SimpleEngine.popen_uci(find_stockfish())`.
+- If `--which` fails, install it first rather than falling back to your own judgment of
+  a position.
+
 ### `scripts/render_board.py`: draw positions
 
 ```

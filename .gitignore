@@ -1,3 +1,7 @@
+# Persistent data for the user
 games/
 knowledge/
+
+# Temporary files
 __pycache__/
+.engines/

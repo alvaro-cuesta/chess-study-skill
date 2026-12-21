@@ -8,7 +8,6 @@
     - Pitch explanations to my level
   - Keep settings in a file in the skill instead of asking each time
 - Engine
-  - Install Stockfish (scoop or winget, user-level)
   - analyse_game.py: per-move eval + best line, inaccuracy/mistake/blunder tagging (Lichess win% method), annotated PGN into games/<id>/
   - eval_position.py: multi-PV eval of a FEN, to verify ideas before writing notes
   - Request Lichess server analysis for unanalysed games, then re-fetch so the PGN has [%eval]
