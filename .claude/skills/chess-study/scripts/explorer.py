@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Opening explorer: what masters (or Lichess players) play in a position, and where a game left theory.
+
+Databases:
+  masters  OTB games of 2200+ players (no account needed)
+  lichess  all rated Lichess games, filterable by rating and speed
+           (needs a Lichess API token in $LICHESS_TOKEN or .secrets/lichess_token;
+            create one at https://lichess.org/account/oauth/token, no scopes needed)
+
+Examples:
+  explorer.py --fen "<FEN>"
+  explorer.py games/<id>/source.pgn --at 6b                     # position after 6... b5
+  explorer.py games/<id>/source.pgn --deviation                 # where did the game leave the book?
+  explorer.py game.pgn --deviation --db lichess --ratings 1400,1600 --speeds blitz,rapid
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+import urllib.parse
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from chesskit import (ChessError, add_position_args, lichess_token, load_game,  # noqa: E402
+                      move_label, resolve_position, selector)
+from fetch_game import FetchError, http_get_json  # noqa: E402
+
+import chess  # noqa: E402
+
+BASE = "https://explorer.lichess.ovh"
+
+
+def query(board: chess.Board, opts) -> dict:
+    params = {"fen": board.fen(), "moves": opts.moves, "topGames": opts.top_games}
+    token = None
+    if opts.db == "lichess":
+        token = lichess_token()
+        if not token:
+            raise ChessError("the Lichess database needs an API token: put it in $LICHESS_TOKEN or "
+                             ".secrets/lichess_token (create one at "
+                             "https://lichess.org/account/oauth/token, no scopes needed)")
+        if opts.ratings:
+            params["ratings"] = opts.ratings
+        if opts.speeds:
+            params["speeds"] = opts.speeds
+        params["recentGames"] = 0
+    url = f"{BASE}/{opts.db}?{urllib.parse.urlencode(params)}"
+    return http_get_json(url, token=token)
+
+
+def total(d: dict) -> int:
+    return d.get("white", 0) + d.get("draws", 0) + d.get("black", 0)
+
+
+def pct(d: dict) -> str:
+    n = total(d) or 1
+    return (f"White {100 * d.get('white', 0) / n:.0f}% / draw {100 * d.get('draws', 0) / n:.0f}% / "
+            f"Black {100 * d.get('black', 0) / n:.0f}%")
+
+
+def print_position(board: chess.Board, d: dict, opts) -> None:
+    op = d.get("opening") or {}
+    print(f"FEN: {board.fen()}")
+    if op:
+        print(f"Opening: {op.get('eco', '')} {op.get('name', '')}".rstrip())
+    print(f"{opts.db.capitalize()} database: {total(d):,} games, {pct(d)}")
+    moves = d.get("moves", [])
+    if not moves:
+        print("No games from this position.")
+        return
+    print("\nMoves:")
+    for m in moves:
+        avg = f", avg rating {m['averageRating']}" if m.get("averageRating") else ""
+        print(f"  {m['san']:7} {total(m):>9,} games  {pct(m)}{avg}")
+    games = d.get("topGames") or []
+    if games:
+        print("\nTop games:")
+        for g in games:
+            w, b = g.get("white", {}), g.get("black", {})
+            print(f"  {w.get('name')} ({w.get('rating')}) - {b.get('name')} ({b.get('rating')}), "
+                  f"{g.get('year', '')}, {g.get('winner') or 'draw'} won  https://lichess.org/{g['id']}"
+                  .replace("draw won", "draw"))
+
+
+def deviation(game, opts) -> None:
+    """Walk the main line until the played move is rare or absent in the database."""
+    node = game
+    last_book = None
+    for _ in range(opts.max_plies):
+        nxt = node.next()
+        if nxt is None:
+            print("The whole game is in the database." if last_book else "The game has no moves.")
+            return
+        board = node.board()
+        d = query(board, opts)
+        played = next((m for m in d.get("moves", []) if m["uci"] == nxt.move.uci()), None)
+        n_played = total(played) if played else 0
+        if n_played < opts.min_games:
+            label = move_label(board, nxt.move)
+            op = (d.get("opening") or {})
+            print(f"{opts.db.capitalize()} database, threshold {opts.min_games} game(s).")
+            if last_book:
+                print(f"Last book move: {last_book}")
+            if op:
+                print(f"Opening at that point: {op.get('eco', '')} {op.get('name', '')}")
+            print(f"Left the book with {label} [{selector(nxt)}]: "
+                  f"{n_played} game(s) in {total(d):,} from this position.")
+            print()
+            print_position(board, d, opts)
+            return
+        last_book = f"{move_label(board, nxt.move)} [{selector(nxt)}] ({n_played:,} games, {pct(played)})"
+        node = nxt
+        time.sleep(0.3)  # be gentle with the explorer
+    print(f"Still in the book after {opts.max_plies} plies. Last book move: {last_book}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description="Query the Lichess opening explorer.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Examples:" + __doc__.split("Examples:", 1)[1],
+    )
+    add_position_args(ap, default_at="start")
+    ap.add_argument("--db", choices=["masters", "lichess"], default="masters")
+    ap.add_argument("--ratings", help="lichess db: rating buckets, e.g. 1400,1600,1800")
+    ap.add_argument("--speeds", help="lichess db: e.g. blitz,rapid,classical")
+    ap.add_argument("--moves", type=int, default=10, help="moves to list (default 10)")
+    ap.add_argument("--top-games", type=int, default=4, help="example games to list (default 4)")
+    ap.add_argument("--deviation", action="store_true", help="find where the PGN's game left the book")
+    ap.add_argument("--min-games", type=int, default=1,
+                    help="with --deviation: a move played fewer times than this is out of book")
+    ap.add_argument("--max-plies", type=int, default=40, help="with --deviation: stop after this many plies")
+    ap.add_argument("--json", action="store_true", help="print the raw explorer answer")
+    opts = ap.parse_args(argv)
+
+    sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        if opts.deviation:
+            if not opts.pgn:
+                raise ChessError("--deviation needs a PGN")
+            deviation(load_game(opts.pgn, opts.game), opts)
+            return 0
+        board, _, _ = resolve_position(opts)
+        d = query(board, opts)
+    except (ChessError, FetchError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    if opts.json:
+        print(json.dumps(d, indent=2, ensure_ascii=False))
+    else:
+        print_position(board, d, opts)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

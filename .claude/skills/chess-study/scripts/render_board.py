@@ -41,7 +41,6 @@ from __future__ import annotations
 
 import argparse
 import html
-import io
 import json
 import os
 import re
@@ -53,12 +52,12 @@ import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
 
-try:
-    import chess
-    import chess.pgn
-    import chess.svg
-except ImportError:
-    sys.exit("error: python-chess is required: python -m pip install --user chess")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from chesskit import ChessError, find_node, load_game  # noqa: E402  (exits if python-chess is missing)
+
+import chess  # noqa: E402
+import chess.pgn  # noqa: E402
+import chess.svg  # noqa: E402
 
 ARROW_COLORS = {"green", "red", "blue", "yellow"}
 
@@ -77,8 +76,7 @@ BOARD_COLORS = {
 }
 
 
-class RenderError(Exception):
-    pass
+RenderError = ChessError
 
 
 @dataclass
@@ -123,52 +121,6 @@ def split_list(values) -> list[str]:
     for v in values or []:
         out.extend(x for x in re.split(r"[,\s]+", v) if x)
     return out
-
-
-def load_game(pgn_path: str, index: int) -> chess.pgn.Game:
-    if pgn_path == "-":
-        text = sys.stdin.read()
-    else:
-        try:
-            text = Path(pgn_path).read_text(encoding="utf-8-sig")
-        except OSError as e:
-            raise RenderError(f"cannot read {pgn_path}: {e.strerror}") from None
-    stream = io.StringIO(text)
-    game = None
-    for _ in range(index):
-        game = chess.pgn.read_game(stream)
-        if game is None:
-            raise RenderError(f"{pgn_path} has fewer than {index} game(s)")
-    if game.errors:
-        print(f"warning: PGN problems in game {index}: {game.errors[0]}", file=sys.stderr)
-    return game
-
-
-def find_node(game: chess.pgn.Game, at: str) -> chess.pgn.GameNode:
-    nodes = [game, *game.mainline()]
-    at = at.strip().lower()
-    if at == "start":
-        return nodes[0]
-    if at == "end":
-        return nodes[-1]
-    if at.isdigit():
-        ply = int(at)
-        start_ply = game.board().ply()
-        idx = ply - start_ply
-        if not 0 <= idx < len(nodes):
-            raise RenderError(f"ply {ply} is outside the game (plies {start_ply}..{start_ply + len(nodes) - 1})")
-        return nodes[idx]
-    m = re.fullmatch(r"(\d+)\s*(w|white|b|black|\.\.\.|\.)", at)
-    if not m:
-        raise RenderError(f"bad move selector {at!r} (try 12w, 12b, 12..., 31, start, end)")
-    num = int(m.group(1))
-    color = chess.WHITE if m.group(2) in ("w", "white", ".") else chess.BLACK
-    for node in nodes[1:]:
-        before = node.parent.board()
-        if before.fullmove_number == num and before.turn == color:
-            return node
-    side = "White" if color else "Black"
-    raise RenderError(f"{side} has no move {num} in this game")
 
 
 # --------------------------------------------------------------------------- diagrams

@@ -1,14 +1,36 @@
 ---
 name: chess-study
-description: Toolkit for studying chess games. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, or wants to see a chess position or diagram. Provides scripts that fetch games as PGN, fetch player profiles and ratings, and render positions as SVG, PNG, or HTML analysis sheets.
+description: Toolkit for studying chess games. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, or wants to see a chess position or diagram. Provides scripts that fetch games and player profiles, analyse games and positions with a local Stockfish, list a position's tactical facts, query the opening explorer and endgame tablebase, and render positions as SVG, PNG, or HTML analysis sheets.
 ---
 
 # Chess study toolkit
 
 A set of small, composable command-line tools for working with chess games.
 All scripts live in `scripts/` next to this file and need Python 3.10+.
-`fetch_game.py` uses only the standard library; `render_board.py` needs
-python-chess (`python -m pip install --user chess`).
+`fetch_game.py`, `fetch_user.py` and `install_stockfish.py` use only the standard
+library. The rest need python-chess (`python -m pip install --user chess`), and the
+engine tools need Stockfish (`install_stockfish.py`). `chesskit.py` is a shared
+module, not a tool.
+
+Position-based tools (`eval_position`, `inspect_position`, `tablebase`, `explorer`,
+`render_board`) share the same way of choosing a position: `--fen FEN`, or a PGN file
+plus `--at` (`start`, `end`, `12w` / `12.` = after White's 12th move, `12b` / `12...`
+= after Black's 12th, or a ply number). `--line "Qh5 g6"` plays moves from there first,
+to look at a hypothetical position.
+
+## How to study a game
+
+1. Fetch it into its folder: `fetch_game.py --into games <link>`.
+2. Run `analyse_game.py` on `source.pgn` (`--side me` if it's the user's game) and save the
+   annotated PGN and JSON in `games/<id>/engine/`.
+3. For each critical moment, find out *why* before saying anything: `inspect_position.py`
+   for the concrete facts (hanging pieces, forks, pins, threats), `eval_position.py` to test
+   the candidate moves and lines you want to talk about, `explorer.py --deviation` for the
+   opening, and `tablebase.py` for endgames with 7 or fewer pieces.
+4. Show the moments with `render_board.py` (an HTML sheet for the user, PNGs for yourself).
+
+Never state an evaluation, a best move, or a tactic you have not checked with these
+tools. Engine output says *what*; `inspect_position` helps say *why*.
 
 Run them with the path relative to this skill's directory, e.g.
 `python <skill-dir>/scripts/fetch_game.py ...`.
@@ -31,6 +53,8 @@ notice a pattern across games.
   on the same scale, and a perf with few games says little about the player.
   Use `null` for unknown values. Never guess a username; ask for it. Use the accounts to
   tell which side the user played, show boards from that side, and focus on their moves.
+- **`knowledge/machine.json`** holds the engine settings measured on this computer by
+  `benchmark_engine.py`. The engine tools read it; don't edit it by hand.
 - **Markdown files for everything else**, one topic per file, e.g. `preferences.md`
   (questions first or explanations first, visual or text), `repertoire.md`
   (openings they play), `weaknesses.md` (recurring mistakes, with links to the
@@ -141,7 +165,106 @@ python scripts/install_stockfish.py --check                   # installed vs lat
   `.engines/stockfish/engine.json`, then `stockfish` on PATH. With python-chess:
   `chess.engine.SimpleEngine.popen_uci(find_stockfish())`.
 - If `--which` fails, install it first rather than falling back to your own judgment of
-  a position.
+  a position. After installing or updating, run `benchmark_engine.py`.
+
+### `scripts/benchmark_engine.py`: tune the engine for this computer
+
+```
+python scripts/benchmark_engine.py [--quick] [--show]
+```
+
+- Measures two workloads and saves the best settings to `knowledge/machine.json`:
+  - whole-game analysis: tries splitting the CPU into W engines × T threads, timing a fixed
+    set of positions at depth 18, engine start-up included;
+  - single positions: nodes per second for each thread count.
+- Takes about 3 minutes (`--quick`: about 1). `--show` prints the saved settings.
+- The engine tools use these settings automatically. If the file is missing or was made
+  for a different engine version or CPU, they fall back to defaults and print a note
+  suggesting a re-run. When you see that note, run the benchmark.
+
+### `scripts/analyse_game.py`: whole-game engine analysis
+
+```
+python scripts/analyse_game.py <pgn> [--side white|black|me] [--all] [--depth 20 | --movetime S]
+                               [--workers N] [--threads N] [-o annotated.pgn] [--json analysis.json]
+```
+
+- Evaluates every main-line position with Stockfish and, for every move, computes the
+  mover's win% drop, Lichess's judgment (inaccuracy `?!` ≥ 5, mistake `?` ≥ 10, blunder
+  `??` ≥ 15 win% points), move accuracy, and the engine's best line. Per side it reports
+  accuracy (Lichess formula, approximated), ACPL, and judgment counts.
+- stdout lists the flagged moves (or all with `--all`) with an `--at` selector for each,
+  evals before and after, win% before and after, and the best line. `--side me` keeps only
+  the user's moves, using the accounts in `knowledge/profile.json`.
+- `-o` writes an annotated PGN: `[%eval]` on every move, NAGs, a comment and the best line
+  as a variation on flagged moves, with clocks and existing comments kept. `--json` writes
+  every number.
+- Runs several engines in parallel, split as `knowledge/machine.json` says. A 75-ply game
+  takes about 35 s at the default depth 20 on a 6-core CPU.
+- The game is searched backwards in chunks of consecutive positions, so later
+  refutations are already in the engine's memory. Results are reproducible: the same game
+  at the same depth gives the same report.
+- Depth matters: at depth 18, a refutation 3 moves deep (15... f5 after 15. Qg4 in the
+  test game) went unseen. Only lower the depth for a rough first pass, and use
+  `eval_position.py` on any move you are going to talk about.
+- Moves in already-lost positions rarely get flagged, because win% hardly moves.
+
+### `scripts/eval_position.py`: test moves and lines
+
+```
+python scripts/eval_position.py <position> [--multipv 3] [--moves "Qh5,Nf3"] [--line "Qh5 g6"]
+                                [--movetime 5 | --depth N] [--threads N] [--json]
+```
+
+- The top lines (default 3, 5 seconds) with eval (White's point of view), win% for the side
+  to move, depth and the principal variation in SAN.
+- `--moves` compares specific candidate moves, even bad ones the engine wouldn't list.
+- `--line` plays moves first, to check a claimed continuation.
+
+### `scripts/inspect_position.py`: concrete facts, no engine
+
+```
+python scripts/inspect_position.py <position> [--line "..."] [--json]
+```
+
+Computed exactly from the rules, so safe to quote:
+- material and bishop pair;
+- king safety: attacked squares around each king, enemy pieces hitting that zone, pawn shield;
+- pawns: passed, isolated, doubled, islands;
+- pieces en prise (the opponent wins material by capturing, by static exchange) and loose
+  (undefended) pieces;
+- absolute and relative pins, and skewers;
+- for the side to move: mate in one, checks, captures with exchange value, forks (and
+  whether the forking piece is safe);
+- what the other side would threaten if it were its move: mate in one, winning captures,
+  safe forks.
+
+### `scripts/explorer.py`: opening explorer
+
+```
+python scripts/explorer.py <position> [--db masters|lichess] [--ratings 1400,1600] [--speeds blitz,rapid]
+python scripts/explorer.py <pgn> --deviation [--min-games N]
+```
+
+- Moves played in the position with game counts, results and average rating, the
+  opening name, and notable games with Lichess links.
+- `--deviation` walks the game until the played move is out of book (fewer than
+  `--min-games` games) and shows the last book move and the popular alternatives at that
+  point.
+- `masters` works without an account. `lichess` (all rated Lichess games, filterable by
+  rating band and speed) needs a Lichess API token in `$LICHESS_TOKEN` or
+  `.secrets/lichess_token`, which is gitignored. If there's no token, tell the user how to
+  create one (https://lichess.org/account/oauth/token, no scopes) instead of skipping it.
+
+### `scripts/tablebase.py`: perfect endgame play
+
+```
+python scripts/tablebase.py <position> [--json]
+```
+
+For 7 or fewer pieces: the exact result for the side to move (including 50-move-rule
+"cursed wins" and "blessed losses"), distance to mate and to zeroing, and every move
+grouped by result.
 
 ### `scripts/render_board.py`: draw positions
 

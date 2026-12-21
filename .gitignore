@@ -1,6 +1,7 @@
 # Persistent data for the user
 games/
 knowledge/
+.secrets/
 
 # Temporary files
 __pycache__/

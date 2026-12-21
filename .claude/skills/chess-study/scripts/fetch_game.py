@@ -27,6 +27,7 @@ import datetime as dt
 import json
 import os
 import re
+import ssl
 import sys
 import time
 import urllib.error
@@ -44,23 +45,68 @@ class FetchError(Exception):
 
 # --------------------------------------------------------------------------- HTTP
 
-def http_get(url: str, accept: str | None = None, retries: int = 2) -> str:
+def _fallback_ca_bundles() -> list[str]:
+    """CA bundles to try when the system store can't verify a server.
+
+    Python on Windows only sees root certificates already in the Windows store,
+    which fetches missing roots lazily, so newer roots (e.g. Let's Encrypt's
+    ISRG Root X2, used by *.lichess.ovh) may be absent. Mozilla's bundle from
+    certifi (installed, or the copy vendored inside pip) fills the gap.
+    """
+    bundles = []
+    for mod in ("certifi", "pip._vendor.certifi"):
+        try:
+            bundles.append(__import__(mod, fromlist=["where"]).where())
+        except Exception:
+            pass
+    return [b for b in bundles if os.path.exists(b)]
+
+
+_ssl_context: ssl.SSLContext | None = None  # the context that last worked
+
+
+def _urlopen(req: urllib.request.Request):
+    global _ssl_context
+    try:
+        return urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_context)
+    except urllib.error.URLError as e:
+        if not isinstance(getattr(e, "reason", None), ssl.SSLCertVerificationError):
+            raise
+        for bundle in _fallback_ca_bundles():
+            ctx = ssl.create_default_context(cafile=bundle)
+            try:
+                resp = urllib.request.urlopen(req, timeout=TIMEOUT, context=ctx)
+            except urllib.error.URLError as e2:
+                if isinstance(getattr(e2, "reason", None), ssl.SSLCertVerificationError):
+                    continue
+                raise
+            _ssl_context = ctx
+            return resp
+        raise
+
+def http_get(url: str, accept: str | None = None, retries: int = 2,
+             token: str | None = None) -> str:
     headers = {"User-Agent": USER_AGENT}
     if accept:
         headers["Accept"] = accept
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, headers=headers)
     for attempt in range(retries + 1):
         try:
-            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+            with _urlopen(req) as resp:
                 return resp.read().decode("utf-8")
         except urllib.error.HTTPError as e:
             if e.code == 429 and attempt < retries:
                 # Lichess asks clients to wait a full minute after a 429.
-                wait = 60 if "lichess.org" in url else 5
+                wait = 60 if "lichess" in url else 5
                 print(f"rate limited by {urllib.parse.urlparse(url).netloc}, waiting {wait}s...",
                       file=sys.stderr)
                 time.sleep(wait)
                 continue
+            if e.code == 401:
+                raise FetchError(f"authorization required (401): {url}; set a Lichess token "
+                                 "in $LICHESS_TOKEN or .secrets/lichess_token") from None
             if e.code == 404:
                 raise FetchError(f"not found (404): {url}") from None
             raise FetchError(f"HTTP {e.code} for {url}") from None
@@ -69,8 +115,8 @@ def http_get(url: str, accept: str | None = None, retries: int = 2) -> str:
     raise FetchError(f"giving up on {url}")
 
 
-def http_get_json(url: str) -> dict:
-    return json.loads(http_get(url, accept="application/json"))
+def http_get_json(url: str, token: str | None = None) -> dict:
+    return json.loads(http_get(url, accept="application/json", token=token))
 
 
 # --------------------------------------------------------------------------- input parsing
