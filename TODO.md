@@ -1,0 +1,21 @@
+- Actual analysis and coaching skills
+  - Setting to favor questioning first
+  - Choose between favoring visual or textual
+  - Themes
+    - Motif detection (fork, pin, skewer, back rank, discovered attack) from engine PV + position checks
+  - Player profile (accounts + ratings done: fetch_user.py → knowledge/profile.json)
+    - Orient boards to my side, focus analysis on my moves
+    - Pitch explanations to my level
+  - Keep settings in a file in the skill instead of asking each time
+- Engine
+  - Install Stockfish (scoop or winget, user-level)
+  - analyse_game.py: per-move eval + best line, inaccuracy/mistake/blunder tagging (Lichess win% method), annotated PGN into games/<id>/
+  - eval_position.py: multi-PV eval of a FEN, to verify ideas before writing notes
+  - Request Lichess server analysis for unanalysed games, then re-fetch so the PGN has [%eval]
+    - Check whether the API allows this with a token (the site's "Request a computer analysis" button may be session-only)
+    - Chess.com games: import into Lichess first, then request analysis?
+- Position inspector: hanging pieces, attackers/defenders, pins, checks/captures/threats
+- Opening explorer (Lichess masters + Lichess DB): where the game left theory, popular moves (may need API token)
+- Endgame tablebase lookup (Lichess, ≤7 pieces)
+- Player game history: fetch recent games for a user (both sites) to spot recurring openings / mistakes / time trouble
+- Render position with additional info like clocks, sidebar with moves, evaluation bar, taken pieces... like on an online board

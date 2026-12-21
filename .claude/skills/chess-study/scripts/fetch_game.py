@@ -1,0 +1,362 @@
+#!/usr/bin/env python3
+"""Download chess games as PGN from Lichess or Chess.com.
+
+Accepts game URLs, bare game ids, or prefixed ids, and prints PGN to stdout
+(or writes it to a file with --out). Standard library only.
+
+Examples:
+  fetch_game.py https://lichess.org/abcd1234
+  fetch_game.py https://lichess.org/abcd1234abcd/black#23
+  fetch_game.py https://lichess.org/study/AbCdEfGh/IjKlMnOp
+  fetch_game.py https://www.chess.com/game/live/12345678901
+  fetch_game.py https://www.chess.com/game/daily/123456789
+  fetch_game.py abcd1234 12345678901          # bare ids: alnum -> Lichess, digits -> Chess.com
+  fetch_game.py lichess:abcd1234 chesscom:daily:123456789
+  fetch_game.py URL1 URL2 --out games.pgn
+  fetch_game.py URL --into games        # -> games/<id>/source.pgn + meta.json, prints the folder
+
+Canonical ids (used as folder names with --into):
+  lichess-game-<id>                     lichess-study-<study>[-<chapter>]
+  lichess-broadcast-<round>[-<game>]    chesscom-live-<id>   chesscom-daily-<id>
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+# Note: chess.com 403s user agents mentioning "python-urllib".
+USER_AGENT = "chess-study-skill/0.1"
+TIMEOUT = 30
+
+
+class FetchError(Exception):
+    pass
+
+
+# --------------------------------------------------------------------------- HTTP
+
+def http_get(url: str, accept: str | None = None, retries: int = 2) -> str:
+    headers = {"User-Agent": USER_AGENT}
+    if accept:
+        headers["Accept"] = accept
+    req = urllib.request.Request(url, headers=headers)
+    for attempt in range(retries + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+                return resp.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and attempt < retries:
+                # Lichess asks clients to wait a full minute after a 429.
+                wait = 60 if "lichess.org" in url else 5
+                print(f"rate limited by {urllib.parse.urlparse(url).netloc}, waiting {wait}s...",
+                      file=sys.stderr)
+                time.sleep(wait)
+                continue
+            if e.code == 404:
+                raise FetchError(f"not found (404): {url}") from None
+            raise FetchError(f"HTTP {e.code} for {url}") from None
+        except urllib.error.URLError as e:
+            raise FetchError(f"network error for {url}: {e.reason}") from None
+    raise FetchError(f"giving up on {url}")
+
+
+def http_get_json(url: str) -> dict:
+    return json.loads(http_get(url, accept="application/json"))
+
+
+# --------------------------------------------------------------------------- input parsing
+
+# A parsed reference is (site, kind, ids...):
+#   ("lichess", "game", game_id)
+#   ("lichess", "study"|"broadcast", study_or_round_id, chapter_or_game_id_or_None)
+#   ("chesscom", "live"|"daily"|"any", game_id)
+
+LICHESS_ID = re.compile(r"^[A-Za-z0-9]{8}(?:[A-Za-z0-9]{4})?$")
+LICHESS_SHORT = re.compile(r"^[A-Za-z0-9]{8}$")
+
+
+def parse_ref(raw: str) -> tuple:
+    s = raw.strip().strip("<>\"'")
+
+    # Explicit prefixes: lichess:ID, chesscom:ID, chesscom:daily:ID, chesscom:live:ID
+    m = re.match(r"^(lichess|li|chesscom|chess\.com|cc):(?:(live|daily):)?(.+)$", s, re.I)
+    if m:
+        site, kind, ident = m.group(1).lower(), (m.group(2) or "").lower(), m.group(3)
+        if site in ("lichess", "li"):
+            if not LICHESS_ID.match(ident):
+                raise FetchError(f"not a Lichess game id: {ident!r}")
+            return ("lichess", "game", ident[:8])
+        if not ident.isdigit():
+            raise FetchError(f"not a Chess.com game id: {ident!r}")
+        return ("chesscom", kind or "any", ident)
+
+    if "://" not in s and ("lichess.org" in s or "chess.com" in s):
+        s = "https://" + s
+
+    if "://" in s:
+        u = urllib.parse.urlparse(s)
+        host = (u.hostname or "").lower()
+        parts = [p for p in u.path.split("/") if p]
+        if host.endswith("lichess.org"):
+            return parse_lichess_path(parts, raw)
+        if host.endswith("chess.com"):
+            return parse_chesscom_path(parts, raw)
+        raise FetchError(f"unsupported site: {host or raw!r}")
+
+    # Bare ids.
+    if s.isdigit():
+        return ("chesscom", "any", s)
+    if LICHESS_ID.match(s):
+        return ("lichess", "game", s[:8])
+    raise FetchError(f"could not recognise {raw!r} as a Lichess or Chess.com game")
+
+
+def parse_lichess_path(parts: list[str], raw: str) -> tuple:
+    if not parts:
+        raise FetchError(f"no game in Lichess URL: {raw}")
+    # /study/{studyId}[/{chapterId}]
+    if parts[0] == "study" and len(parts) >= 2:
+        return ("lichess", "study", parts[1], parts[2] if len(parts) >= 3 else None)
+    # /broadcast/{tourSlug}/{roundSlug}/{roundId}[/{gameId}]  (rounds are studies)
+    if parts[0] == "broadcast" and len(parts) >= 4:
+        return ("lichess", "broadcast", parts[3], parts[4] if len(parts) >= 5 else None)
+    # /game/export/{id}, /embed/game/{id}, /embed/{id}, /{id}[/white|/black]
+    for prefix in (["game", "export"], ["embed", "game"], ["embed"], ["api", "game"], []):
+        n = len(prefix)
+        if parts[:n] == prefix and len(parts) > n:
+            cand = parts[n].removesuffix(".pgn")
+            if LICHESS_ID.match(cand):
+                return ("lichess", "game", cand[:8])
+    raise FetchError(f"no game id found in Lichess URL: {raw}")
+
+
+def parse_chesscom_path(parts: list[str], raw: str) -> tuple:
+    # Known shapes (with optional leading "analysis"):
+    #   /game/live/{id}  /live/game/{id}  /game/daily/{id}  /daily/game/{id}
+    #   /game/{id}       /live#g={id}     /analysis/game/live/{id}
+    p = [x.lower() for x in parts]
+    if p and p[0] == "analysis":
+        p = p[1:]
+    kind = "any"
+    if "daily" in p:
+        kind = "daily"
+    elif "live" in p:
+        kind = "live"
+    ident = next((x for x in reversed(p) if x.isdigit()), None)
+    if ident is None:
+        m = re.search(r"[#&?]g=(\d+)", raw)
+        ident = m.group(1) if m else None
+    if ident is None:
+        raise FetchError(f"no game id found in Chess.com URL: {raw}")
+    return ("chesscom", kind, ident)
+
+
+# --------------------------------------------------------------------------- Lichess
+
+def fetch_lichess_game(game_id: str, opts) -> str:
+    q = urllib.parse.urlencode({
+        "clocks": str(opts.clocks).lower(),
+        "evals": str(opts.evals).lower(),
+        "opening": "true",
+        "literate": "false",
+    })
+    return http_get(f"https://lichess.org/game/export/{game_id}?{q}",
+                    accept="application/x-chess-pgn")
+
+
+def fetch_lichess_study(study_id: str, chapter_id: str | None, opts) -> str:
+    q = urllib.parse.urlencode({
+        "clocks": str(opts.clocks).lower(),
+        "comments": "true",
+        "variations": "true",
+    })
+    path = f"{study_id}/{chapter_id}" if chapter_id else study_id
+    return http_get(f"https://lichess.org/api/study/{path}.pgn?{q}",
+                    accept="application/x-chess-pgn")
+
+
+# --------------------------------------------------------------------------- Chess.com
+#
+# Chess.com's public API has no "game by id" endpoint. We look the game up on the
+# website's callback endpoint (gives players + end time), then pull the PGN from
+# the player's monthly archive on the public API and match it by id.
+
+def chesscom_callback(kind: str, game_id: str) -> tuple[str, dict]:
+    kinds = [kind] if kind != "any" else ["live", "daily"]
+    last: Exception | None = None
+    for k in kinds:
+        try:
+            return k, http_get_json(f"https://www.chess.com/callback/{k}/game/{game_id}")
+        except FetchError as e:
+            last = e
+    raise FetchError(f"Chess.com game {game_id} not found ({last})")
+
+
+def month_candidates(game: dict) -> list[tuple[int, int]]:
+    months: list[tuple[int, int]] = []
+
+    def add(d: dt.date):
+        ym = (d.year, d.month)
+        if ym not in months:
+            months.append(ym)
+
+    end = game.get("endTime")
+    if end:
+        d = dt.datetime.fromtimestamp(int(end), tz=dt.timezone.utc).date()
+        add(d)
+    date_hdr = (game.get("pgnHeaders") or {}).get("Date", "")
+    m = re.match(r"(\d{4})\.(\d{2})\.(\d{2})", date_hdr)
+    if m:
+        d = dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        add(d)
+        # Daily games can end months after they start: walk forward a bit.
+        for _ in range(3):
+            d = (d.replace(day=1) + dt.timedelta(days=32)).replace(day=1)
+            add(d)
+    if not months:
+        add(dt.datetime.now(dt.timezone.utc).date())
+    return months
+
+
+def fetch_chesscom_game(kind: str, game_id: str, opts) -> tuple[str, str]:
+    """Returns (kind, pgn), where kind is the resolved "live" or "daily"."""
+    real_kind, data = chesscom_callback(kind, game_id)
+    game = data.get("game") or {}
+    if not game.get("isFinished", True):
+        raise FetchError(f"Chess.com game {game_id} is still in progress; "
+                         "archives only contain finished games")
+    headers = game.get("pgnHeaders") or {}
+    players = [headers.get("White"), headers.get("Black")]
+    players = [p for p in players if p]
+    if not players:
+        top = ((data.get("players") or {}).get("top") or {}).get("username")
+        bottom = ((data.get("players") or {}).get("bottom") or {}).get("username")
+        players = [p for p in (top, bottom) if p]
+    if not players:
+        raise FetchError(f"could not determine players for Chess.com game {game_id}")
+
+    suffix = f"/{game_id}"
+    errors = []
+    for user in players:
+        for year, month in month_candidates(game):
+            url = f"https://api.chess.com/pub/player/{user.lower()}/games/{year}/{month:02d}"
+            try:
+                archive = http_get_json(url)
+            except FetchError as e:
+                errors.append(str(e))
+                continue
+            for g in archive.get("games", []):
+                if (g.get("url") or "").rstrip("/").endswith(suffix) and g.get("pgn"):
+                    return real_kind, g["pgn"]
+    detail = "; ".join(errors[-2:]) if errors else "no archive contained it"
+    raise FetchError(f"Chess.com {real_kind} game {game_id} ({' vs '.join(players)}) "
+                     f"not found in player archives ({detail})")
+
+
+# --------------------------------------------------------------------------- main
+
+def fetch(ref: tuple, opts) -> tuple[str, str, str]:
+    """Returns (canonical id, pgn, canonical url)."""
+    site, kind = ref[0], ref[1]
+    if site == "lichess" and kind == "game":
+        gid = ref[2]
+        return f"lichess-game-{gid}", fetch_lichess_game(gid, opts), f"https://lichess.org/{gid}"
+    if site == "lichess" and kind in ("study", "broadcast"):
+        sid, chapter = ref[2], ref[3]
+        cid = f"lichess-{kind}-{sid}" + (f"-{chapter}" if chapter else "")
+        base = "https://lichess.org/" + ("study/" if kind == "study" else "broadcast/-/-/")
+        url = base + sid + (f"/{chapter}" if chapter else "")
+        return cid, fetch_lichess_study(sid, chapter, opts), url
+    if site == "chesscom":
+        real_kind, pgn = fetch_chesscom_game(kind, ref[2], opts)
+        return (f"chesscom-{real_kind}-{ref[2]}", pgn,
+                f"https://www.chess.com/game/{real_kind}/{ref[2]}")
+    raise FetchError(f"unsupported reference {ref}")
+
+
+def orientation_hint(raw: str) -> str | None:
+    """'black' if a Lichess URL asked for Black's view (/black), else None."""
+    path = urllib.parse.urlparse(raw if "://" in raw else "https://" + raw).path.rstrip("/")
+    return "black" if path.endswith("/black") else None
+
+
+def save_into(root: str, cid: str, pgn: str, raw: str, url: str) -> str:
+    folder = os.path.join(root, cid)
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "source.pgn"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(pgn + "\n")
+    meta_path = os.path.join(folder, "meta.json")
+    meta = {}
+    if os.path.exists(meta_path):
+        with open(meta_path, encoding="utf-8") as f:
+            meta = json.load(f)
+    inputs = meta.get("inputs", [])
+    if raw not in inputs:
+        inputs.append(raw)
+    meta.update({
+        "id": cid,
+        "url": url,
+        "inputs": inputs,
+        "fetched_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+    })
+    if orientation_hint(raw):
+        meta["orientation"] = orientation_hint(raw)
+    with open(meta_path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(meta, f, indent=2)
+        f.write("\n")
+    return folder
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description="Download chess games as PGN from Lichess or Chess.com.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=__doc__.split("Examples:", 1)[1] if __doc__ else None,
+    )
+    ap.add_argument("games", nargs="+", help="game URL, id, or prefixed id (lichess:ID, chesscom:ID)")
+    ap.add_argument("-o", "--out", help="write PGN to this file instead of stdout")
+    ap.add_argument("--into", metavar="DIR",
+                    help="save each input to DIR/<id>/source.pgn (+ meta.json) and print the folders")
+    ap.add_argument("--no-clocks", dest="clocks", action="store_false",
+                    help="omit clock comments (Lichess only; Chess.com PGNs always include them)")
+    ap.add_argument("--no-evals", dest="evals", action="store_false",
+                    help="omit engine eval comments (Lichess only)")
+    opts = ap.parse_args(argv)
+
+    sys.stdout.reconfigure(encoding="utf-8")
+    pgns: list[str] = []
+    failures = 0
+    for raw in opts.games:
+        try:
+            ref = parse_ref(raw)
+            cid, pgn, url = fetch(ref, opts)
+            pgn = pgn.strip()
+            pgns.append(pgn)
+            if opts.into:
+                print(save_into(opts.into, cid, pgn, raw.strip(), url))
+        except FetchError as e:
+            failures += 1
+            print(f"error: {raw}: {e}", file=sys.stderr)
+
+    if pgns and (opts.out or not opts.into):
+        text = "\n\n".join(pgns) + "\n"
+        if opts.out:
+            with open(opts.out, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+            print(f"wrote {len(pgns)} PGN document(s) to {opts.out}", file=sys.stderr)
+        else:
+            sys.stdout.write(text)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
