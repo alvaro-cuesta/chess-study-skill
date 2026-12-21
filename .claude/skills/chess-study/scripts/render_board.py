@@ -1,0 +1,521 @@
+#!/usr/bin/env python3
+"""Render chess positions as SVG, PNG, or a self-contained HTML sheet.
+
+Positions come from a FEN, or from a PGN at chosen moves. Arrows and marked
+squares can be added on the command line, or per diagram via a JSON spec.
+Arrows and circles already in the PGN ([%cal] / [%csl], e.g. from Lichess
+studies) are drawn automatically.
+
+Move selectors (--at):
+  start          initial position
+  end            final position (default)
+  12w  or 12.    after White's 12th move
+  12b  or 12...  after Black's 12th move
+  31             after ply 31 (same numbering as Lichess URL fragments, #31)
+
+Annotations:
+  --arrow e2e4[:color]   arrow (colors: green, red, blue, yellow; default green)
+  --mark  f7[:color]     circled square (default red)
+
+Output, chosen by the extension of --out:
+  .svg   one position
+  .png   one position (needs cairosvg, or Chrome / Edge for headless rendering)
+  .html  one or more positions with captions, evals, notes and Lichess links
+
+Examples:
+  render_board.py --fen "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3" -o pos.svg
+  render_board.py game.pgn --at 23b --arrow d1h5:red --mark f7 -o move23.png
+  render_board.py game.pgn --at 10w --at 18b --at end --flip -o sheet.html
+  render_board.py --spec analysis.json -o analysis.html
+
+JSON spec (all keys optional except diagrams; "pgn" is a path relative to the spec):
+  {"title": "...", "pgn": "game.pgn", "game": 1, "orientation": "black",
+   "intro": "...",
+   "diagrams": [
+     {"at": "23b", "title": "The critical moment", "note": "Black misses ...",
+      "arrows": ["d1h5:red", "e4e5"], "marks": ["f7"], "lastmove": true},
+     {"fen": "8/8/...", "note": "A position not from the game"}]}
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+from dataclasses import dataclass, field
+from pathlib import Path
+
+try:
+    import chess
+    import chess.pgn
+    import chess.svg
+except ImportError:
+    sys.exit("error: python-chess is required: python -m pip install --user chess")
+
+ARROW_COLORS = {"green", "red", "blue", "yellow"}
+
+# Lichess-like board.
+BOARD_COLORS = {
+    "square light": "#f0d9b5",
+    "square dark": "#b58863",
+    "square light lastmove": "#cdd26a",
+    "square dark lastmove": "#aaa23a",
+    "margin": "#262421",
+    "coord": "#bababa",
+    "arrow green": "#15781b99",
+    "arrow red": "#88202099",
+    "arrow yellow": "#e68f0099",
+    "arrow blue": "#00308899",
+}
+
+
+class RenderError(Exception):
+    pass
+
+
+@dataclass
+class Diagram:
+    board: chess.Board
+    lastmove: chess.Move | None = None
+    arrows: list = field(default_factory=list)
+    title: str = ""        # e.g. "After 23... Nxe4"
+    heading: str = ""      # user-provided title
+    note: str = ""
+    comment: str = ""      # PGN comment at this move (annotations stripped)
+    eval: str = ""
+    clock: str = ""
+
+
+# --------------------------------------------------------------------------- parsing helpers
+
+def parse_square(s: str) -> int:
+    try:
+        return chess.parse_square(s.strip().lower())
+    except ValueError:
+        raise RenderError(f"bad square {s!r}") from None
+
+
+def parse_annotation(spec: str, default_color: str) -> chess.pgn.Arrow:
+    spec = spec.strip()
+    body, _, color = spec.partition(":")
+    color = (color or default_color).lower()
+    if color not in ARROW_COLORS:
+        raise RenderError(f"bad color {color!r} in {spec!r} (use {', '.join(sorted(ARROW_COLORS))})")
+    body = body.replace("-", "")
+    if len(body) == 4:
+        return chess.pgn.Arrow(parse_square(body[:2]), parse_square(body[2:]), color=color)
+    if len(body) == 2:
+        return chess.pgn.Arrow(parse_square(body), parse_square(body), color=color)
+    raise RenderError(f"bad annotation {spec!r}: use e2e4[:color] or e4[:color]")
+
+
+def split_list(values) -> list[str]:
+    """Accept repeated flags, comma-separated values, or JSON lists."""
+    out: list[str] = []
+    for v in values or []:
+        out.extend(x for x in re.split(r"[,\s]+", v) if x)
+    return out
+
+
+def load_game(pgn_path: str, index: int) -> chess.pgn.Game:
+    if pgn_path == "-":
+        text = sys.stdin.read()
+    else:
+        try:
+            text = Path(pgn_path).read_text(encoding="utf-8-sig")
+        except OSError as e:
+            raise RenderError(f"cannot read {pgn_path}: {e.strerror}") from None
+    stream = io.StringIO(text)
+    game = None
+    for _ in range(index):
+        game = chess.pgn.read_game(stream)
+        if game is None:
+            raise RenderError(f"{pgn_path} has fewer than {index} game(s)")
+    if game.errors:
+        print(f"warning: PGN problems in game {index}: {game.errors[0]}", file=sys.stderr)
+    return game
+
+
+def find_node(game: chess.pgn.Game, at: str) -> chess.pgn.GameNode:
+    nodes = [game, *game.mainline()]
+    at = at.strip().lower()
+    if at == "start":
+        return nodes[0]
+    if at == "end":
+        return nodes[-1]
+    if at.isdigit():
+        ply = int(at)
+        start_ply = game.board().ply()
+        idx = ply - start_ply
+        if not 0 <= idx < len(nodes):
+            raise RenderError(f"ply {ply} is outside the game (plies {start_ply}..{start_ply + len(nodes) - 1})")
+        return nodes[idx]
+    m = re.fullmatch(r"(\d+)\s*(w|white|b|black|\.\.\.|\.)", at)
+    if not m:
+        raise RenderError(f"bad move selector {at!r} (try 12w, 12b, 12..., 31, start, end)")
+    num = int(m.group(1))
+    color = chess.WHITE if m.group(2) in ("w", "white", ".") else chess.BLACK
+    for node in nodes[1:]:
+        before = node.parent.board()
+        if before.fullmove_number == num and before.turn == color:
+            return node
+    side = "White" if color else "Black"
+    raise RenderError(f"{side} has no move {num} in this game")
+
+
+# --------------------------------------------------------------------------- diagrams
+
+def fmt_eval(node: chess.pgn.GameNode) -> str:
+    score = node.eval()
+    if score is None:
+        return ""
+    w = score.white()
+    if w.is_mate():
+        return f"#{w.mate()}"
+    return f"{w.score() / 100:+.2f}"
+
+
+def fmt_clock(node: chess.pgn.GameNode) -> str:
+    c = node.clock()
+    if c is None:
+        return ""
+    c = int(round(c))
+    h, rem = divmod(c, 3600)
+    m, s = divmod(rem, 60)
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+def clean_comment(node: chess.pgn.GameNode) -> str:
+    text = " ".join(node.comments) if hasattr(node, "comments") else node.comment
+    return re.sub(r"\[%[^\]]*\]", "", text).strip()
+
+
+def diagram_from_node(node: chess.pgn.GameNode) -> Diagram:
+    d = Diagram(board=node.board())
+    if node.move is not None:
+        before = node.parent.board()
+        d.lastmove = node.move
+        sep = "." if before.turn == chess.WHITE else "..."
+        d.title = f"After {before.fullmove_number}{sep} {before.san(node.move)}"
+        d.eval = fmt_eval(node)
+        d.clock = fmt_clock(node)
+    else:
+        d.title = "Starting position"
+    d.arrows = list(node.arrows())
+    d.comment = clean_comment(node)
+    return d
+
+
+def diagram_from_fen(fen: str) -> Diagram:
+    try:
+        board = chess.Board(fen)
+    except ValueError as e:
+        raise RenderError(f"bad FEN: {e}") from None
+    side = "White" if board.turn else "Black"
+    return Diagram(board=board, title=f"{side} to move")
+
+
+def build_diagram(item: dict, game: chess.pgn.Game | None) -> Diagram:
+    if item.get("fen"):
+        d = diagram_from_fen(item["fen"])
+    elif game is not None:
+        d = diagram_from_node(find_node(game, str(item.get("at", "end"))))
+    else:
+        raise RenderError("a diagram needs either a fen or a pgn to pick a move from")
+    if item.get("lastmove") is False:
+        d.lastmove = None
+    if item.get("pgn_arrows") is False:
+        d.arrows = []
+    d.arrows += [parse_annotation(a, "green") for a in split_list(item.get("arrows"))]
+    d.arrows += [parse_annotation(m, "red") for m in split_list(item.get("marks"))]
+    d.heading = item.get("title", "")
+    d.note = item.get("note", "")
+    return d
+
+
+def meta_orientation(pgn_path: str | None) -> str | None:
+    """Orientation saved by fetch_game.py --into (meta.json next to the PGN), if any."""
+    if not pgn_path or pgn_path == "-":
+        return None
+    meta = Path(pgn_path).parent / "meta.json"
+    try:
+        return json.loads(meta.read_text(encoding="utf-8")).get("orientation")
+    except (OSError, ValueError):
+        return None
+
+
+def board_svg(d: Diagram, orientation: bool, size: int | None, coords: bool) -> str:
+    board = d.board
+    check = board.king(board.turn) if board.is_check() else None
+    return chess.svg.board(
+        board,
+        orientation=orientation,
+        lastmove=d.lastmove,
+        check=check,
+        arrows=d.arrows,
+        size=size,
+        coordinates="inside" if coords else False,
+        colors=BOARD_COLORS,
+    )
+
+
+# --------------------------------------------------------------------------- output
+
+def find_browser() -> str | None:
+    for name in ("chrome", "google-chrome", "chromium", "msedge", "microsoft-edge"):
+        p = shutil.which(name)
+        if p:
+            return p
+    candidates = []
+    for env in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
+        base = os.environ.get(env)
+        if base:
+            candidates += [Path(base, "Google/Chrome/Application/chrome.exe"),
+                           Path(base, "Microsoft/Edge/Application/msedge.exe")]
+    candidates += [Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+                   Path("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge")]
+    return next((str(c) for c in candidates if c.exists()), None)
+
+
+def write_png(svg: str, out: Path, size: int) -> None:
+    try:
+        import cairosvg  # type: ignore
+        cairosvg.svg2png(bytestring=svg.encode(), write_to=str(out), output_width=size, output_height=size)
+        return
+    except Exception:
+        pass  # not installed, or the cairo library is missing: fall back to a browser
+    browser = find_browser()
+    if not browser:
+        raise RenderError("PNG output needs cairosvg or Chrome/Edge; write .svg or .html instead")
+    page = (f'<!DOCTYPE html><html><head><style>html,body{{margin:0;background:transparent}}'
+            f'svg{{display:block;width:{size}px;height:{size}px}}</style></head><body>{svg}</body></html>')
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp, "board.html")
+        src.write_text(page, encoding="utf-8")
+        dst = Path(tmp, "board.png")
+        cmd = [browser, "--headless=new", "--disable-gpu", "--hide-scrollbars",
+               f"--user-data-dir={Path(tmp, 'profile')}",
+               "--default-background-color=00000000", f"--window-size={size},{size}",
+               f"--screenshot={dst}", src.as_uri()]
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        if not dst.exists():
+            raise RenderError(f"headless browser failed to render PNG: {r.stderr.strip()[-300:]}")
+        shutil.copyfile(dst, out)
+
+
+def lichess_link(board: chess.Board, orientation: bool) -> str:
+    fen = board.fen().replace(" ", "_")
+    color = "white" if orientation else "black"
+    return f"https://lichess.org/analysis/standard/{urllib.parse.quote(fen, safe='/_-')}?color={color}"
+
+
+def game_summary(game: chess.pgn.Game | None) -> str:
+    if game is None:
+        return ""
+    h = game.headers
+
+    def player(c):
+        name = h.get(c, "?")
+        elo = h.get(f"{c}Elo")
+        title = h.get(f"{c}Title")
+        return " ".join(x for x in (title, name, f"({elo})" if elo and elo != "?" else None) if x)
+
+    bits = [f"{player('White')} vs {player('Black')}", h.get("Result", "")]
+    meta = [h.get("Event"), h.get("Date", "").replace(".??", ""), h.get("Opening")]
+    site = h.get("Site", "")
+    line = " · ".join(html.escape(x) for x in bits if x)
+    meta_line = " · ".join(html.escape(x) for x in meta if x and x not in ("?", "-"))
+    if site.startswith("http"):
+        meta_line += f' · <a href="{html.escape(site)}">game</a>'
+    return f'<p class="players">{line}</p><p class="meta">{meta_line}</p>'
+
+
+HTML_TEMPLATE = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<style>
+  :root {{ --bg:#f6f5f3; --card:#fff; --ink:#1d1d1b; --muted:#6b6862; --line:#e4e1dc; --accent:#7a5a2f; }}
+  @media (prefers-color-scheme: dark) {{
+    :root {{ --bg:#161512; --card:#22201d; --ink:#e8e6e3; --muted:#9a968f; --line:#38352f; --accent:#d4a35a; }}
+  }}
+  * {{ box-sizing:border-box; }}
+  body {{ margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }}
+  main {{ max-width:1200px; margin:0 auto; padding:32px 24px 64px; }}
+  h1 {{ font-size:24px; margin:0 0 4px; }}
+  .players {{ margin:0; font-weight:600; }}
+  .meta {{ margin:0 0 8px; color:var(--muted); font-size:13px; }}
+  .intro {{ max-width:70ch; margin:12px 0 0; }}
+  .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:20px; margin-top:24px; }}
+  .card {{ background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px;
+          display:flex; flex-direction:column; gap:8px; }}
+  .card h2 {{ font-size:15px; margin:0; }}
+  .card .move {{ color:var(--muted); font-size:13px; font-weight:500; }}
+  .board svg {{ width:100%; height:auto; display:block; border-radius:4px; }}
+  .stats {{ display:flex; gap:12px; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }}
+  .stats b {{ color:var(--ink); font-weight:600; }}
+  .note {{ margin:0; }}
+  .comment {{ margin:0; color:var(--muted); font-style:italic; font-size:14px; }}
+  .fen {{ display:flex; gap:8px; align-items:center; margin-top:auto; padding-top:6px;
+         border-top:1px solid var(--line); font-size:12px; }}
+  .fen code {{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); }}
+  .fen a, .meta a {{ color:var(--accent); text-decoration:none; white-space:nowrap; }}
+  .fen a:hover, .meta a:hover {{ text-decoration:underline; }}
+  button {{ font:inherit; font-size:12px; border:1px solid var(--line); background:transparent; color:var(--ink);
+           border-radius:5px; padding:1px 7px; cursor:pointer; }}
+</style></head>
+<body><main>
+<h1>{title}</h1>
+{summary}
+{intro}
+<div class="grid">
+{cards}
+</div>
+</main>
+<script>
+  document.querySelectorAll("button[data-fen]").forEach(b => b.addEventListener("click", () => {{
+    navigator.clipboard.writeText(b.dataset.fen).then(() => {{ b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy FEN", 1200); }});
+  }}));
+</script>
+</body></html>
+"""
+
+
+def card_html(d: Diagram, orientation: bool, coords: bool) -> str:
+    e = html.escape
+    head = f"<h2>{e(d.heading)}</h2>" if d.heading else ""
+    move = f'<div class="move">{e(d.title)}</div>' if d.title else ""
+    stats = []
+    if d.eval:
+        stats.append(f"Eval <b>{e(d.eval)}</b>")
+    if d.clock:
+        stats.append(f"Clock <b>{e(d.clock)}</b>")
+    side = "White" if d.board.turn else "Black"
+    stats.append(f"{side} to move")
+    if d.board.is_checkmate():
+        stats.append("<b>Checkmate</b>")
+    elif d.board.is_stalemate():
+        stats.append("<b>Stalemate</b>")
+    note = f'<p class="note">{e(d.note)}</p>' if d.note else ""
+    comment = f'<p class="comment">{e(d.comment)}</p>' if d.comment else ""
+    fen = d.board.fen()
+    return f"""<section class="card">
+  {head}{move}
+  <div class="board">{board_svg(d, orientation, None, coords)}</div>
+  <div class="stats">{' · '.join(stats)}</div>
+  {note}{comment}
+  <div class="fen"><code title="{e(fen)}">{e(fen)}</code>
+    <button data-fen="{e(fen)}">Copy FEN</button>
+    <a href="{e(lichess_link(d.board, orientation))}" target="_blank" rel="noopener">Analyse ↗</a></div>
+</section>"""
+
+
+def write_html(diagrams: list[Diagram], out: Path, *, title: str, intro: str,
+               game: chess.pgn.Game | None, orientation: bool, coords: bool) -> None:
+    if not title:
+        title = "Positions"
+        if game is not None:
+            title = f"{game.headers.get('White', '?')} vs {game.headers.get('Black', '?')}"
+    page = HTML_TEMPLATE.format(
+        title=html.escape(title),
+        summary=game_summary(game),
+        intro=f'<p class="intro">{html.escape(intro)}</p>' if intro else "",
+        cards="\n".join(card_html(d, orientation, coords) for d in diagrams),
+    )
+    out.write_text(page, encoding="utf-8", newline="\n")
+
+
+# --------------------------------------------------------------------------- main
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description="Render chess positions as SVG, PNG, or an HTML sheet.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Move selectors" + __doc__.split("Move selectors", 1)[1],
+    )
+    ap.add_argument("pgn", nargs="?", help="PGN file ('-' for stdin)")
+    ap.add_argument("--fen", help="render this FEN instead of a PGN position")
+    ap.add_argument("--spec", help="JSON spec describing one or more diagrams")
+    ap.add_argument("--game", type=int, default=1, help="which game in a multi-game PGN (1-based)")
+    ap.add_argument("--at", action="append", help="move selector; repeat for several diagrams (HTML)")
+    ap.add_argument("--arrow", action="append", help="arrow like e2e4 or e2e4:red (repeatable)")
+    ap.add_argument("--mark", action="append", help="circled square like f7 or f7:green (repeatable)")
+    ap.add_argument("--note", help="note shown under the diagram (HTML)")
+    ap.add_argument("--title", help="page title (HTML)")
+    ap.add_argument("--flip", action="store_true", help="view from Black's side")
+    ap.add_argument("--orientation", choices=["white", "black", "auto"], default=None,
+                    help="board orientation; 'auto' = side to move in the first diagram")
+    ap.add_argument("--no-lastmove", action="store_true", help="don't highlight the last move")
+    ap.add_argument("--no-coords", action="store_true", help="hide coordinates")
+    ap.add_argument("--size", type=int, default=480, help="pixel size for SVG/PNG (default 480)")
+    ap.add_argument("-o", "--out", required=True, help="output file: .svg, .png or .html")
+    opts = ap.parse_args(argv)
+
+    try:
+        spec: dict = {}
+        base = Path.cwd()
+        if opts.spec:
+            spec_path = Path(opts.spec)
+            spec = json.loads(spec_path.read_text(encoding="utf-8"))
+            base = spec_path.parent
+
+        pgn_path = opts.pgn or spec.get("pgn")
+        if pgn_path and pgn_path != "-" and not Path(pgn_path).is_absolute() and not opts.pgn:
+            pgn_path = str(base / pgn_path)
+        game = load_game(pgn_path, opts.game if opts.pgn else spec.get("game", opts.game)) if pgn_path else None
+
+        cli_item = {"arrows": opts.arrow, "marks": opts.mark, "note": opts.note or ""}
+        if opts.no_lastmove:
+            cli_item["lastmove"] = False
+        if spec.get("diagrams"):
+            items = spec["diagrams"]
+        elif opts.fen or spec.get("fen"):
+            items = [{**cli_item, "fen": opts.fen or spec.get("fen")}]
+        elif game is not None:
+            items = [{**cli_item, "at": a} for a in (opts.at or ["end"])]
+        else:
+            raise RenderError("give a PGN file, --fen, or --spec")
+        diagrams = [build_diagram(it, game) for it in items]
+
+        orient_name = "black" if opts.flip else (opts.orientation or spec.get("orientation")
+                                                 or meta_orientation(pgn_path) or "white")
+        if orient_name == "auto":
+            orientation = diagrams[0].board.turn
+        else:
+            orientation = chess.WHITE if orient_name == "white" else chess.BLACK
+        coords = not opts.no_coords
+
+        out = Path(opts.out)
+        ext = out.suffix.lower()
+        if ext == ".html":
+            write_html(diagrams, out, title=opts.title or spec.get("title", ""),
+                       intro=spec.get("intro", ""), game=game, orientation=orientation, coords=coords)
+        elif ext in (".svg", ".png"):
+            if len(diagrams) != 1:
+                raise RenderError(f"{ext} holds one position; use .html for {len(diagrams)} diagrams")
+            svg = board_svg(diagrams[0], orientation, opts.size, coords)
+            if ext == ".svg":
+                out.write_text(svg, encoding="utf-8", newline="\n")
+            else:
+                write_png(svg, out, opts.size)
+        else:
+            raise RenderError("output must end in .svg, .png or .html")
+    except (RenderError, json.JSONDecodeError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+
+    print(f"wrote {out} ({len(diagrams)} diagram{'s' if len(diagrams) != 1 else ''})", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
