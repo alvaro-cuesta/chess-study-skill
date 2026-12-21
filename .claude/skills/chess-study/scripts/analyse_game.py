@@ -139,7 +139,10 @@ def build_report(game, infos) -> dict:
     nodes = [game, *game.mainline()]
     start_color = game.board().turn
     tc = time_control(game)
-    last_clock = {chess.WHITE: tc[0], chess.BLACK: tc[0]} if tc else {}
+    # Time spent is measured from each side's own previous clock, so the first move of each
+    # side has none (Lichess doesn't add the increment on it, and berserk halves the clock).
+    last_clock: dict[chess.Color, float] = {}
+    increment: dict[chess.Color, float] = {}
     white_wins = [win_percent(info["score"].white()) for info in infos]
     moves, accs = [], []
     for i in range(1, len(nodes)):
@@ -156,8 +159,12 @@ def build_report(game, infos) -> dict:
         j = judge(loss) if best is not None and best != node.move else None
         cp_loss = max(0, cp_of(before_info["score"].pov(mover)) - cp_of(after_info["score"].pov(mover)))
         clock, spent = node.clock(), None
-        if clock is not None and last_clock.get(mover) is not None:
-            spent = round(max(0.0, last_clock[mover] + tc[1] - clock), 1)
+        if clock is not None and tc:
+            if mover in last_clock:
+                spent = round(max(0.0, last_clock[mover] + increment[mover] - clock), 1)
+            else:
+                # A first clock at half the base or less means a Lichess berserk: no increment.
+                increment[mover] = 0.0 if tc[0] > 0 and clock <= tc[0] / 2 + 1 else tc[1]
             last_clock[mover] = clock
         moves.append({
             "ply": board.ply() + 1,
