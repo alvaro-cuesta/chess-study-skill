@@ -14,13 +14,14 @@ the move").
 
 ## Before coaching: whose moves, and how
 
-Read `knowledge/preferences.md` and `knowledge/weaknesses.md` first, if they exist: they
-hold what you've learnt about how this user likes to be coached and what they tend to
-miss. Then settle two things at the start of each coaching request. Work out what you can from
+Read `knowledge/preferences.md` and `knowledge/lessons.md` first, if they exist: they hold
+what you've learnt about how this user likes to be coached, and the lessons from their
+games, with how often each has been missed. Then settle two things at the start of each coaching request. Work out what you can from
 context; ask about the rest in a single question (both at once if both are unclear)
 before doing the analysis work. The answers hold for the rest of the conversation, until
-the user says otherwise. Don't record them in `knowledge/` unless the user states one as a
-standing preference ("always just explain").
+the user says otherwise. Don't record the focus in `knowledge/` unless the user states it as a
+standing preference. Never record a teaching style as a default: confirm it each time
+(see "How to teach").
 
 ### Whose moves to focus on
 
@@ -56,8 +57,11 @@ Two styles, both useful:
   first. Then ask guiding questions ("what does White threaten here?"), and help with hints
   as they come back with their ideas.
 
-If the request doesn't make it clear ("explain my mistakes" is explicit; "review this
-game" is not), ask which they want. The user can switch any time ("just tell me").
+There is no default style. Unless the current request names one ("explain my mistakes"
+is explicit; "review this game" is not), ask which they want before presenting anything,
+even when an earlier session used one style or `knowledge/preferences.md` says they liked
+it. Once chosen, it holds for the rest of the conversation; the user can switch any time
+("just tell me").
 
 Also choose the format: an HTML sheet (`render_board.py`) when the user can open local
 files, otherwise moves and links in text. Follow what the user asks for.
@@ -173,14 +177,14 @@ Put them next to the move, e.g. `[in game](…) · [explore](…)`. HTML sheets 
 5. **Present each moment** in the chosen style:
    - **Pointers**: list the moments as moves with their links and a one-line pointer that
      doesn't give the answer away ("the game turned here", "a chance for Black that went
-     unused", "look at what White's last move attacks"). Let the user explore. When they
-     come back, ask one question per moment, e.g. "what does White threaten here?" If they
-     miss it, give hints from general to specific, one per reply, as many as needed (for
-     example: the area or piece, then the theme, then the first move). Then explain, and
-     confirm what they got right.
+     unused", "look at what White's last move attacks"). Let the user explore, then guide
+     them through each moment as in "Socratic coaching" below.
    - **Full explanation**: what was played and what it cost, the better move, why in
      concrete terms, and the question that would have found it. Add what helps this moment
      (the line, the themes, the clock, the link to try it first), not a fixed template.
+     For "why was X best, what else?": start from the opponent's threat, list the ways to
+     answer it, then a short candidate table (move; type: defend, move the target,
+     counterattack; what happens; eval), including the user's own move.
    - Either way, end the moment with the lesson in one sentence the user can apply next
      game ("before moving, check what the opponent's last move attacks").
    - Let the clock shape the advice: a quick blunder calls for a habit of checking before
@@ -189,18 +193,61 @@ Put them next to the move, e.g. `[in game](…) · [explore](…)`. HTML sheets 
    opponent missed, which show dangers the user didn't notice), the main takeaways, things
    the user did well if they are real, the game in context (it was lost at move N, not at
    the blunder at move M), and training: the Lichess puzzle themes for the motifs that came
-   up, from `motifs.py` (`https://lichess.org/training/<theme>`).
+   up, from `motifs.py` (`https://lichess.org/training/<theme>`). End with one question
+   to ask at the board, or a position to try, and offer to go through the user's own
+   reasoning.
 7. **Save** a record for later sessions:
    - `games/<id>/review/sheet.json` + `sheet.html` (when using sheets): one diagram
      per moment, before the move, with the played move as a red arrow and the best as a
      green arrow, the question or explanation as the note.
    - `games/<id>/review/review.md`: the moments, causes, lessons and links, short.
-   - If the focus was the user: update `knowledge/weaknesses.md` (see below) and
+   - If the focus was the user: update `knowledge/lessons.md` (see below) and
      `players/<site>-<me>/notes.md`. Otherwise, the focused player's `notes.md`.
+
+## Socratic coaching
+
+How to run the pointers style, moment by moment. Socratic means *guiding*, not only
+asking.
+
+- **Set up each position with verified observations that point somewhere** without
+  giving the answer: material, what's loose on both sides, what the opponent threatens,
+  the feature that matters ("White has no light-squared bishop; the a8–h1 diagonal is
+  empty"), the clock. Then two or three questions that lead toward the idea, in the order
+  a strong player would ask them. "What's playable here, and why?" is one tool among
+  these, not the default opener.
+- **No spoilers anywhere**, including a question's premise and bonus questions: never
+  name the best move or the engine's verdict ("the engine preferred f4, why?", "is f4
+  playable?"). A spoiled exercise is wasted. Saying the position holds a chance ("Black's
+  last move gave you a way back") is fine.
+- **Let the user bring candidates**, and go through them one at a time: confirm the
+  reasoning that's right ("trading helps the side that's ahead"), then ask the question
+  that tests the rest. Run their candidates through the tools before replying.
+- **Hints from general to specific, one per reply**, as many as needed: the area or
+  piece ("look at the pawn, not the knight"), then the theme, then the first move. Hints
+  that count without naming work well: "you have two checks, you've found one", "Black
+  has exactly one legal move here".
+- **Stay Socratic for follow-ups.** When the user asks "what would have been better?",
+  turn it into questions (what did their move threaten? which link of the chain could you
+  fix? which move fixes two at once?) and let them fill in the candidate table. Give
+  answers only when they ask ("just tell me").
+- **Keep both of you on the same board.** State every line from the game position, in
+  full ("28.Re8+ Nxe8 29.Rxe8+, with the bishop still on c4"); users easily carry a piece
+  over from a line discussed earlier. When their picture of a position seems off, give a
+  `links.py --line` board link to the exact position rather than describing it. When
+  their notation slips (Be3 for Bd3), say in one line what you take them to mean and go on.
+- **Know when to stop digging.** When the remaining win is engine-deep (precise moves
+  nobody finds at the board), say so, offer the line on request, and step back to the
+  decision that mattered: how could the user have judged the move without calculating it
+  all?
+- **When they've solved it and ask for the lesson, answer directly**: what they got
+  right (in the game and in the discussion), why the idea was hard to see, the lesson in
+  one sentence, a habit for the board, and the puzzle themes to train it.
 
 ## Follow-up questions
 
-Answer from the tools, never from intuition, whatever the question's shape:
+Answer from the tools, never from intuition, whatever the question's shape. In the
+Socratic style, the checked answer guides your next question instead of being handed
+over (see above):
 
 - When the user suggests a move or line ("can't they just play Y?", "why not Nxe5?"), run
   it (`eval_position.py --line` / `--moves`), give the concrete line with the material
@@ -223,8 +270,27 @@ from a fixed list:
   knight reach next?", not "check for tactics".
 - Pitch it to their level: "is anything undefended?" for a beginner, "what does the pawn
   move stop guarding?" for a club player, comparing candidate plans for an advanced one.
-- When the same question keeps coming up across games, record it with the pattern in
-  `knowledge/weaknesses.md`, so later reviews build on what works for this user.
+- When the same question keeps coming up across games, it's a lesson not learnt yet:
+  record the game under it in `knowledge/lessons.md`, so later reviews build on it.
+
+Routines worth offering when the situation matches, phrased with this position's pieces
+and squares:
+
+- Every move: what does their last move threaten? What's undefended, on both sides? Two
+  or three candidates; for each, their checks and captures.
+- Checks: list every check for both sides, including ones where the checking piece can
+  be taken. For each: where does the king go, and what ends up lined up with it?
+- An idea that almost works: why doesn't it work yet, and which forcing move fixes that?
+- A piece under attack: look for a square where it escapes with a threat, not only a safe
+  one, and ask what protects it there.
+- Defending something: count attackers and defenders, list every way to respond, test
+  each against every capture; don't stop at the first move that adds a defender.
+- Quiet positions: find weak targets and which piece can hit one now; before a pawn move,
+  ask what it stops guarding (and what that square was protecting) and which lines it
+  blocks. With pawn tension, compare take, push and wait.
+- Locking the centre: picture the final structure, count the moves needed, ask what the
+  opponent does meanwhile.
+- Being captured: before recapturing, look for a check or a bigger capture first.
 
 ## How to write
 
@@ -237,22 +303,58 @@ Whatever the level:
 Jargon and line length depend on the level (see the table above); anything else about
 style is the user's preference, in `knowledge/preferences.md`.
 
-## Remembering patterns: `knowledge/weaknesses.md`
+## Remembering lessons: `knowledge/lessons.md`
 
-One section per recurring problem, newest evidence first:
+One file for what the user should do differently, and for how often they haven't yet.
+Each lesson is a rule for the board, with every game where it came up. A lesson missed
+in more than one game is a weakness: the user hasn't learnt it yet. A lesson they apply
+in later games is being learnt.
 
 ```markdown
-## Ignores the opponent's threats in quick games
-- YYYY-MM-DD games/lichess-game-<id>: 21... e4? allowed <what>; 2 s spent
-- YYYY-MM-DD games/chesscom-live-<id>: ...
+# Lessons
+
+## Not learnt yet
+
+| Lesson | Missed | Applied | Last missed |
+|---|---|---|---|
+| [<lesson title>](#<anchor>) | 3 | 1 | YYYY-MM-DD |
+
+## <lesson title>
+> <the rule in one sentence, as a question or habit for the board>
+
+**Missed 3 · Applied 1** · first YYYY-MM-DD · last YYYY-MM-DD · gap ~2 months ·
+Training: [<theme>](https://lichess.org/training/<theme>)
+
+| Date | | Game | Move | Clock | What happened | Links |
+|---|---|---|---|---|---|---|
+| YYYY-MM-DD | Missed | [<id>](../games/<game-id>/review/review.md), White, rapid | 23. f4?? | 2 s, 7:48 left | <what happened and the better move, with the short line> | [game](<link at the move>) · [explore](<board before the move>) |
+| YYYY-MM-DD | Applied | ... | 31... Qd8 | ... | <what they saw> | ... |
 ```
 
-- Add a game under an existing heading when the cause matches. One game is not a pattern:
-  single observations go in a `## To check (seen once)` list, and become a heading of
-  their own on the second occurrence.
-- Before a review, read it, and look for both the established patterns and the "to
-  check" ones. Point out when a known pattern happens again ("this is the third game
-  where…"), and note when a pattern stops showing up.
+- **One heading per lesson**: the rule, then a summary line (missed and applied counts,
+  first and last dates, the gap between misses, so frequent and rare slips stand apart,
+  and the puzzle themes), then a table with one row per game, newest first. The game date
+  is the date the game was played, not the review date. Links: `links.py --before` for
+  the move (game at that move, board before it).
+- **Rules general enough to recur.** "List every check, both sides, even where the piece
+  can be taken", not "play Re8+". Before adding a lesson, check whether an existing rule
+  already covers the mistake; if so, add the game under it. The positions under a lesson
+  are its examples.
+- **Count games, not moves.** One row per game per lesson. *Missed*: asking the rule at
+  that moment would have found the right move or avoided the wrong one (the user's or a
+  chance the opponent gave). *Applied*: the user got it right in a game, not in the
+  review. Note the clock, so time trouble isn't counted as a missed lesson.
+- **Say it when a lesson comes up again**: "this is the third game where…, so it isn't
+  learnt yet", and when it's applied: "you found it this time". Keep the "Not learnt yet"
+  table at the top: every lesson missed in two or more games, most missed first. Update
+  the counts and dates in the summary line and that table whenever a row is added. A lesson
+  leaves it once it's applied in later games and not missed since.
+- **What goes in.** Lessons the user worked through or agreed with in a review, and
+  patterns found across games. Every move, line and claim comes from checked tool output.
+  An observation not yet discussed with the user can go in as a lesson missed once.
+- **Use it.** Read it before a review and look for its lessons in the new game. For quizzes
+  and training, start from "Not learnt yet": revisit a lesson's positions, or find a new
+  position from their games where the same rule applies.
 - Strengths are worth recording too (`knowledge/strengths.md`), so feedback isn't only
   negative.
 
@@ -266,7 +368,7 @@ One section per recurring problem, newest evidence first:
   short losses, time losses, an opening). Analyse a sample with
   `analyse_game.py --side me --json` (about half a minute per game here; pick a size that
   can support the claim and tell the user the cost if it's large), tally causes and
-  themes, and report the numbers with the sample size. Save the summary to `knowledge/weaknesses.md`.
+  themes, and report the numbers with the sample size. Record each pattern as a lesson in `knowledge/lessons.md`, with its games.
 - **Opening check**: `player_games.py stats --me --opening ...` for the score, then
   `explorer.py --deviation` on a few of those games to find where the user leaves book
   and what's played instead. Keep conclusions in `knowledge/repertoire.md`.
