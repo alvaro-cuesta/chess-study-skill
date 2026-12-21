@@ -155,7 +155,7 @@ def play_line(board: chess.Board, line: str) -> chess.Board:
             if board.is_check():
                 raise ChessError(f"can't pass while in check: {board.fen()}")
             board.push(chess.Move.null())
-            board = chess.Board(board.fen())  # engines don't accept null moves in a move list
+            board = board.copy(stack=False)  # engines don't accept null moves in a move list
             continue
         board.push(parse_move(board, tok))
     return board
