@@ -210,8 +210,8 @@ def parse_lichess_path(parts: list[str], raw: str) -> tuple:
     # /broadcast/{tourSlug}/{roundSlug}/{roundId}[/{gameId}]  (rounds are studies)
     if parts[0] == "broadcast" and len(parts) >= 4:
         return ("lichess", "broadcast", parts[3], parts[4] if len(parts) >= 5 else None)
-    # /game/export/{id}, /embed/game/{id}, /embed/{id}, /{id}[/white|/black]
-    for prefix in (["game", "export"], ["embed", "game"], ["embed"], ["api", "game"], []):
+    # /game/export/{id}, /game/{id}, /embed/game/{id}, /embed/{id}, /{id}[/white|/black]
+    for prefix in (["game", "export"], ["game"], ["embed", "game"], ["embed"], ["api", "game"], []):
         n = len(prefix)
         if parts[:n] == prefix and len(parts) > n:
             cand = parts[n].removesuffix(".pgn")
