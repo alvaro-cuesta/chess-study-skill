@@ -45,6 +45,18 @@ class FetchError(Exception):
 
 # --------------------------------------------------------------------------- HTTP
 
+def lichess_token() -> str | None:
+    """Lichess API token from $LICHESS_TOKEN or .secrets/lichess_token, if any."""
+    tok = os.environ.get("LICHESS_TOKEN")
+    if tok:
+        return tok.strip()
+    try:
+        with open(os.path.join(".secrets", "lichess_token"), encoding="utf-8") as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
+
 def _fallback_ca_bundles() -> list[str]:
     """CA bundles to try when the system store can't verify a server.
 
@@ -335,7 +347,29 @@ def orientation_hint(raw: str) -> str | None:
     return "black" if path.endswith("/black") else None
 
 
-def save_into(root: str, cid: str, pgn: str, raw: str, url: str) -> str:
+def my_side(pgn: str) -> str | None:
+    """'white' / 'black' if exactly one player is one of the user's accounts."""
+    try:
+        with open(os.path.join("knowledge", "profile.json"), encoding="utf-8") as f:
+            names = {n.lower() for n in (json.load(f).get("accounts") or {}).values() if n}
+    except (OSError, ValueError):
+        return None
+    w = re.search(r'^\[White "([^"]*)"\]', pgn, re.M)
+    b = re.search(r'^\[Black "([^"]*)"\]', pgn, re.M)
+    is_w = bool(w and w.group(1).lower() in names)
+    is_b = bool(b and b.group(1).lower() in names)
+    if is_w != is_b:
+        return "white" if is_w else "black"
+    return None
+
+
+def save_into(root: str, cid: str, pgn: str, raw: str, url: str,
+              orientation: str | None = None) -> str:
+    """Write <root>/<cid>/source.pgn and meta.json.
+
+    Board orientation, in order: the caller's, a /black link, the user's side in the
+    game (from knowledge/profile.json). render_board.py uses it.
+    """
     folder = os.path.join(root, cid)
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "source.pgn"), "w", encoding="utf-8", newline="\n") as f:
@@ -354,8 +388,9 @@ def save_into(root: str, cid: str, pgn: str, raw: str, url: str) -> str:
         "inputs": inputs,
         "fetched_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
     })
-    if orientation_hint(raw):
-        meta["orientation"] = orientation_hint(raw)
+    orientation = orientation or orientation_hint(raw) or my_side(pgn)
+    if orientation:
+        meta["orientation"] = orientation
     with open(meta_path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(meta, f, indent=2)
         f.write("\n")

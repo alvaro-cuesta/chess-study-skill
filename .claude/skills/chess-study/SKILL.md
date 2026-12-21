@@ -1,14 +1,14 @@
 ---
 name: chess-study
-description: Toolkit for studying chess games. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, or wants to see a chess position or diagram. Provides scripts that fetch games and player profiles, analyse games and positions with a local Stockfish, list a position's tactical facts, query the opening explorer and endgame tablebase, and render positions as SVG, PNG, or HTML analysis sheets.
+description: Toolkit for studying chess games. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, or wants to see a chess position or diagram. Provides scripts that fetch games, player profiles and whole game histories (with stats on results, openings and time trouble), analyse games and positions with a local Stockfish, list a position's tactical facts, query the opening explorer and endgame tablebase, and render positions as SVG, PNG, or HTML analysis sheets.
 ---
 
 # Chess study toolkit
 
 A set of small, composable command-line tools for working with chess games.
 All scripts live in `scripts/` next to this file and need Python 3.10+.
-`fetch_game.py`, `fetch_user.py` and `install_stockfish.py` use only the standard
-library. The rest need python-chess (`python -m pip install --user chess`), and the
+`fetch_game.py`, `fetch_user.py`, `player_games.py` and `install_stockfish.py` use only
+the standard library. The rest need python-chess (`python -m pip install --user chess`), and the
 engine tools need Stockfish (`install_stockfish.py`). `chesskit.py` is a shared
 module, not a tool.
 
@@ -42,17 +42,14 @@ that isn't tied to one game and is worth reusing in later sessions. Read it at t
 of any chess-study work. Update it whenever the user tells you something lasting, or you
 notice a pattern across games.
 
-- **`knowledge/profile.json`** holds machine-readable identity that tools may read:
+- **`knowledge/profile.json`** says who the user is, and nothing more:
   ```json
-  {"accounts": {"lichess": "<username>", "chesscom": "<username>"},
-   "ratings": {"lichess-blitz": {"rating": 1850, "games": 2600},
-               "chesscom-bullet": {"rating": 1400, "games": 14, "provisional": true}},
-   "updated": "YYYY-MM-DD"}
+  {"accounts": {"lichess": "<username>", "chesscom": "<username>"}, "updated": "YYYY-MM-DD"}
   ```
-  `fetch_user.py --me --update-profile` refreshes it. Ratings from different sites aren't
-  on the same scale, and a perf with few games says little about the player.
-  Use `null` for unknown values. Never guess a username; ask for it. Use the accounts to
-  tell which side the user played, show boards from that side, and focus on their moves.
+  Everything about those accounts (ratings, game history) lives in `players/`, like any
+  other player's. `fetch_user.py <accounts> --set-me` writes it. Never guess a username;
+  ask for it. Tools use the accounts to tell which side the user played (`--side me`,
+  `--me`) and to show the user's games from their side.
 - **`knowledge/machine.json`** holds the engine settings measured on this computer by
   `benchmark_engine.py`. The engine tools read it; don't edit it by hand.
 - **Markdown files for everything else**, one topic per file, e.g. `preferences.md`
@@ -61,6 +58,19 @@ notice a pattern across games.
   `games/<id>/` folders that show them).
 - Keep entries short and dated. Correct or remove facts that turn out to be wrong rather
   than piling up contradictions.
+
+## Players: `players/<site>-<username>/`
+
+One folder per account (username lowercased), the user's own accounts included, so
+other players (opponents, players to learn from) can be studied the same way:
+
+- `profile.json`: account info and ratings, written by `fetch_user.py`. Ratings from
+  different sites aren't on the same scale, and a rating with few games says little.
+- `games/YYYY-MM.pgn`, `games.jsonl`, `history.json`: the game history and its index,
+  written by `player_games.py sync`.
+- `notes.md`: your own notes about that player (style, repertoire, recurring mistakes),
+  short and dated, linking to `games/<id>/` folders as evidence. For the user, put lasting
+  conclusions in `knowledge/` too.
 
 ## Where output goes: `games/<id>/`
 
@@ -82,9 +92,10 @@ Never write game material anywhere else.
 - **Fixed files:**
   - `source.pgn` is the game exactly as downloaded. Don't edit it. `--into` overwrites it
     on every re-fetch.
-  - `meta.json` holds the id, canonical URL, the inputs used, the fetch time, and
-    `orientation: black` if the link asked for Black's view. `render_board.py` uses that
-    orientation by default for PGNs in the folder.
+  - `meta.json` holds the id, canonical URL, the inputs used, the fetch time, and the
+    board `orientation`: black if the link asked for Black's view or the user played Black
+    (or, for games extracted from a history, that player's colour). `render_board.py` uses it
+    by default for PGNs in the folder.
 - **Your own files:** name them by content, e.g. `annotated.pgn`, `notes.md`,
   `renders/23b-fork.png`.
 - **Subthreads:** when a line of inquiry deserves its own space (an opening
@@ -133,7 +144,7 @@ than from memory of the game.
 ### `scripts/fetch_user.py`: player info
 
 ```
-python scripts/fetch_user.py <user> [<user> ...] [--me] [--update-profile] [--profile PATH] [--raw]
+python scripts/fetch_user.py <user> [<user> ...] [--me] [--set-me] [--no-save] [--raw]
 ```
 
 - `<user>` is `lichess:<name>`, `chesscom:<name>`, or a profile URL
@@ -144,9 +155,41 @@ python scripts/fetch_user.py <user> [<user> ...] [--me] [--update-profile] [--pr
   time control the rating, games played, provisional flag, and RD. Chess.com also gives best
   rating with its game, win/loss/draw and last played date; Lichess also gives recent
   rating progress. `--raw` prints the untouched API responses instead.
-- `--update-profile` saves the accounts and their ratings into the profile file.
-- Use it to refresh the user's profile at the start of a study session if `updated` is
-  more than a few days old, and to size up an opponent.
+- Saves each user to `players/<site>-<name>/profile.json` (unless `--no-save`).
+  `--set-me` also records the accounts as the user's own in `knowledge/profile.json`.
+- Use it to refresh the user's profile at the start of a study session if its
+  `fetched_at` is more than a few days old, and to size up an opponent.
+
+### `scripts/player_games.py`: game history and stats
+
+```
+python scripts/player_games.py sync    <players | --me> [--since YYYY-MM-DD]
+python scripts/player_games.py stats   <players | --me> [filters] [--top N]
+python scripts/player_games.py list    <players | --me> [filters] [--limit N] [--json]
+python scripts/player_games.py extract <study-id ...> [--into games]
+```
+
+- `sync` downloads a player's games into `players/<site>-<name>/`: everything the first
+  time (`--since` to limit), then only new games. Lichess games come with clocks, evals
+  (where analysed), opening and accuracy. Lichess uses the token if there is one, which is
+  faster, especially for the user's own games (about a minute for 5,500 games). Re-sync
+  before computing stats if the last sync is old.
+- `stats` summarises: score overall and by colour, per speed with the rating trend,
+  openings by family per colour with scores, how wins and losses ended (resign, mate, out
+  of time, ...), how often the game ended with the player's or the opponent's clock low
+  and the score in those games, score against stronger / similar / weaker opponents,
+  median game length, and the sites' average accuracy.
+- `list` shows matching games newest first: date, speed, colour, result, how it ended,
+  opponent and rating, opening, length, clock left, study id and URL.
+- Filters: `--since/--until`, `--speed blitz,rapid`, `--color`, `--result win|loss|draw`,
+  `--how outoftime,resign,...`, `--opening <substring or ECO>`, `--opponent`,
+  `--rated-only`, `--last N`, `--variant` (default standard).
+- `extract` copies games from any synced history into `games/<id>/` without a download,
+  oriented to that player's side. To study a game, extract it (or `fetch_game.py` it),
+  then analyse it there.
+- Use `stats` and `list` to find patterns and pick games worth studying, e.g. losses on
+  time, the worst-scoring opening, or losses to lower-rated players. Back any pattern you
+  report with the numbers, and note the sample size.
 
 ### `scripts/install_stockfish.py`: local Stockfish
 

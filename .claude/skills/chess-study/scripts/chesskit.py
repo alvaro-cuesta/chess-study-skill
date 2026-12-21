@@ -26,6 +26,7 @@ except ImportError:
     sys.exit("error: python-chess is required: python -m pip install --user chess")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fetch_game import lichess_token  # noqa: E402,F401  (re-exported)
 
 
 class ChessError(Exception):
@@ -376,13 +377,3 @@ def parse_side(side: str | None, game: chess.pgn.Game | None) -> chess.Color | N
                              "the accounts in knowledge/profile.json")
         return c
     raise ChessError(f"bad side {side!r}")
-
-
-def lichess_token() -> str | None:
-    tok = os.environ.get("LICHESS_TOKEN")
-    if tok:
-        return tok.strip()
-    p = Path(".secrets") / "lichess_token"
-    if p.exists():
-        return p.read_text(encoding="utf-8").strip() or None
-    return None
