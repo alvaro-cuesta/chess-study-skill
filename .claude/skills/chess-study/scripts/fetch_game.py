@@ -387,6 +387,8 @@ def save_into(root: str, cid: str, pgn: str, raw: str, url: str,
         "url": url,
         "inputs": inputs,
         "fetched_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        # Lichess games carry [%eval] only once Lichess has analysed them (lichess_analysis.py).
+        "has_evals": "[%eval" in pgn,
     })
     orientation = orientation or orientation_hint(raw) or my_side(pgn)
     if orientation:
