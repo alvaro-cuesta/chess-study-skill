@@ -246,7 +246,7 @@ def describe_move(before: chess.Board, move: chess.Move, sound: bool = False) ->
         others = {s: g for s, g in mine_en_prise.items() if s != move.to_square}
         before_prise = en_prise(before, me)
         newly = {s: g for s, g in others.items() if s not in before_prise}
-        if offered - gained >= 2 and not any(n.startswith("sacrifice") for n in notes):
+        if offered - gained > 0 and not any(n.startswith("sacrifice") for n in notes):
             notes.append(f"leaves {pdesc(after, move.to_square)} en prise (loses {offered - gained})")
         for s, g in newly.items():
             notes.append(f"leaves {pdesc(after, s)} en prise (loses {g})")
