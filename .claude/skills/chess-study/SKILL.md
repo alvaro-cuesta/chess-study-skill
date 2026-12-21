@@ -26,7 +26,7 @@ do wrong", "why is this move bad", patterns across their games, opening or oppon
 read `coach/COACH.md` and follow it. It covers working out whose moves to focus on (or
 asking), choosing between full explanations and pointers to explore (or asking),
 pitching explanations to the user's level, picking and explaining key moments, links for
-every move discussed, and recording recurring weaknesses.
+every move discussed, and recording lessons and how often they're missed.
 `coach/themes.md` lists the themes to name, how to detect each, and the Lichess puzzle
 themes to train them.
 
@@ -104,9 +104,10 @@ notice a pattern across games.
 - **`knowledge/machine.json`** holds the engine settings measured on this computer by
   `benchmark_engine.py`. The engine tools read it; don't edit it by hand.
 - **Markdown files for everything else**, one topic per file, e.g. `repertoire.md`
-  (openings they play), `weaknesses.md` and `strengths.md` (recurring patterns, with links
-  to the `games/<id>/` folders that show them), `preferences.md` (anything else about how
-  they like to work).
+  (openings they play), `lessons.md` (rules for the board drawn from reviewed games,
+  each with the games where it was missed or applied; a lesson missed in several games is
+  a weakness; format in `coach/COACH.md`), `strengths.md`,
+  `preferences.md` (anything else about how they like to work).
 - Keep entries short and dated. Correct or remove facts that turn out to be wrong rather
   than piling up contradictions.
 
