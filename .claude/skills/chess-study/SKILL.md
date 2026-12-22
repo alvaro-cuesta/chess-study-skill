@@ -107,9 +107,13 @@ notice a pattern across games.
   (openings they play), `lessons.md` (rules for the board drawn from reviewed games,
   each with the games where it was missed or applied; a lesson missed in several games is
   a weakness; format in `coach/COACH.md`), `strengths.md`,
-  `preferences.md` (anything else about how they like to work).
+  `preferences.md` (how they like to be coached and to work: style, format, language;
+  never what they struggle with or are good at, which goes in `lessons.md` and
+  `strengths.md`).
 - Keep entries short and dated. Correct or remove facts that turn out to be wrong rather
   than piling up contradictions.
+- Record what the user says about themselves in their own terms. Don't add degree or
+  ranking they didn't give ("the most", "especially", "often").
 
 ## Players: `players/<site>-<username>/`
 
@@ -343,6 +347,13 @@ Computed exactly from the rules, so safe to quote:
 - material and bishop pair;
 - king safety: attacked squares around each king, enemy pieces hitting that zone, pawn shield;
 - pawns: passed, isolated, doubled, islands;
+- structure (positional facts): open and half-open files, pawns no pawn can ever protect
+  (and whether they sit on a file the opponent can use), squares in the opponent's half
+  that no enemy pawn can ever attack, pawn breaks (a pawn that hits an enemy pawn now or
+  after 1-2 pushes), majorities by wing, and each bishop's own pawns on its colour and
+  own pawns blocking it. "Never" means by pawn advances; a pawn capture can change it.
+  These are inputs for a plan, not the plan (see `coach/COACH.md`, "Positional
+  moments");
 - pieces en prise (the opponent wins material by capturing, by static exchange) and loose
   (undefended) pieces;
 - contested pieces: every attacked piece with its attackers and defenders, counting pieces

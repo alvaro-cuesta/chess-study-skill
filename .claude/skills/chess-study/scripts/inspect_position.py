@@ -2,7 +2,8 @@
 """List the concrete facts of a position, to explain *why* a move is good or bad.
 
 No engine: everything here is computed exactly from the rules, so it is safe to
-quote. Reports material, king safety, pawn structure, pieces that are en prise or
+quote. Reports material, king safety, pawn structure and positional facts (half-open
+files, unprotectable pawns, safe squares, pawn breaks, majorities, bishops), pieces that are en prise or
 loose, pins and skewers, checks and captures (with static exchange values),
 mate-in-one, possible forks, and what the side NOT to move would threaten if it
 were its turn.
@@ -125,6 +126,105 @@ def pawn_structure(board: chess.Board) -> dict:
             prev = f
         out[COLOR[c].lower()] = {"passed": sorted(passed), "isolated": isolated,
                                  "doubled": doubled, "islands": islands}
+    return out
+
+
+WINGS = {"queenside (a-c)": range(0, 3), "centre (d-e)": range(3, 5), "kingside (f-h)": range(5, 8)}
+
+
+def _forward(c: chess.Color) -> int:
+    return 1 if c == chess.WHITE else -1
+
+
+def _behind(c: chess.Color, rank: int, other: int) -> bool:
+    """`other` rank is behind `rank` from `c`'s point of view (where its pawns come from)."""
+    return other < rank if c == chess.WHITE else other > rank
+
+
+def structure(board: chess.Board) -> dict:
+    """Positional facts about the pawns, files and bishops, exact from the rules.
+
+    "Never" means by pawn advances: a pawn capture changes files and can change it.
+    """
+    pawns = {c: board.pieces(chess.PAWN, c) for c in (chess.WHITE, chess.BLACK)}
+    pawn_files = {c: {chess.square_file(s) for s in pawns[c]} for c in pawns}
+    out: dict = {"open_files": [chess.FILE_NAMES[f] for f in range(8)
+                                if f not in pawn_files[chess.WHITE] and f not in pawn_files[chess.BLACK]]}
+    for c in (chess.WHITE, chess.BLACK):
+        enemy = not c
+        start_rank = 1 if c == chess.WHITE else 6
+        # files with no pawn of ours but an enemy pawn: our rooks can hit that pawn
+        half_open = [chess.FILE_NAMES[f] for f in range(8)
+                     if f not in pawn_files[c] and f in pawn_files[enemy]]
+        # our pawns that no pawn of ours can ever protect (off the starting rank)
+        unprotectable = []
+        for s in pawns[c]:
+            f, r = chess.square_file(s), chess.square_rank(s)
+            if r == start_rank:
+                continue
+            if not any(abs(chess.square_file(p) - f) == 1 and _behind(c, r, chess.square_rank(p))
+                       for p in pawns[c]):
+                on_half_open = f not in pawn_files[enemy]
+                unprotectable.append(SQ(s) + (" (on a half-open file for the opponent)" if on_half_open else ""))
+        # squares in the opponent's half (files c-f) that no enemy pawn can ever attack
+        holes = []
+        fe = _forward(enemy)
+        ranks = range(3, 6) if c == chess.WHITE else range(2, 5)
+        for f in range(2, 6):
+            for r in ranks:
+                sq = chess.square(f, r)
+                if sq in pawns[enemy]:
+                    continue
+                # an enemy pawn attacks sq from rank r - fe; it can get there if it is on
+                # that rank or behind it
+                if any(abs(chess.square_file(e) - f) == 1 and (r - fe - chess.square_rank(e)) * fe >= 0
+                       for e in pawns[enemy]):
+                    continue
+                supported = bool(board.attackers(c, sq) & pawns[c])
+                holes.append(SQ(sq) + (" (supported by a pawn)" if supported else ""))
+        # pawn breaks: a pawn that attacks an enemy pawn now, or after 1-2 pushes
+        breaks = []
+        fw = _forward(c)
+        for s in sorted(pawns[c]):
+            f, r = chess.square_file(s), chess.square_rank(s)
+            steps = [(0, 0)]
+            for k in (1, 2, 3):
+                rk = r + k * fw
+                if not 0 <= rk <= 7 or board.piece_at(chess.square(f, rk)):
+                    break
+                cost = k - 1 if (r == start_rank and k >= 2) else k
+                if cost <= 2:
+                    steps.append((k, cost))
+            for k, cost in steps:
+                rk = r + k * fw
+                hits = [SQ(e) for e in pawns[enemy]
+                        if abs(chess.square_file(e) - f) == 1 and chess.square_rank(e) == rk + fw]
+                if hits:
+                    where = SQ(chess.square(f, rk))
+                    breaks.append(f"{where} hits {', '.join(hits)} " + ("(now)" if cost == 0 else
+                                  f"({cost} move{'s' if cost > 1 else ''})"))
+                    break
+        # majorities by wing
+        majorities = []
+        for wing, files in WINGS.items():
+            mine = sum(1 for s in pawns[c] if chess.square_file(s) in files)
+            theirs = sum(1 for s in pawns[enemy] if chess.square_file(s) in files)
+            if mine > theirs:
+                majorities.append(f"{wing} {mine} vs {theirs}")
+        # bishops: own pawns on the bishop's colour, own pawns blocking its diagonals next
+        bishops = []
+        for b in board.pieces(chess.BISHOP, c):
+            colour = chess.BB_LIGHT_SQUARES if chess.BB_SQUARES[b] & chess.BB_LIGHT_SQUARES else chess.BB_DARK_SQUARES
+            same = sum(1 for s in pawns[c] if chess.BB_SQUARES[s] & colour)
+            ahead = [s for s in board.attacks(b) & pawns[c]
+                     if _behind(c, chess.square_rank(s), chess.square_rank(b))]
+            blockers = sorted(SQ(s) for s in ahead)
+            bishops.append(f"B{SQ(b)} ({'light' if colour == chess.BB_LIGHT_SQUARES else 'dark'}): "
+                           f"own pawns on its colour {same}/{len(pawns[c])}"
+                           + (f"; blocked by own pawns {', '.join(blockers)}" if blockers else ""))
+        out[COLOR[c].lower()] = {"half_open_files": half_open, "unprotectable_pawns": sorted(unprotectable),
+                                 "safe_squares_in_enemy_half": holes, "pawn_breaks": breaks,
+                                 "majorities": majorities, "bishops": bishops}
     return out
 
 
@@ -285,6 +385,7 @@ def inspect(board: chess.Board) -> dict:
         "material": material(board),
         "king_safety": king_safety(board),
         "pawns": pawn_structure(board),
+        "structure": structure(board),
         "threatened": threatened_pieces(board),
         "contested": contested(board),
         "pins_and_skewers": pins_and_skewers(board),
@@ -326,6 +427,19 @@ def print_text(d: dict) -> None:
     for c, p in d["pawns"].items():
         print(f"  {c.capitalize()}: passed {fmt_list(p['passed'])}; isolated {fmt_list(p['isolated'])}; "
               f"doubled {fmt_list(p['doubled'])}; islands {p['islands']}")
+    st = d["structure"]
+    print("\nStructure (positional facts; 'never' = by pawn advances, captures can change it):")
+    print(f"  Open files: {fmt_list(st['open_files'])}")
+    for c in ("white", "black"):
+        x = st[c]
+        print(f"  {c.capitalize()}: half-open files {fmt_list(x['half_open_files'])}; "
+              f"majorities {fmt_list(x['majorities'])}")
+        print(f"    pawns no pawn can ever protect: {fmt_list(x['unprotectable_pawns'])}")
+        print(f"    squares in the opponent's half no enemy pawn can ever attack (c-f files): "
+              f"{fmt_list(x['safe_squares_in_enemy_half'])}")
+        print(f"    pawn breaks: {fmt_list(x['pawn_breaks'])}")
+        for b in x["bishops"]:
+            print(f"    {b}")
     print("\nPieces in danger (if the opponent were to move; 'wins' = pawns won by exchange):")
     for c, t in d["threatened"].items():
         ep = [f"{x['piece']} (wins {x['wins']} via {fmt_list(x['by'])})" for x in t["en_prise"]]

@@ -63,8 +63,12 @@ even when an earlier session used one style or `knowledge/preferences.md` says t
 it. Once chosen, it holds for the rest of the conversation; the user can switch any time
 ("just tell me").
 
-Also choose the format: an HTML sheet (`render_board.py`) when the user can open local
-files, otherwise moves and links in text. Follow what the user asks for.
+Coaching happens in the chat, with short headings, moves and links: a Socratic
+exchange, a review moment by moment, answers to their questions. Don't make an HTML
+sheet, page or report for it unless the user asks; saving notes in the game folder
+(`review/review.md`) is fine. This is for coaching only: when the user asks for an
+analysis of a game or position, a final document (an HTML sheet from `render_board.py`,
+a report) is a good way to deliver it.
 
 ## Level
 
@@ -155,6 +159,13 @@ Pick the link for what you are teaching:
   passed pawns"). Lines discussed in different places (different bullets or
   paragraphs) get a link each.
 - **How the game got there** (opening, a plan built over several moves): `--full`.
+- **A threat** ("what does Black threaten here?"): show it after a real reply, not a
+  skipped move. Pick one of the opponent's best replies and deal with the real board, or,
+  if the point is only the threat, an inconsequential move that ignores it. "What if they
+  passed?" is a good exercise that teachers use, so use it in words when it helps; link a
+  skipped-move position only when you are deliberately setting that exercise, and say so
+  (`--line pass` gives the position alone, with the other side to move). For your own
+  checks, `--line pass` is always fine.
 
 The more the user is meant to explore on their own, the less the link shows: a position
 to solve gets only the move that led there (`--before`), never the answer or its line.
@@ -206,10 +217,14 @@ can get lost in or focus on instead of the point you are making.
    | Hung material | `motifs.py --played` says the move left something en prise |
    | Missed tactic | `motifs.py --best` names a motif the user didn't play |
    | Miscalculation | The move starts the right idea but the line fails at a later move |
-   | Wrong plan | No tactic either way; the best move improves a piece, a pawn structure or the king |
+   | Wrong plan | No tactic either way; the best moves share an idea (a pawn break, a piece route, a target, where to castle). See "Positional moments" |
+   | Engine-deep | The gap comes from one long forcing line that only a few moves keep; no human-sized reason. See "Positional moments" |
    | Opening | Out of book early with a big drop (`explorer.py --deviation`) |
    | Endgame technique | Tablebase result changed with the move |
    | Time | Low clock, or a long think earlier that caused it |
+
+   When no short tactic explains the gap, don't stop at "it's a long engine line": decide
+   whether it is positional or engine-deep first ("Positional moments" below).
 
    Don't force a label, and don't claim a cause the data doesn't show: "you missed" is a guess about their mind; say
    "the move allows…" unless the user tells you what they thought.
@@ -236,7 +251,7 @@ can get lost in or focus on instead of the point you are making.
    to ask at the board, or a position to try, and offer to go through the user's own
    reasoning.
 7. **Save** a record for later sessions:
-   - `games/<id>/review/sheet.json` + `sheet.html` (when using sheets): one diagram
+   - `games/<id>/review/sheet.json` + `sheet.html` (only when the user asked for one): one diagram
      per moment, before the move, with the played move as a red arrow and the best as a
      green arrow, the question or explanation as the note.
    - `games/<id>/review/review.md`: the moments, causes, lessons and links, short.
@@ -277,7 +292,7 @@ asking.
 - **Know when to stop digging.** When the remaining win is engine-deep (precise moves
   nobody finds at the board), say so, offer the line on request, and step back to the
   decision that mattered: how could the user have judged the move without calculating it
-  all?
+  all? First check that it really is engine-deep and not a plan ("Positional moments").
 - **When they've solved it and ask for the lesson, answer directly**: what they got
   right (in the game and in the discussion), why the idea was hard to see, the lesson in
   one sentence, a habit for the board, and the puzzle themes to train it.
@@ -330,6 +345,66 @@ and squares:
 - Locking the centre: picture the final structure, count the moves needed, ask what the
   opponent does meanwhile.
 - Being captured: before recapturing, look for a check or a bigger capture first.
+- Choosing where to castle: which pawn break does my plan need, and on which side does
+  each castling put my rooks? Where do the opponent's breaks and pieces point?
+- Pushing a pawn in front of my own king: which lines and squares does it give up, which
+  enemy piece can use them, what blocks it, can that block disappear and how fast, and
+  does my push threaten something sooner?
+
+## Positional moments
+
+Use this when no short tactic explains why the best move is better (the engine prefers a
+quiet move, or the gap only shows in a long line). It is the answer to "it's a long engine
+line", which is a description, not a reason.
+
+### Positional or engine-deep?
+
+Not every long line is positional, and not every positional point needs a long line.
+Decide which it is before explaining:
+
+- **Positional**: several moves keep most of the eval and share an idea (the same pawn
+  break, the same rook file, the same target); the engine's lines are made of quiet moves
+  that carry out that idea; the eval holds against the opponent's different replies
+  (`eval_position.py --multipv 5` on the position after the move: replies close in
+  value mean the edge doesn't depend on one line). It can be a single move: fixing a
+  weakness, castling the right way.
+- **Engine-deep**: the gap rests on one forcing line (checks, captures, threats) many
+  moves long; only one or two moves keep the eval; it shifts with depth. Say so plainly:
+  the line is the answer, and nobody finds it at the board, the less so the faster the
+  time control. Then step back to what could be judged without calculating it (which
+  move keeps options, which one is safe), and offer the line on request.
+- **Both**: the plan says where to go, a calculation says when. Explain the plan, then
+  give the short line that decides the timing.
+
+### The routine
+
+Work in this order, and check every fact with the tools (`inspect_position.py`, whose
+"Structure" section gives the pawn facts; `eval_position.py` for the claims about moves):
+
+1. **Pawns.** What did the last trades change? Which files are open or half-open, and for
+   whom? Which weaknesses are permanent (pawns no pawn can ever protect, squares no
+   enemy pawn can ever attack)? Majorities on each wing, and the pawn breaks for each
+   side. Good and bad bishops (own pawns on the bishop's colour, blocked diagonals).
+2. **Kings.** Where will each king live? A weakness near a king that is going elsewhere is
+   a target for pieces, not for a king attack.
+3. **Where each side's play is.** Which breaks open lines, toward whom, and which side the
+   pieces point at (a judgement: say it as one).
+4. **Pieces.** The worst piece of each side and where it wants to go; which files the
+   rooks belong on.
+5. **The plan**, then the candidate moves that serve it. Only now use the engine, to check
+   the plan, and read its line for the plan's signs: which breaks and rook files appear.
+
+Two rules for the checking:
+
+- **Compare like with like.** To show that a move matters, play the same follow-up after
+  each candidate, against the same reply ("12. O-O c6 13. f4" against "12. O-O-O c6
+  13. f4"), not each candidate's own best line.
+- **Count time.** Many positional choices come down to moves: how many each plan needs
+  (a rook that has to move again, a piece that has to come back), and what the opponent
+  does with them.
+
+When the user's own idea is positional, test its claims the same way: a weakness, a
+majority, an attack. Say which parts hold, which don't, and why.
 
 ## How to write
 
@@ -389,7 +464,10 @@ Training: [<theme>](https://lichess.org/training/<theme>)
   the counts and dates in the summary line and that table whenever a row is added. A lesson
   leaves it once it's applied in later games and not missed since.
 - **What goes in.** Lessons the user worked through or agreed with in a review, and
-  patterns found across games. Every move, line and claim comes from checked tool output.
+  patterns found across games. When the user says they struggle with something, it goes
+  here, under the lesson it belongs to (or a new one, with the game where it came up),
+  in their own words: not in `preferences.md`, which is only for how they like to be
+  coached. Every move, line and claim comes from checked tool output.
   An observation not yet discussed with the user can go in as a lesson missed once.
 - **Use it.** Read it before a review and look for its lessons in the new game. For quizzes
   and training, start from "Not learnt yet": revisit a lesson's positions, or find a new
