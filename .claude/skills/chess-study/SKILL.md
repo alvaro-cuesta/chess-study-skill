@@ -68,8 +68,9 @@ the list:
      evals; use them as a second opinion next to the local engine. Skip this if the user
      says not to bother.
    - Chess.com games: no Lichess analysis unless the user explicitly asks to import the game.
-2. Run `analyse_game.py` on `source.pgn` (`--side me` if it's the user's game) and save the
-   annotated PGN and JSON in `games/<id>/engine/`.
+2. Run `analyse_game.py` on `source.pgn` (`--side me` if it's the user's game) with
+   `--verify`, in the background (it takes a few minutes), and save the annotated PGN and
+   JSON in `games/<id>/engine/`. Judge moves by the verified report.
 3. For each critical moment, find out *why* before saying anything: `inspect_position.py`
    for the concrete facts (hanging pieces, forks, pins, threats) and the pawn structure
    (its Structure section), `eval_position.py` to test the candidate moves and lines you
@@ -306,6 +307,7 @@ python scripts/benchmark_engine.py [--quick] [--show]
 ```
 python scripts/analyse_game.py <pgn> [--side white|black|me] [--all] [--depth 20 | --movetime S]
                                [--workers N] [--threads N] [-o annotated.pgn] [--json analysis.json]
+                               [--verify [--verify-depth 24] [--verify-time 15] [--verify-hash 1024]]
 ```
 
 - Evaluates every main-line position with Stockfish and, for every move, computes the
@@ -325,8 +327,21 @@ python scripts/analyse_game.py <pgn> [--side white|black|me] [--all] [--depth 20
   refutations are already in the engine's memory. Results are reproducible: the same game
   at the same depth gives the same report.
 - Depth matters: at depth 18, a refutation 3 moves deep (15... f5 after 15. Qg4 in the
-  test game) went unseen. Only lower the depth for a rough first pass, and use
-  `eval_position.py` on any move you are going to talk about.
+  test game) went unseen. Only lower the depth for a rough first pass.
+- `--verify` re-searches the positions before and after every flagged move, and every
+  move within 3 win% points of being flagged, with one engine on all threads and a bigger
+  hash: to `--verify-depth` (24), at most `--verify-time` (15 s) per search. A position
+  that hasn't reached the first pass + 2 gets one more search with the hash warm; a
+  result no deeper than the first pass is discarded, and the report says how many.
+  Latest positions go first, so refutations carry back. When a deeper eval changes a
+  neighbouring move's judgment, that move is re-searched too. About 8 minutes for a
+  40-move game on this machine. The report ends with the judgments that changed, and the JSON marks
+  each move `verified` (with `first_pass_judgment` when it changed). Judgments near a
+  threshold do change. Time-limited searches on several threads aren't exactly
+  reproducible.
+- `eval_position.py`'s default 5 s reaches about the same depth as the first pass, so
+  it is not a deeper second opinion; `--verify` is. Use `eval_position.py` for the
+  candidate moves and lines you are going to talk about.
 - Moves in already-lost positions rarely get flagged, because win% hardly moves.
 
 ### `scripts/eval_position.py`: test moves and lines

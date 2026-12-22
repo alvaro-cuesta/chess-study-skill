@@ -180,8 +180,9 @@ can get lost in or focus on instead of the point you are making.
 ## Game review
 
 1. **Prepare** (see "How to study a game" in `SKILL.md`): fetch, request Lichess's
-   analysis in the background if missing, run `analyse_game.py --side <focus> --json
-   games/<id>/engine/analysis.json -o games/<id>/engine/annotated.pgn`.
+   analysis in the background if missing, run `analyse_game.py --side <focus> --verify
+   --json games/<id>/engine/analysis.json -o games/<id>/engine/annotated.pgn` in the
+   background.
 2. **Pick the moments**: as many as the game has real lessons, which is usually a few. A
    clean game may have one; a chaotic one may have more than is useful at once, so start
    with the most instructive and offer the rest. Choose by lesson, not only by eval swing:
