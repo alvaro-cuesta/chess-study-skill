@@ -16,6 +16,15 @@ Examples:
   analyse_game.py games/<id>/source.pgn --side me --depth 20 \\
       -o games/<id>/engine/annotated.pgn --json games/<id>/engine/analysis.json
   analyse_game.py game.pgn --all            # list every move, not only flagged ones
+  analyse_game.py game.pgn --side me --verify   # re-search flagged moves deeper
+
+--verify re-searches the positions before and after every flagged move (and every move
+within VERIFY_MIN_LOSS win% points of being flagged) with one engine on all threads,
+deeper than the first pass: to --verify-depth, stopping at --verify-time per position,
+aiming for at least the first pass + 2 (a second, time-capped try with the hash
+warm); a result no deeper than the first pass is never kept. Latest positions go first, so refutations
+carry back through the hash. Judgments that change are reported. Moves next to a verified one
+whose judgment changes because of it get their other position re-searched too.
 """
 
 from __future__ import annotations
@@ -49,6 +58,8 @@ def terminal_info(board: chess.Board) -> dict | None:
     return None
 
 
+VERIFY_MIN_LOSS = 3.0  # --verify also re-searches moves this close to an inaccuracy (win% points)
+VERIFY_ROUNDS = 3      # rounds of "re-search the neighbours whose judgment changed"
 CHUNK = 8    # positions per work unit
 WARMUP = 2   # extra later positions searched first (results discarded) to seed the hash
 
@@ -118,6 +129,71 @@ def analyse(game: chess.pgn.Game, limit: chess.engine.Limit, workers: int, threa
     if errors or any(i is None for i in infos):
         raise ChessError(f"engine failed: {errors[0] if errors else 'missing results'}")
     return infos  # type: ignore[return-value]
+
+
+def _moves_to_check(report: dict, side) -> list[int]:
+    """0-based indices of moves worth verifying: flagged, or close to it."""
+    return [k for k, m in enumerate(report["moves"])
+            if (m["judgment"] or m["win_loss"] >= VERIFY_MIN_LOSS)
+            and (side is None or m["color"] == ("white" if side else "black"))]
+
+
+def verify(game, infos: list[dict], report: dict, depth: int, seconds: float, hash_mb: int,
+           side) -> dict:
+    """Re-search the positions around flagged moves deeper, in place: to `depth`, at most
+    `seconds` each (twice that when the first try falls short of the first pass + 2).
+    A result no deeper than the first pass is discarded.
+
+    Move k goes from position k to position k+1, so both are re-searched. A deeper
+    eval of a position also changes the move before it and the move after it; those
+    moves are re-searched too when their judgment changes, for up to VERIFY_ROUNDS
+    rounds. Returns a summary of what was searched and what changed."""
+    boards = [n.board() for n in [game, *game.mainline()]]
+    first = {k: m["judgment"] for k, m in enumerate(report["moves"])}
+    searched: set[int] = set()
+    depths: list[int] = []
+    kept_first = 0
+    pending = {p for k in _moves_to_check(report, side) for p in (k, k + 1)}
+    engine = open_engine(None, hash_mb)
+    t0 = time.time()
+    try:
+        for _ in range(VERIFY_ROUNDS):
+            todo = sorted((p for p in pending - searched if terminal_info(boards[p]) is None), reverse=True)
+            if not todo:
+                break
+            print(f"  verifying {len(todo)} positions (depth {depth}, at most {seconds:g}s each: "
+                  f"up to {len(todo) * seconds / 60:.1f} min)", file=sys.stderr)
+            for n, p in enumerate(todo, 1):
+                first_depth = infos[p].get("depth") or 0
+                info = engine.analyse(boards[p], chess.engine.Limit(depth=depth, time=seconds))
+                if (info.get("depth") or 0) < first_depth + 2:
+                    # One more try, with the hash now warm; then never keep a shallower result.
+                    info = engine.analyse(boards[p], chess.engine.Limit(depth=first_depth + 2, time=seconds))
+                if (info.get("depth") or 0) > first_depth:
+                    infos[p] = info
+                else:
+                    kept_first += 1
+                depths.append(infos[p].get("depth") or 0)
+                searched.add(p)
+                print(f"\r  verified {n}/{len(todo)} ({time.time() - t0:.0f}s)", end="", file=sys.stderr)
+            print(file=sys.stderr)
+            new = build_report(game, infos)
+            changed = {k for k, m in enumerate(new["moves"]) if m["judgment"] != report["moves"][k]["judgment"]}
+            report["moves"], report["sides"] = new["moves"], new["sides"]
+            pending = {p for k in changed | set(_moves_to_check(report, side)) for p in (k, k + 1)}
+    finally:
+        engine.quit()
+    changes = []
+    for k, m in enumerate(report["moves"]):
+        m["verified"] = k in searched and k + 1 in searched
+        if m["judgment"] != first[k]:
+            m["first_pass_judgment"] = first[k]
+            if side is None or m["color"] == ("white" if side else "black"):
+                changes.append({"at": m["at"], "label": m["label"], "before": first[k], "after": m["judgment"],
+                                "eval_before": m["eval_before"], "eval_after": m["eval_after"]})
+    return {"depth_target": depth, "seconds": seconds, "positions": len(searched),
+            "time": round(time.time() - t0), "kept_first_pass": kept_first,
+            "depths": [min(depths), max(depths)] if depths else None, "changes": changes}
 
 
 def time_control(game) -> tuple[float, float] | None:
@@ -225,6 +301,21 @@ def annotate(game: chess.pgn.Game, infos: list[dict], report: dict) -> chess.pgn
     return out
 
 
+def print_verification(v: dict) -> None:
+    sym = {"blunder": "??", "mistake": "?", "inaccuracy": "?!", None: " (not flagged)"}
+    d = f", depth {v['depths'][0]}-{v['depths'][1]}" if v["depths"] else ""
+    print(f"\nVerification: {v['positions']} positions re-searched in {v['time']}s "
+          f"(target depth {v['depth_target']}, at most {v['seconds']:g}s each{d}).")
+    if v["kept_first_pass"]:
+        print(f"  {v['kept_first_pass']} position(s) couldn't be searched deeper than the first pass "
+              "in the time given; their first-pass evals are kept.")
+    if not v["changes"]:
+        print("  No judgment changed.")
+    for c in v["changes"]:
+        print(f"  [{c['at']:>4}] {c['label']}: {sym[c['before']].strip()} → {sym[c['after']].strip()} "
+              f"({c['eval_before']} → {c['eval_after']})")
+
+
 def print_report(game, report: dict, engine_desc: str, side, show_all: bool) -> None:
     h = game.headers
     print(f"{h.get('White', '?')} vs {h.get('Black', '?')}  {h.get('Result', '')}  "
@@ -270,6 +361,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--side", choices=["white", "black", "me", "both"], default="both",
                     help="only list this side's moves ('me' = the account in knowledge/profile.json)")
     ap.add_argument("--all", action="store_true", help="list every move, not only flagged ones")
+    ap.add_argument("--verify", action="store_true",
+                    help="re-search the positions around flagged moves deeper with all threads, "
+                         "and report judgments that change")
+    ap.add_argument("--verify-depth", type=int, default=24, help="target depth for --verify (default 24)")
+    ap.add_argument("--verify-time", type=float, default=15.0,
+                    help="seconds per search for --verify (default 15; a position that falls short "
+                         "of the first pass + 2 gets a second search)")
+    ap.add_argument("--verify-hash", type=int, default=1024, help="engine hash in MB for --verify (default 1024)")
     ap.add_argument("-o", "--out", help="write an annotated PGN here")
     ap.add_argument("--json", help="write the full analysis as JSON here")
     opts = ap.parse_args(argv)
@@ -289,8 +388,16 @@ def main(argv: list[str] | None = None) -> int:
         threads = opts.threads or settings["analysis_threads"]
         infos = analyse(game, limit, workers, threads, opts.hash)
         report = build_report(game, infos)
+        verification = None
+        if opts.verify:
+            verification = verify(game, infos, report, opts.verify_depth, opts.verify_time,
+                                  opts.verify_hash, side)
+            desc += (f"; flagged moves re-searched to depth {opts.verify_depth} "
+                     f"(at most {opts.verify_time:g}s/position)")
         sys.stdout.reconfigure(encoding="utf-8")
         print_report(game, report, desc, side, opts.all)
+        if verification:
+            print_verification(verification)
 
         if opts.out:
             Path(opts.out).parent.mkdir(parents=True, exist_ok=True)
@@ -299,6 +406,8 @@ def main(argv: list[str] | None = None) -> int:
         if opts.json:
             Path(opts.json).parent.mkdir(parents=True, exist_ok=True)
             data = {"engine": desc, "headers": dict(game.headers), **report}
+            if verification:
+                data["verification"] = verification
             Path(opts.json).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
                                        encoding="utf-8")
             print(f"wrote {opts.json}", file=sys.stderr)
