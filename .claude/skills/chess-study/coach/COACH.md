@@ -364,7 +364,9 @@ line", which is a description, not a reason.
 ### Positional or engine-deep?
 
 Not every long line is positional, and not every positional point needs a long line.
-Decide which it is before explaining:
+Decide which it is before explaining. `eval_position.py --character` on the position
+before the move gathers the evidence below (short-tactic, positional and engine-deep
+signs, and the moves that recur across the lines); weigh it, don't copy its labels:
 
 - **Positional**: several moves keep most of the eval and share an idea (the same pawn
   break, the same rook file, the same target); the engine's lines are made of quiet moves
