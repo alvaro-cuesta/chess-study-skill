@@ -120,6 +120,10 @@ Every time you discuss a specific move, give both links from `links.py`. For a m
 the user should try to solve, link the position *before* the move (`--before`), so they
 can look for the move themselves before reading the answer.
 
+This holds for every game move you mention, not only the key moments: side notes,
+"also worth knowing" lists, the wrap-up and one-line asides too. A move without links
+leaves the user hunting for it in the game.
+
 - **game**: the game on its site at that move, with its analysis and clocks
   (Lichess: `https://lichess.org/<id>[/black]#<ply>`).
 - **board**: the bare position on the Lichess analysis board, to try their own moves.
