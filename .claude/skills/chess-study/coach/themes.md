@@ -76,7 +76,7 @@ what they mean and the plans they suggest: `coach/strategy.md`.
 | Castling choice | No single fact: castle where your rooks join your plan (the files of your breaks) and away from the opponent's breaks and pieces |
 | Weakening your own king | Before pushing a pawn in front of your king: which lines and squares it gives up, which enemy piece can use them, what blocks it, whether that block can disappear and how fast, and whether your push threatens something first |
 | Passed pawn | `pawn_structure`: passed pawns. Slug `advancedPawn` for far-advanced ones |
-| Piece activity | Count of legal moves per piece, before and after (python-chess) |
+| Piece activity | `activity`: safe squares per piece (the fewest = candidate worst piece), squares attacked in the opponent's half by wing. Compare before and after a move |
 | Open files, outposts | `structure`: open and half-open files; squares no enemy pawn can ever attack (supported by a pawn = outpost) |
 | Good and bad bishops | `structure`: own pawns on the bishop's colour and own pawns blocking it. The opponent's pawns on one colour leave the other colour's squares weak |
 | Bishop pair | `material`: bishop pair |

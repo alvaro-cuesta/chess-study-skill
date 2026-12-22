@@ -103,6 +103,8 @@ the break or the piece route actually appears (`eval_position.py --character`, "
 - **Trades:** when ahead in material, trade pieces, not pawns. When attacking, avoid
   trades; when defending, look for them. Trade your bad pieces for their good ones. The
   side with less space usually wants trades.
+- Check with: `inspect_position.py`, "Piece activity" (safe squares per piece, the
+  fewest first; run it again after the planned move to see the gain).
 - Question: "Which of my pieces does least, and where would it do most?"
 
 ## Space

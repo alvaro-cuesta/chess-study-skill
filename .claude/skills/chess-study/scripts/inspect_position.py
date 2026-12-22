@@ -3,7 +3,8 @@
 
 No engine: everything here is computed exactly from the rules, so it is safe to
 quote. Reports material, king safety, pawn structure and positional facts (half-open
-files, unprotectable pawns, safe squares, pawn breaks, majorities, bishops), pieces that are en prise or
+files, unprotectable pawns, safe squares, pawn breaks, majorities, bishops), piece
+activity (safe squares per piece, squares attacked by wing), pieces that are en prise or
 loose, pins and skewers, checks and captures (with static exchange values),
 mate-in-one, possible forks, and what the side NOT to move would threaten if it
 were its turn.
@@ -228,6 +229,58 @@ def structure(board: chess.Board) -> dict:
     return out
 
 
+
+def _safe_square(board: chess.Board, sq: int, to: int) -> bool:
+    """Could the piece on `sq` stand on `to` without being won? Unsafe when an enemy
+    pawn or a cheaper enemy piece attacks `to`, or an enemy piece attacks it and no own
+    piece defends it (after the move, so x-rays through `sq` count). Taking an enemy
+    piece worth at least as much is always counted as safe."""
+    piece = board.piece_at(sq)
+    target = board.piece_at(to)
+    if target and val(target) >= val(piece):
+        return True
+    b = board.copy(stack=False)
+    b.remove_piece_at(sq)
+    b.set_piece_at(to, piece)
+    enemy = b.attackers(not piece.color, to)
+    if not enemy:
+        return True
+    if any(val(b.piece_at(a)) < val(piece) for a in enemy):
+        return False
+    return bool(b.attackers(piece.color, to))
+
+
+def activity(board: chess.Board) -> dict:
+    """Piece activity per side: for each piece (not pawns or the king), the squares it
+    can move to and how many of them are safe; the pieces with the fewest safe squares;
+    and the squares each side's pieces attack in the opponent's half, by wing."""
+    out = {}
+    for color in (chess.WHITE, chess.BLACK):
+        pieces = []
+        for pt in (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT):
+            for sq in board.pieces(pt, color):
+                dest = board.attacks(sq) & ~board.occupied_co[color] & board.pin(color, sq)
+                safe = [t for t in dest if _safe_square(board, sq, t)]
+                pieces.append({"piece": pdesc(board, sq), "squares": len(dest), "safe": len(safe),
+                               "pinned": board.is_pinned(color, sq)})
+        fewest = min((x["safe"] for x in pieces), default=None)
+        half = chess.BB_RANK_5 | chess.BB_RANK_6 | chess.BB_RANK_7 | chess.BB_RANK_8 \
+            if color == chess.WHITE else chess.BB_RANK_1 | chess.BB_RANK_2 | chess.BB_RANK_3 | chess.BB_RANK_4
+        attacked = chess.SquareSet()
+        for pt in (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT):
+            for sq in board.pieces(pt, color):
+                attacked |= board.attacks(sq)
+        attacked &= chess.SquareSet(half)
+        wings = {name: sum(1 for t in attacked if chess.square_file(t) in files) for name, files in WINGS.items()}
+        out[COLOR[color].lower()] = {
+            "pieces": pieces,
+            "total_safe": sum(x["safe"] for x in pieces),
+            "fewest_safe": [x["piece"] for x in pieces if x["safe"] == fewest],
+            "attacked_in_enemy_half_by_wing": wings,
+        }
+    return out
+
+
 def king_safety(board: chess.Board) -> dict:
     out = {}
     for c in (chess.WHITE, chess.BLACK):
@@ -386,6 +439,7 @@ def inspect(board: chess.Board) -> dict:
         "king_safety": king_safety(board),
         "pawns": pawn_structure(board),
         "structure": structure(board),
+        "activity": activity(board),
         "threatened": threatened_pieces(board),
         "contested": contested(board),
         "pins_and_skewers": pins_and_skewers(board),
@@ -440,6 +494,17 @@ def print_text(d: dict) -> None:
         print(f"    pawn breaks: {fmt_list(x['pawn_breaks'])}")
         for b in x["bishops"]:
             print(f"    {b}")
+    print("\nPiece activity (squares a piece can move to, safe/all; safe = no enemy pawn or "
+          "cheaper piece attacks it,\n  and it isn't attacked while undefended):")
+    for c in ("white", "black"):
+        a = d["activity"][c]
+        pcs = ", ".join(f"{x['piece']} {x['safe']}/{x['squares']}{' (pinned)' if x['pinned'] else ''}"
+                        for x in a["pieces"])
+        w = a["attacked_in_enemy_half_by_wing"]
+        print(f"  {c.capitalize()}: {pcs or 'no pieces'}; total safe {a['total_safe']}; "
+              f"fewest safe: {fmt_list(a['fewest_safe'])}")
+        print(f"    squares attacked in the opponent's half: "
+              + ", ".join(f"{k} {v}" for k, v in w.items()))
     print("\nPieces in danger (if the opponent were to move; 'wins' = pawns won by exchange):")
     for c, t in d["threatened"].items():
         ep = [f"{x['piece']} (wins {x['wins']} via {fmt_list(x['by'])})" for x in t["en_prise"]]
