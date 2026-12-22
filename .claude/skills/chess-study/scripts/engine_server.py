@@ -17,7 +17,7 @@ every new connection), and changes to Hash, Threads or Clear Hash. `clear` empti
 hash on purpose. Thread count and hash size are fixed at `start`.
 
 Examples:
-  engine_server.py start game1                  # threads from machine.json, default hash
+  engine_server.py start game1                  # threads and hash chosen for this computer
   engine_server.py start game1 --hash 512 --idle 1200
   eval_position.py games/<id>/source.pgn --at 16w --engine game1
   engine_server.py list
@@ -43,7 +43,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 SERVERS = Path(".engines") / "servers"
 DEFAULT_IDLE = 600
-DEFAULT_HASH = 256
 # Commands from tools that would wipe the hash or change the engine's fixed setup.
 BLOCKED_OPTIONS = ("hash", "threads", "clear hash", "syzygypath")
 
@@ -208,14 +207,15 @@ class Server:
 
 # --------------------------------------------------------------------------- commands
 
-def start(name: str, threads: int | None, hash_mb: int, idle: int) -> dict:
+def start(name: str, threads: int | None, hash_mb: int | None, idle: int) -> dict:
     st = read_state(name)
     if st:
         if alive(name):
             raise SystemExit(f"engine {name!r} is already running (port {st['port']})")
         state_file(name).unlink(missing_ok=True)  # left over from a crash
-    from chesskit import engine_settings
+    from chesskit import engine_settings, hash_size
     threads = threads or engine_settings()["single_threads"]
+    hash_mb = hash_mb or hash_size(threads, 5)
     SERVERS.mkdir(parents=True, exist_ok=True)
     log = open(SERVERS / f"{name}.log", "a", encoding="utf-8")
     kwargs: dict = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": log, "close_fds": True}
@@ -254,8 +254,9 @@ def main(argv: list[str] | None = None) -> int:
     for cmd in ("start", "serve"):
         p = sub.add_parser(cmd, help="start an engine" if cmd == "start" else argparse.SUPPRESS)
         p.add_argument("name")
-        p.add_argument("--threads", type=int, help="engine threads (default: from knowledge/machine.json)")
-        p.add_argument("--hash", type=int, default=DEFAULT_HASH, help=f"hash in MB (default {DEFAULT_HASH})")
+        p.add_argument("--threads", type=int, help="engine threads (default: chosen for this computer)")
+        p.add_argument("--hash", type=int, metavar="MB",
+                       help="hash (default: enough for 5 s searches, if the memory is free)")
         p.add_argument("--idle", type=int, default=DEFAULT_IDLE,
                        help=f"stop after this many seconds with no tool connected (default {DEFAULT_IDLE})")
     p = sub.add_parser("stop", help="stop an engine")

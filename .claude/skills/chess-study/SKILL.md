@@ -108,8 +108,8 @@ notice a pattern across games.
   other player's. `fetch_user.py <accounts> --set-me` writes it. Never guess a username;
   ask for it. Tools use the accounts to tell which side the user played (`--side me`,
   `--me`) and to show the user's games from their side.
-- **`knowledge/machine.json`** holds the engine settings measured on this computer by
-  `benchmark_engine.py`. The engine tools read it; don't edit it by hand.
+- **`knowledge/machine.json`** (optional) holds the engine settings measured on this
+  computer by `benchmark_engine.py`. The engine tools read it; don't edit it by hand.
 - **Markdown files for everything else**, one topic per file, e.g. `repertoire.md`
   (openings they play), `lessons.md` (rules for the board drawn from reviewed games,
   each with the games where it was missed or applied; a lesson missed in several games is
@@ -271,7 +271,7 @@ python scripts/install_stockfish.py --check                   # installed vs lat
   `.engines/stockfish/engine.json`, then `stockfish` on PATH. With python-chess:
   `chess.engine.SimpleEngine.popen_uci(find_stockfish())`.
 - If `--which` fails, install it first rather than falling back to your own judgment of
-  a position. After installing or updating, run `benchmark_engine.py`.
+  a position. No benchmark is needed afterwards (see `benchmark_engine.py`).
 
 ### `scripts/install_syzygy.py`: endgame tables for Stockfish (optional)
 
@@ -321,7 +321,7 @@ python scripts/engine_server.py list | clear NAME | stop NAME | stop --all
   at a time per engine; others wait their turn.
 - `stop` it when done. It also stops itself after `--idle` seconds with no tool connected
   (600 by default); if a tool says it isn't running, start it again. Threads and hash
-  (256 MB by default) are fixed at `start`, and `clear` empties its memory. State and
+  are fixed at `start` (by default, enough hash for 5 s searches), and `clear` empties its memory. State and
   logs: `.engines/servers/`.
 
 ### `scripts/lichess_analysis.py`: Lichess server analysis
@@ -340,27 +340,41 @@ python scripts/lichess_analysis.py <lichess games or games/lichess-game-<id> fol
 - Only single Lichess games: no Chess.com games (import them into Lichess only if the user
   asks), studies or broadcasts.
 
-### `scripts/benchmark_engine.py`: tune the engine for this computer
+### `scripts/benchmark_engine.py`: tune the engine for this computer (optional)
 
 ```
 python scripts/benchmark_engine.py [--quick] [--show]
 ```
 
-- Measures two workloads and saves the best settings to `knowledge/machine.json`:
-  - whole-game analysis: tries splitting the CPU into W engines × T threads, timing a fixed
-    set of positions at depth 18, engine start-up included;
-  - single positions: nodes per second for each thread count.
-- Takes about 3 minutes (`--quick`: about 1). `--show` prints the saved settings.
-- The engine tools use these settings automatically. If the file is missing or was made
-  for a different engine version or CPU, they fall back to defaults and print a note
-  suggesting a re-run. When you see that note, run the benchmark.
+- **Not needed.** Without it, the engine tools choose their settings from the CPUs and
+  free memory this process may use, container limits included:
+  - threads: all but one. The whole-game pass uses that many one-thread engines, or fewer
+    if memory is short;
+  - hash: sized so a search ends at most half full, from its length and thread count (a
+    5 s search on 12 threads gets 256 or 512 MB, a 15 s one 1 GB). The whole-game pass gets
+    64 MB per engine, whatever the computer. All together, at most half of the memory
+    left free after the engines themselves; a note says when that made it smaller.
+  - `--threads`, `--workers`, `--hash` and `--verify-hash` override all this.
+- **Worth it** on a computer used again and again: offer it to the user once. Never run
+  it on a temporary machine. Run nothing else meanwhile.
+- It measures, and saves to `knowledge/machine.json`:
+  - whole-game analysis: the fastest split of the CPU into W engines × T threads, over a
+    fixed set of positions at depth 18, engine start-up included;
+  - single positions: nodes per second for each thread count, and how fast the search
+    fills the hash. The size itself isn't saved, because it depends on each search's
+    length and on the memory free at the time.
+- Takes about 3 minutes (`--quick`: about 1). `--show` prints the saved settings. If the
+  file was made for a different engine version or CPU, the tools ignore it and say so.
+- Sources for the defaults: Stockfish's FAQ
+  (https://github.com/official-stockfish/Stockfish/wiki/Stockfish-FAQ#optimal-settings)
+  and `speedtest` (`src/benchmark.cpp`: all threads, hash about half full).
 
 ### `scripts/analyse_game.py`: whole-game engine analysis
 
 ```
 python scripts/analyse_game.py <pgn> [--side white|black|me] [--all] [--depth 20 | --movetime S]
                                [--workers N] [--threads N] [-o annotated.pgn] [--json analysis.json]
-                               [--verify [--verify-depth 24] [--verify-time 15] [--verify-hash 1024]]
+                               [--verify [--verify-depth 24] [--verify-time 15] [--verify-hash MB]]
 ```
 
 - Evaluates every main-line position with Stockfish and, for every move, computes the
@@ -374,11 +388,12 @@ python scripts/analyse_game.py <pgn> [--side white|black|me] [--all] [--depth 20
 - `-o` writes an annotated PGN: `[%eval]` on every move, NAGs, a comment and the best line
   as a variation on flagged moves, with clocks and existing comments kept. `--json` writes
   every number.
-- Runs several engines in parallel, split as `knowledge/machine.json` says. A 75-ply game
+- Runs several engines in parallel (see `benchmark_engine.py` for how many). A 75-ply game
   takes about 35 s at the default depth 20 on a 6-core CPU.
 - The game is searched backwards in chunks of consecutive positions, so later
   refutations are already in the engine's memory. Results are reproducible: the same game
-  at the same depth gives the same report.
+  at the same depth and hash gives the same report. The hash size (shown in the report)
+  can tip a borderline judgment, so don't read much into a mark that is near a threshold.
 - Depth matters: at depth 18, a refutation 3 moves deep (15... f5 after 15. Qg4 in the
   test game) went unseen. Only lower the depth for a rough first pass.
 - `--verify` re-searches the positions before and after every flagged move, and every
@@ -408,6 +423,9 @@ python scripts/eval_position.py <position> [--multipv 3] [--moves "Qh5,Nf3"] [--
 
 - The top lines (default 3, 5 seconds) with eval (White's point of view), win% for the side
   to move, depth and the principal variation in SAN.
+- Several lines cost depth: Stockfish measured 3 lines as clearly weaker than 1 in the
+  same time. When the question is only "what's the best move or eval here?", use
+  `--multipv 1`.
 - `--moves` compares specific candidate moves, even bad ones the engine wouldn't list.
 - `--line` plays moves first, to check a claimed continuation.
 - Also shows Lichess's cloud eval when Lichess has one for the position: a cached deep

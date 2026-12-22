@@ -1,18 +1,28 @@
 #!/usr/bin/env python3
 """Benchmark the local Stockfish on this computer and save the best settings.
 
+Optional: without it the tools choose settings from the CPUs and free memory (see
+chesskit.engine_settings and hash_size). Worth running once on a computer that is used
+again and again, not on a temporary machine.
+
 Two workloads, measured separately because they scale differently:
 
   analysis  many positions at a fixed depth (analyse_game.py). Tries splitting the
             CPU into W engines x T threads each and keeps the fastest wall time.
   single    one position for a fixed time (eval_position.py). Tries thread counts
             and keeps the one with the highest nodes per second (the smallest
-            count within 5% of the best).
+            count within 5% of the best). Then measures how fast such a search fills
+            the hash (MB per second), from which the tools size it for each search's
+            length and the memory free at that moment.
+
+The hash of the analysis workload isn't benchmarked: a fixed depth takes about the same
+number of nodes on any computer, so one size suits all (chesskit.ANALYSIS_HASH), and
+keeping it the same keeps reports comparable.
 
 Engine start-up is included in the analysis timings, as in a real run.
 Results go to knowledge/machine.json, which chesskit.engine_settings() reads.
-The file records the engine version; tools fall back to defaults (and say so)
-when it is missing or was made for a different engine or CPU. Takes about
+The file records the engine version; tools ignore it (and say so) when it was made
+for a different engine or CPU. Takes about
 3 minutes (--quick: about 1).
 
 Examples:
@@ -37,8 +47,9 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from chesskit import (MACHINE_FILE, ChessError, installed_engine, open_engine,  # noqa: E402
-                      open_engines, play_line)
+from chesskit import (ANALYSIS_HASH, MACHINE_FILE, ChessError, hash_size, installed_engine,  # noqa: E402
+                      open_engine, open_engines, play_line)
+from machine import available_cpus  # noqa: E402
 
 import chess  # noqa: E402
 import chess.engine  # noqa: E402
@@ -145,6 +156,18 @@ def run_single(boards, threads: int, seconds: float, hash_mb: int) -> int:
     return int(sum(nps) / len(nps)) if nps else 0
 
 
+def run_fill(boards, threads: int, seconds: float) -> float:
+    """MB of hash filled per second by a search with `threads` threads."""
+    hash_mb = hash_size(threads, seconds)
+    e = open_engine(threads, hash_mb)
+    rates = []
+    for b in boards:
+        info = e.analyse(b, chess.engine.Limit(time=seconds), game=id(b))
+        rates.append(info.get("hashfull", 0) / 1000 * hash_mb / seconds)
+    e.quit()
+    return sum(rates) / len(rates)
+
+
 def analysis_configs(logical: int, physical: int) -> list[tuple[int, int]]:
     configs = set()
     for total in {physical, logical}:
@@ -173,8 +196,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         engine = installed_engine()
-        logical = os.cpu_count() or 1
-        physical = physical_cores() or max(1, logical // 2)
+        logical = available_cpus()
+        physical = min(logical, physical_cores() or max(1, logical // 2))
         boards = test_positions()
         depth = 14 if opts.quick else 18
         if opts.quick:
@@ -188,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
             configs = [c for c in configs if c[1] in (1, 2) or c == (1, physical)]
         analysis = []
         for w, t in configs:
-            secs = run_analysis(boards, w, t, depth, 64)
+            secs = run_analysis(boards, w, t, depth, ANALYSIS_HASH)
             analysis.append({"workers": w, "threads": t, "seconds": round(secs, 2)})
             print(f"  {w:>2} engines x {t:>2} threads: {secs:6.1f}s", file=sys.stderr)
         best_a = min(analysis, key=lambda r: r["seconds"])
@@ -203,6 +226,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {t:>2} threads: {nps:>12,} nps", file=sys.stderr)
         top = max(r["nps"] for r in single)
         best_s = min((r for r in single if r["nps"] >= 0.95 * top), key=lambda r: r["threads"])
+
+        fill = run_fill(sample, best_s["threads"], 3.0 if opts.quick else 5.0)
+        print(f"  hash filled with {best_s['threads']} threads: {fill:.0f} MB/s", file=sys.stderr)
     except (ChessError, chess.engine.EngineError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -216,7 +242,7 @@ def main(argv: list[str] | None = None) -> int:
         "benchmarked": dt.date.today().isoformat(),
         "analysis": {"workers": best_a["workers"], "threads": best_a["threads"], "depth": depth,
                      "positions": len(boards), "results": analysis},
-        "single": {"threads": best_s["threads"], "results": single},
+        "single": {"threads": best_s["threads"], "hash_mb_per_second": round(fill, 1), "results": single},
     }
     out = Path(opts.out)
     out.parent.mkdir(parents=True, exist_ok=True)

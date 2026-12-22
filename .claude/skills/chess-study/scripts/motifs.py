@@ -385,7 +385,7 @@ def main(argv: list[str] | None = None) -> int:
                     moves.append(m)
                     b.push(m)
         elif opts.best:
-            engine = open_engine(opts.threads, opts.hash, opts.engine)
+            engine = open_engine(opts.threads, opts.hash, opts.engine, engine_limit(opts).time)
             try:
                 info = engine.analyse(board, engine_limit(opts))
             finally:

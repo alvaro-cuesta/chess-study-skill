@@ -27,6 +27,7 @@ except ImportError:
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fetch_game import lichess_token  # noqa: E402,F401  (re-exported)
+from machine import available_cpus, free_memory_mb  # noqa: E402
 
 
 class ChessError(Exception):
@@ -188,38 +189,92 @@ def installed_engine() -> dict:
     return installed_info(DEFAULT_DEST) or {"name": "stockfish", "tag": None}
 
 
-_warned = False
+# Defaults that need no benchmark. Sources: Stockfish's FAQ ("Optimal settings"), its
+# "Useful data" page and `speedtest` (src/benchmark.cpp), and measurements on a 6-core CPU.
+ANALYSIS_HASH = 64      # MB per engine in the whole-game pass: a depth-20 search is about 1M
+                        # nodes on any computer, which fills 10% of this on average
+FILL_PER_THREAD = 2.25  # MB of hash one thread fills per second (benchmark_engine.py measures it)
+FILL_TARGET = 0.5       # aim to end a search with the hash at most this full
+MIN_HASH = 16           # Stockfish's own default
+THREAD_MB = 40          # memory per search thread besides the hash
+NETWORK_MB = 110        # the network, shared by all the engines
+UNKNOWN_FREE_MB = 1024  # assumed free memory where it can't be read
+
+_noted: set[str] = set()
+
+
+def _note(text: str) -> None:
+    """Print a note to stderr, once per run."""
+    if text not in _noted:
+        print(f"note: {text}", file=sys.stderr)
+        _noted.add(text)
 
 
 def engine_settings() -> dict:
-    """Benchmarked settings for this computer and engine, or conservative defaults.
+    """Engine settings for this computer: benchmarked if benchmark_engine.py was run here,
+    otherwise derived from the CPUs this process may use.
 
-    Returns {"analysis_workers", "analysis_threads", "single_threads", "benchmarked"}.
+    Returns {"analysis_workers", "analysis_threads", "single_threads", "fill_per_second",
+    "benchmarked"}; fill_per_second is the hash (MB) a single_threads search fills.
     """
-    global _warned
-    logical = os.cpu_count() or 2
-    defaults = {"analysis_workers": max(1, logical // 2), "analysis_threads": 1,
-                "single_threads": max(1, logical // 2), "benchmarked": False}
+    cpus = available_cpus()
+    n = cpus - 1 if cpus > 2 else cpus  # Stockfish's FAQ: all threads, minus 1 or 2 for the rest
+    settings = {"analysis_workers": n, "analysis_threads": 1, "single_threads": n,
+                "fill_per_second": n * FILL_PER_THREAD, "benchmarked": False}
     try:
         data = json.loads(MACHINE_FILE.read_text(encoding="utf-8"))
-        engine = installed_engine()
-        if data.get("engine_tag") == engine.get("tag") and data.get("logical_cpus") == logical:
-            return {"analysis_workers": data["analysis"]["workers"],
-                    "analysis_threads": data["analysis"]["threads"],
-                    "single_threads": data["single"]["threads"], "benchmarked": True}
-        reason = "it was made for a different engine or CPU"
-    except (OSError, ValueError, KeyError, ChessError):
-        reason = "there is none"
-    if not _warned:
-        print(f"note: using default engine settings because {reason} in {MACHINE_FILE}; "
-              "run scripts/benchmark_engine.py to tune them for this computer", file=sys.stderr)
-        _warned = True
-    return defaults
+        if data["engine_tag"] == installed_engine().get("tag") and data["logical_cpus"] == cpus:
+            threads = data["single"]["threads"]
+            settings = {"analysis_workers": data["analysis"]["workers"],
+                        "analysis_threads": data["analysis"]["threads"], "single_threads": threads,
+                        "fill_per_second": data["single"].get("hash_mb_per_second") or threads * FILL_PER_THREAD,
+                        "benchmarked": True}
+        else:
+            _note(f"ignoring {MACHINE_FILE}: it was made for a different engine or CPU "
+                  "(benchmark_engine.py renews it; the defaults work without it)")
+    except FileNotFoundError:
+        pass  # the benchmark is optional
+    except (OSError, ValueError, KeyError, TypeError, ChessError):
+        _note(f"ignoring {MACHINE_FILE}: it can't be read")
+    # Each engine needs its thread's memory plus twice the smallest hash (see hash_size).
+    fits = (_free_mb() - NETWORK_MB) // (THREAD_MB * settings["analysis_threads"] + 2 * MIN_HASH)
+    settings["analysis_workers"] = max(1, min(settings["analysis_workers"], fits))
+    return settings
 
 
-def open_engine(threads: int | None = None, hash_mb: int = 256,
-                server: str | None = None) -> chess.engine.SimpleEngine:
-    """Start Stockfish. threads=None uses the benchmarked single-position setting.
+def _free_mb() -> int:
+    free = free_memory_mb()
+    return UNKNOWN_FREE_MB if free is None else free
+
+
+def hash_size(threads: int, seconds: float | None = None, engines: int = 1) -> int:
+    """Hash in MB for each of `engines` engines with `threads` threads.
+
+    With `seconds`, enough for a search that long to end at most FILL_TARGET full;
+    without, ANALYSIS_HASH. All hashes together get at most half of the memory left free
+    after the engines themselves. Powers of two, so small changes in free memory don't
+    change the size (and with it, slightly, the results)."""
+    want = ANALYSIS_HASH
+    if seconds:
+        s = engine_settings()
+        need = s["fill_per_second"] * threads / s["single_threads"] * seconds / FILL_TARGET
+        want = max(MIN_HASH, 2 ** math.ceil(math.log2(max(1.0, need))))
+    free = _free_mb()
+    room = (free - NETWORK_MB - THREAD_MB * threads * engines) / 2 / engines
+    size = want
+    while size > max(room, MIN_HASH):
+        size //= 2
+    size = max(size, MIN_HASH)
+    if size < want:
+        _note(f"using {size} MB of hash{' per engine' if engines > 1 else ''} instead of {want}: "
+              f"only {free} MB of memory is free")
+    return size
+
+
+def open_engine(threads: int | None = None, hash_mb: int | None = None, server: str | None = None,
+                seconds: float | None = None) -> chess.engine.SimpleEngine:
+    """Start Stockfish. threads=None uses this computer's single-position setting, and
+    hash_mb=None sizes the hash for searches of `seconds` (default 5).
 
     With `server`, connect instead to that engine_server.py engine, which keeps its hash
     between tools; its threads and hash were fixed when it was started."""
@@ -235,7 +290,7 @@ def open_engine(threads: int | None = None, hash_mb: int = 256,
         raise ChessError("Stockfish not found: run scripts/install_stockfish.py first")
     engine = chess.engine.SimpleEngine.popen_uci(path)
     threads = threads or engine_settings()["single_threads"]
-    options = {"Threads": threads, "Hash": hash_mb}
+    options = {"Threads": threads, "Hash": hash_mb or hash_size(threads, seconds or 5)}
     tables = syzygy_path()
     if tables:
         options["SyzygyPath"] = tables
@@ -267,7 +322,7 @@ def open_engines(n: int, threads: int, hash_mb: int) -> list[chess.engine.Simple
 
 
 def add_engine_args(ap: argparse.ArgumentParser, depth: int | None = None,
-                    movetime: float | None = None, threads: bool = True, hash_mb: int = 256) -> None:
+                    movetime: float | None = None, threads: bool = True) -> None:
     """Search limit flags. Give the tool's default as either depth or movetime."""
     dflt = f"default {depth}" if depth else "default: time-limited"
     ap.add_argument("--depth", type=int, default=None, help=f"search depth ({dflt})")
@@ -275,9 +330,10 @@ def add_engine_args(ap: argparse.ArgumentParser, depth: int | None = None,
                     help=f"seconds per position{f' (default {movetime})' if movetime else ''}")
     if threads:
         ap.add_argument("--threads", type=int,
-                        help="engine threads (default: from knowledge/machine.json, see benchmark_engine.py)")
-    ap.add_argument("--hash", type=int, default=hash_mb,
-                    help=f"engine hash in MB{' per engine' if not threads else ''} (default {hash_mb})")
+                        help="engine threads (default: chosen for this computer)")
+    ap.add_argument("--hash", type=int, metavar="MB",
+                    help=f"engine hash{' per engine' if not threads else ''} "
+                         "(default: chosen for the search and the free memory)")
     ap.add_argument("--engine", metavar="NAME",
                     help="use this running engine_server.py engine (keeps its hash between calls; "
                          "its threads and hash were set at its start)")

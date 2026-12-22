@@ -44,7 +44,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chesskit import (ChessError, add_engine_args, cloud_eval, cp_of, engine_limit, engine_name,  # noqa: E402
                       fmt_pov, game_accuracy, limit_desc, judge, line_san, load_game, move_accuracy,
-                      move_label, open_engine, open_engines, engine_settings, parse_side, selector, win_percent)
+                      move_label, open_engine, open_engines, engine_settings, hash_size, parse_side, selector, win_percent)
 
 import chess  # noqa: E402
 import chess.engine  # noqa: E402
@@ -140,7 +140,7 @@ def _moves_to_check(report: dict, side) -> list[int]:
             and (side is None or m["color"] == ("white" if side else "black"))]
 
 
-def verify(game, infos: list[dict], report: dict, depth: int, seconds: float, hash_mb: int,
+def verify(game, infos: list[dict], report: dict, depth: int, seconds: float, hash_mb: int | None,
            side, server: str | None = None) -> dict:
     """Re-search the positions around flagged moves deeper, in place: to `depth`, at most
     `seconds` each (twice that when the first try is a smaller search than the first
@@ -167,7 +167,7 @@ def verify(game, infos: list[dict], report: dict, depth: int, seconds: float, ha
             break
         if (c[0]["depth"] or 0) > depth:
             cloud[p] = c[0]
-    engine = open_engine(None, hash_mb, server)
+    engine = open_engine(None, hash_mb, server, seconds)
     t0 = time.time()
     try:
         for _ in range(VERIFY_ROUNDS):
@@ -378,10 +378,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("pgn", help="PGN file ('-' for stdin)")
     ap.add_argument("--game", type=int, default=1, help="which game in a multi-game PGN (1-based)")
-    add_engine_args(ap, depth=20, threads=False, hash_mb=64)
+    add_engine_args(ap, depth=20, threads=False)
     ap.add_argument("--workers", type=int,
-                    help="parallel engines (default: from knowledge/machine.json, see benchmark_engine.py)")
-    ap.add_argument("--threads", type=int, help="threads per engine (default: from knowledge/machine.json)")
+                    help="parallel engines (default: chosen for this computer)")
+    ap.add_argument("--threads", type=int, help="threads per engine (default: chosen for this computer)")
     ap.add_argument("--side", choices=["white", "black", "me", "both"], default="both",
                     help="only list this side's moves ('me' = the account in knowledge/profile.json)")
     ap.add_argument("--all", action="store_true", help="list every move, not only flagged ones")
@@ -392,7 +392,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--verify-time", type=float, default=15.0,
                     help="seconds per search for --verify (default 15; a position that falls short "
                          "of the first pass + 2 gets a second search)")
-    ap.add_argument("--verify-hash", type=int, default=1024, help="engine hash in MB for --verify (default 1024)")
+    ap.add_argument("--verify-hash", type=int, metavar="MB",
+                    help="engine hash for --verify (default: chosen for --verify-time and the free memory)")
     ap.add_argument("-o", "--out", help="write an annotated PGN here")
     ap.add_argument("--json", help="write the full analysis as JSON here")
     opts = ap.parse_args(argv)
@@ -410,7 +411,9 @@ def main(argv: list[str] | None = None) -> int:
         settings = engine_settings()
         workers = opts.workers or settings["analysis_workers"]
         threads = opts.threads or settings["analysis_threads"]
-        infos = analyse(game, limit, workers, threads, opts.hash)
+        hash_mb = opts.hash or hash_size(threads, engines=workers)
+        desc += f", {hash_mb} MB hash"  # it can tip a borderline judgment
+        infos = analyse(game, limit, workers, threads, hash_mb)
         report = build_report(game, infos)
         verification = None
         if opts.verify:
