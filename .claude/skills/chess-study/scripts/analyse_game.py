@@ -21,10 +21,12 @@ Examples:
 --verify re-searches the positions before and after every flagged move (and every move
 within VERIFY_MIN_LOSS win% points of being flagged) with one engine on all threads,
 deeper than the first pass: to --verify-depth, stopping at --verify-time per position,
-aiming for at least the first pass + 2 (a second, time-capped try with the hash
-warm); a result no deeper than the first pass is never kept. Latest positions go first, so refutations
-carry back through the hash. Judgments that change are reported. Moves next to a verified one
-whose judgment changes because of it get their other position re-searched too.
+with a second try if that visited fewer positions than the first pass did and got no
+deeper. A result that still did neither is dropped. (Reported depth alone is no guide:
+it isn't comparable between one thread and many, or a cold and a warm hash.) Latest
+positions go first, so refutations carry back through the hash. Judgments that change
+are reported. Moves next to a verified one whose judgment changes because of it get
+their other position re-searched too.
 """
 
 from __future__ import annotations
@@ -141,8 +143,10 @@ def _moves_to_check(report: dict, side) -> list[int]:
 def verify(game, infos: list[dict], report: dict, depth: int, seconds: float, hash_mb: int,
            side) -> dict:
     """Re-search the positions around flagged moves deeper, in place: to `depth`, at most
-    `seconds` each (twice that when the first try falls short of the first pass + 2).
-    A result no deeper than the first pass is discarded.
+    `seconds` each (twice that when the first try is a smaller search than the first
+    pass). "Smaller" means fewer nodes and no more depth: depth alone doesn't compare
+    one thread with many, or a cold hash with a warm one. A result that is still smaller
+    is discarded.
 
     Move k goes from position k to position k+1, so both are re-searched. A deeper
     eval of a position also changes the move before it and the move after it; those
@@ -178,12 +182,14 @@ def verify(game, infos: list[dict], report: dict, depth: int, seconds: float, ha
                     depths.append(cloud[p]["depth"])
                     searched.add(p)
                     continue
-                first_depth = infos[p].get("depth") or 0
+                first_depth, first_nodes = infos[p].get("depth") or 0, infos[p].get("nodes") or 0
                 info = engine.analyse(boards[p], chess.engine.Limit(depth=depth, time=seconds))
-                if (info.get("depth") or 0) < first_depth + 2:
-                    # One more try, with the hash now warm; then never keep a shallower result.
-                    info = engine.analyse(boards[p], chess.engine.Limit(depth=first_depth + 2, time=seconds))
-                if (info.get("depth") or 0) > first_depth:
+                nodes = info.get("nodes") or 0
+                if nodes <= first_nodes and (info.get("depth") or 0) <= first_depth:
+                    # One more try, continuing from what the first left in the hash.
+                    info = engine.analyse(boards[p], chess.engine.Limit(depth=depth, time=seconds))
+                    nodes += info.get("nodes") or 0
+                if nodes > first_nodes or (info.get("depth") or 0) > first_depth:
                     infos[p] = info
                 else:
                     kept_first += 1
@@ -325,7 +331,7 @@ def print_verification(v: dict) -> None:
         print(f"  {len(v['from_cloud'])} opening position(s) taken from Lichess's cloud eval "
               "(deeper than the target).")
     if v["kept_first_pass"]:
-        print(f"  {v['kept_first_pass']} position(s) couldn't be searched deeper than the first pass "
+        print(f"  {v['kept_first_pass']} position(s) got a smaller search than the first pass "
               "in the time given; their first-pass evals are kept.")
     if not v["changes"]:
         print("  No judgment changed.")
