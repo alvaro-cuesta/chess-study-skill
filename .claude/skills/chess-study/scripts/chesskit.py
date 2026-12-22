@@ -411,3 +411,45 @@ def parse_side(side: str | None, game: chess.pgn.Game | None) -> chess.Color | N
                              "the accounts in knowledge/profile.json")
         return c
     raise ChessError(f"bad side {side!r}")
+
+
+# --------------------------------------------------------------------------- openings
+
+OPENINGS_FILE = Path(__file__).resolve().parent.parent / "data" / "openings.tsv"
+_openings: dict[str, tuple[str, str]] | None = None
+
+
+def _opening_index() -> dict[str, tuple[str, str]]:
+    global _openings
+    if _openings is None:
+        _openings = {}
+        with open(OPENINGS_FILE, encoding="utf-8") as f:
+            next(f)
+            for line in f:
+                eco, name, _pgn, epd = line.rstrip("\n").split("\t")
+                _openings[epd] = (eco, name)
+    return _openings
+
+
+def opening_name(board: chess.Board) -> dict | None:
+    """The named opening of this position, offline (Lichess's list of named openings,
+    data/openings.tsv). Matches the position itself, so transpositions count; when the
+    board has its moves, falls back to the last named position on the way there.
+    Returns {"eco", "name", "ply", "after" (the move that reached it, e.g. "1...b6"),
+    "exact"} or None."""
+    index = _opening_index()
+    b = board.copy()
+    while True:
+        hit = index.get(b.epd())
+        if hit:
+            after = None
+            if b.move_stack:
+                mv = b.pop()
+                after = move_label(b, mv)
+                b.push(mv)
+            return {"eco": hit[0], "name": hit[1], "ply": b.ply(), "after": after,
+                    "exact": b.ply() == board.ply()}
+        if not b.move_stack:
+            return None
+        b.pop()
+

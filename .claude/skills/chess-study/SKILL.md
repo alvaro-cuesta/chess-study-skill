@@ -361,10 +361,10 @@ python scripts/analyse_game.py <pgn> [--side white|black|me] [--all] [--depth 20
   result no deeper than the first pass is discarded, and the report says how many.
   Latest positions go first, so refutations carry back. When a deeper eval changes a
   neighbouring move's judgment, that move is re-searched too. About 8 minutes for a
-  40-move game on this machine. The report ends with the judgments that changed, and the JSON marks
-  each move `verified` (with `first_pass_judgment` when it changed). Judgments near a
-  threshold do change. Time-limited searches on several threads aren't exactly
-  reproducible.
+  40-move game on this machine.
+- The report ends with the judgments that changed, and the JSON marks each move
+  `verified` (with `first_pass_judgment` when it changed). Judgments near a threshold do
+  change. Time-limited searches on several threads aren't exactly reproducible.
 - `eval_position.py`'s default 5 s reaches about the same depth as the first pass, so
   it is not a deeper second opinion; `--verify` is. Use `eval_position.py` for the
   candidate moves and lines you are going to talk about.
@@ -382,6 +382,7 @@ python scripts/eval_position.py <position> [--multipv 3] [--moves "Qh5,Nf3"] [--
   to move, depth and the principal variation in SAN.
 - `--moves` compares specific candidate moves, even bad ones the engine wouldn't list.
 - `--line` plays moves first, to check a claimed continuation.
+- Names the opening (see `inspect_position.py`).
 - `--compare "A,B" --then "x y"` plays each candidate, then the same follow-up, and gives
   the eval after the candidate and after the follow-up (or where the follow-up stops being
   legal). Use it to show what one move changes, like with like.
@@ -399,6 +400,10 @@ python scripts/inspect_position.py <position> [--line "..."] [--json]
 ```
 
 Computed exactly from the rules, so safe to quote:
+- the opening's name and ECO code, offline, from Lichess's list of named openings
+  (`data/openings.tsv`): the position itself, so transpositions count, or else the last
+  named position on the way there ("named after 1... b6"). A bare FEN only gets a name
+  when it is a named position itself;
 - material and bishop pair;
 - king safety: attacked squares around each king, enemy pieces hitting that zone, pawn shield;
 - pawns: passed, isolated, doubled, islands;
