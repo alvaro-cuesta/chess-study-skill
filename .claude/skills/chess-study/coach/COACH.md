@@ -161,6 +161,11 @@ to solve gets only the move that led there (`--before`), never the answer or its
 Information-dense links (long lines, alternatives, the whole game) are for when you are
 being explicit about the answer.
 
+These are options, not a checklist. Default to the simplest link that does the job (one
+move, or a short line), and reach for `--alt`, `--full`, `--open N` or long lines only
+when the point needs them. Every extra move or branch in a link is something the user
+can get lost in or focus on instead of the point you are making.
+
 ## Game review
 
 1. **Prepare** (see "How to study a game" in `SKILL.md`): fetch, request Lichess's
