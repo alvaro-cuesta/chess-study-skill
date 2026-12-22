@@ -203,8 +203,13 @@ can get lost in or focus on instead of the point you are making.
    - `motifs.py --best` on the position before the move: the themes in the right line.
      `motifs.py --played` from there: what went wrong in the game.
    - `eval_position.py --moves "<played>,<best>"` if the difference needs showing, and
-     `--line` to check any line you intend to give, including the opponent's most natural
-     replies, not just the engine's choice.
+     `--line` to check any line you intend to give.
+   - **Read every line as the user will, not as the engine does.** The engine shows the
+     best moves and stays silent about the obvious ones it rejected; those are what the
+     user will ask about. At each move, the last one included, ask "what would they want
+     to play here, for either side?" If the line doesn't answer that, check the move with
+     `--line` and say in a few words why it fails. An eval proves a claim is true; it
+     doesn't explain it.
    - Clock: `time_spent` and `clock` in `analysis.json`. Compare with how this player used
      time in this game (their typical move time) and the time control: a move much faster
      than usual in a sharp position suggests impulse; a long think that still fails
