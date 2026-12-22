@@ -356,9 +356,9 @@ python scripts/analyse_game.py <pgn> [--side white|black|me] [--all] [--depth 20
   test game) went unseen. Only lower the depth for a rough first pass.
 - `--verify` re-searches the positions before and after every flagged move, and every
   move within 3 win% points of being flagged, with one engine on all threads and a bigger
-  hash: to `--verify-depth` (24), at most `--verify-time` (15 s) per search. A position
-  that hasn't reached the first pass + 2 gets one more search with the hash warm; a
-  result no deeper than the first pass is discarded, and the report says how many.
+  hash: to `--verify-depth` (24), at most `--verify-time` (15 s) per search. A search
+  that visited fewer positions than the first pass and got no deeper is tried once more,
+  then discarded if still smaller, and the report says how many.
   Positions Lichess has a cloud eval for that is deeper than the target (the opening,
   usually) take that eval instead of a search. Latest positions go first, so refutations
   carry back. When a deeper eval changes a neighbouring move's judgment, that move is
