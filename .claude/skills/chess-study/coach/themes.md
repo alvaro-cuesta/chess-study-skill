@@ -64,7 +64,8 @@ Recognise these from the engine line, then confirm with `inspect_position.py` an
 
 No puzzle slug for most of these; train them by studying model games (`explorer.py
 --top-games`) and the user's own games. Evidence comes from `inspect_position.py`, and
-from the engine preferring a quiet move. How to use them: COACH.md, "Positional moments".
+from the engine preferring a quiet move. How to use them: COACH.md, "Positional moments";
+what they mean and the plans they suggest: `coach/strategy.md`.
 
 | Theme | Evidence |
 |---|---|

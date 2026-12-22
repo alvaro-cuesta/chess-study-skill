@@ -359,7 +359,8 @@ and squares:
 
 Use this when no short tactic explains why the best move is better (the engine prefers a
 quiet move, or the gap only shows in a long line). It is the answer to "it's a long engine
-line", which is a description, not a reason.
+line", which is a description, not a reason. `coach/strategy.md` says what the pawn
+facts mean and the usual plans for common structures, kings and pieces.
 
 ### Positional or engine-deep?
 
@@ -397,7 +398,8 @@ Work in this order, and check every fact with the tools (`inspect_position.py`, 
    pieces point at (a judgement: say it as one).
 4. **Pieces.** The worst piece of each side and where it wants to go; which files the
    rooks belong on.
-5. **The plan**, then the candidate moves that serve it. Only now use the engine, to check
+5. **The plan**, then the candidate moves that serve it (`coach/strategy.md` for the
+   usual plans in this structure). Only now use the engine, to check
    the plan, and read its line for the plan's signs: which breaks and rook files appear.
 
 Two rules for the checking:
