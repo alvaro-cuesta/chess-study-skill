@@ -40,7 +40,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from chesskit import (ChessError, add_engine_args, cp_of, engine_limit, engine_name,  # noqa: E402
+from chesskit import (ChessError, add_engine_args, cloud_eval, cp_of, engine_limit, engine_name,  # noqa: E402
                       fmt_pov, game_accuracy, limit_desc, judge, line_san, load_game, move_accuracy,
                       move_label, open_engine, open_engines, engine_settings, parse_side, selector, win_percent)
 
@@ -154,6 +154,15 @@ def verify(game, infos: list[dict], report: dict, depth: int, seconds: float, ha
     depths: list[int] = []
     kept_first = 0
     pending = {p for k in _moves_to_check(report, side) for p in (k, k + 1)}
+    # Lichess's cached deep evals cover the opening: use them where deeper than the target.
+    # Ask in game order and stop at the first position Lichess doesn't have.
+    cloud: dict[int, dict] = {}
+    for p in sorted(pending):
+        c = cloud_eval(boards[p]) if terminal_info(boards[p]) is None else None
+        if not c:
+            break
+        if (c[0]["depth"] or 0) > depth:
+            cloud[p] = c[0]
     engine = open_engine(None, hash_mb)
     t0 = time.time()
     try:
@@ -164,6 +173,11 @@ def verify(game, infos: list[dict], report: dict, depth: int, seconds: float, ha
             print(f"  verifying {len(todo)} positions (depth {depth}, at most {seconds:g}s each: "
                   f"up to {len(todo) * seconds / 60:.1f} min)", file=sys.stderr)
             for n, p in enumerate(todo, 1):
+                if p in cloud:
+                    infos[p] = cloud[p]
+                    depths.append(cloud[p]["depth"])
+                    searched.add(p)
+                    continue
                 first_depth = infos[p].get("depth") or 0
                 info = engine.analyse(boards[p], chess.engine.Limit(depth=depth, time=seconds))
                 if (info.get("depth") or 0) < first_depth + 2:
@@ -193,6 +207,7 @@ def verify(game, infos: list[dict], report: dict, depth: int, seconds: float, ha
                                 "eval_before": m["eval_before"], "eval_after": m["eval_after"]})
     return {"depth_target": depth, "seconds": seconds, "positions": len(searched),
             "time": round(time.time() - t0), "kept_first_pass": kept_first,
+            "from_cloud": sorted(p for p in cloud if p in searched),
             "depths": [min(depths), max(depths)] if depths else None, "changes": changes}
 
 
@@ -306,6 +321,9 @@ def print_verification(v: dict) -> None:
     d = f", depth {v['depths'][0]}-{v['depths'][1]}" if v["depths"] else ""
     print(f"\nVerification: {v['positions']} positions re-searched in {v['time']}s "
           f"(target depth {v['depth_target']}, at most {v['seconds']:g}s each{d}).")
+    if v["from_cloud"]:
+        print(f"  {len(v['from_cloud'])} opening position(s) taken from Lichess's cloud eval "
+              "(deeper than the target).")
     if v["kept_first_pass"]:
         print(f"  {v['kept_first_pass']} position(s) couldn't be searched deeper than the first pass "
               "in the time given; their first-pass evals are kept.")
