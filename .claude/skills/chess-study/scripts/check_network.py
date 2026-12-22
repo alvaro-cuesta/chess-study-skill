@@ -46,7 +46,8 @@ FEATURES = {
     "lichess": ("Lichess games, studies, broadcasts, players, histories, server analysis",
                 ["lichess.org"]),
     "explorer": ("Opening explorer (explorer.py)", ["explorer.lichess.ovh"]),
-    "tablebase": ("Endgame tablebase (tablebase.py)", ["tablebase.lichess.ovh"]),
+    "tablebase": ("Endgame tablebase (tablebase.py), and downloading tables for Stockfish "
+                  "(install_syzygy.py)", ["tablebase.lichess.ovh"]),
     "chesscom": ("Chess.com games, players and histories", ["www.chess.com", "api.chess.com"]),
     "stockfish": ("Installing / updating Stockfish (install_stockfish.py)",
                   ["api.github.com", "github.com", "release-assets.githubusercontent.com"]),

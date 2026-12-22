@@ -225,8 +225,28 @@ def open_engine(threads: int | None = None, hash_mb: int = 256) -> chess.engine.
         raise ChessError("Stockfish not found: run scripts/install_stockfish.py first")
     engine = chess.engine.SimpleEngine.popen_uci(path)
     threads = threads or engine_settings()["single_threads"]
-    engine.configure({"Threads": threads, "Hash": hash_mb})
+    options = {"Threads": threads, "Hash": hash_mb}
+    tables = syzygy_path()
+    if tables:
+        options["SyzygyPath"] = tables
+    engine.configure(options)
     return engine
+
+
+_syzygy_noted = False
+
+
+def syzygy_path() -> str | None:
+    """The local Syzygy tables for Stockfish, if installed (install_syzygy.py). When they
+    are missing and the user hasn't declined them on this machine, say so once."""
+    global _syzygy_noted
+    from install_syzygy import find_syzygy, status
+    path = find_syzygy()
+    if not path and not _syzygy_noted and status() == "missing":
+        print("note: the engine has no endgame tablebases; ask the user whether to download them "
+              "(scripts/install_syzygy.py, about 400 MB) or record a no (--decline)", file=sys.stderr)
+        _syzygy_noted = True
+    return path
 
 
 def open_engines(n: int, threads: int, hash_mb: int) -> list[chess.engine.SimpleEngine]:
@@ -269,11 +289,18 @@ def engine_name(engine: chess.engine.SimpleEngine) -> str:
     return engine.id.get("name", "engine")
 
 
+TB_CP = 19000  # Stockfish's tablebase wins are reported as 20000 cp minus the plies to the tables
+
+
 def fmt_score(score: chess.engine.Score) -> str:
-    """Format a score from one side's point of view: '+0.35', '-1.20', '#3', '#-2'."""
+    """Format a score from one side's point of view: '+0.35', '-1.20', '#3', '#-2', and
+    '+TB' / '-TB' for a win or loss Stockfish proved with the Syzygy tables (it reports
+    those as 20000 centipawns minus the plies to reach the tables)."""
     if score.is_mate():
         m = score.mate()
         return f"#{m}" if m else "#0"
+    if abs(score.score()) >= TB_CP:
+        return "+TB" if score.score() > 0 else "-TB"
     return f"{score.score() / 100:+.2f}"
 
 
