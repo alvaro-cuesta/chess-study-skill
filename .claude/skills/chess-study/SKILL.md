@@ -109,7 +109,7 @@ notice a pattern across games.
 - **Markdown files for everything else**, one topic per file, e.g. `repertoire.md`
   (openings they play), `lessons.md` (rules for the board drawn from reviewed games,
   each with the games where it was missed or applied; a lesson missed in several games is
-  a weakness; format in `coach/COACH.md`), `strengths.md`,
+  a weakness; format in `coach/COACH.md`; edit it with `lessons.py`), `strengths.md`,
   `preferences.md` (how they like to be coached and to work: style, format, language;
   never what they struggle with or are good at, which goes in `lessons.md` and
   `strengths.md`).
@@ -397,6 +397,23 @@ python scripts/motifs.py <position> --best [PLIES] | --played [PLIES] | --line "
 - `--best` on the position before a mistake shows what the user missed; `--played` shows
   what went wrong. Labels are facts about the moves, not judgements: whether a "sacrifice"
   works is the engine's call.
+
+### `scripts/lessons.py`: keep `knowledge/lessons.md` consistent
+
+```
+python scripts/lessons.py list
+python scripts/lessons.py add --lesson <title or part> --game games/<id> --at 16w --missed|--applied --what "..."
+python scripts/lessons.py new --title "..." --rule "..." [--training pin,fork]
+python scripts/lessons.py recount
+```
+
+- `add` builds the row from the game folder (date, the user's colour, speed, the move with
+  its judgment from `engine/analysis.json`, time spent and clock left, the game and
+  explore links before the move); you give the lesson, missed or applied, and what
+  happened. One row per game per lesson (`--replace` to rewrite one).
+- Every command recounts: the summary lines (counts, first and last dates, the gap
+  between misses) and the "Not learnt yet" table. `recount` alone after a hand edit.
+- Format and rules for what goes in: `coach/COACH.md`, "Remembering lessons".
 
 ### `scripts/links.py`: links for a move
 
