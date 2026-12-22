@@ -3,11 +3,20 @@
 
   game   the game on its site, at this move (Lichess: with its computer analysis, clocks
          and the move list, so the annotated context)
-  board  the bare position on the Lichess analysis board, with nothing on it, to explore
+  board  the position on the Lichess analysis board, to explore: a one-move PGN (the move
+         that led to it is highlighted), or the bare FEN when there is no such move
+  line   with --line: the move before the line, then the whole line, on the analysis
+         board, to step through (opens at the end, or at the line's start with --open start)
+         (or after N of its moves with --open N); --alt adds alternative lines to it
+  line_san  the line as text, for the link's anchor: "14... h6 15. Bxa6 Bxa6"
 
 Examples:
   links.py games/lichess-game-abcd1234/source.pgn --at 36b
-  links.py game.pgn --at 15w --line "Qh5 g6"      # board link for the line's position
+  links.py game.pgn --at 15w --line "Qh5 g6"      # line link, and board link after the line
+  links.py game.pgn --at 15w --line "Qh5 g6" --open start   # line link opens before Qh5
+  links.py game.pgn --at 15w --line "Qh5 g6 Qxe5+" --open 2  # opens after g6
+  links.py game.pgn --at 15w --line "Qh5 g6" --alt "Nf3" --alt "1:Kf8"   # with variations
+  links.py game.pgn --at 15w --full              # board link with the whole game up to 15. ...
   links.py game.pgn --at 21b --before            # before 21... e4, to find the move
   links.py --fen "<FEN>" --flip
   links.py game.pgn --at 36b --json
@@ -24,17 +33,74 @@ import urllib.parse
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from chesskit import ChessError, add_position_args, resolve_position  # noqa: E402
+from chesskit import ChessError, add_position_args, parse_move, resolve_position  # noqa: E402
 
 import chess  # noqa: E402
 import chess.pgn  # noqa: E402
 
 
-def analysis_link(board: chess.Board, white_bottom: bool = True) -> str:
-    """The position alone on the Lichess analysis board."""
-    fen = board.fen().replace(" ", "_")
+def position_ply(board: chess.Board) -> int:
+    """Lichess's ply number for a position (0 = the start, 1 = after White's first move)."""
+    return (board.fullmove_number - 1) * 2 + (board.turn == chess.BLACK)
+
+
+def last_moves(board: chess.Board, moves: int | None = 1) -> tuple[chess.Board, list[chess.Move]]:
+    """The board's last `moves` moves (None: all it knows) and the position before them.
+
+    Stops at a null move (a pass): a PGN can't hold one.
+    """
+    before = board.copy()
+    played: list[chess.Move] = []
+    while before.move_stack and (moves is None or len(played) < moves) and before.move_stack[-1]:
+        played.insert(0, before.pop())
+    return before, played
+
+
+def pgn_text(start: chess.Board, moves: list[chess.Move],
+             variations: list[tuple[int, list[chess.Move]]] = ()) -> str:
+    """A PGN of `moves` from `start`, with alternative lines.
+
+    Each variation is (i, moves): an alternative to moves[i], played from the position
+    before it.
+    """
+    game = chess.pgn.Game()
+    if start.chess960 or start.fen() != chess.STARTING_FEN:
+        game.setup(start)
+    nodes = [game]
+    for m in moves:
+        nodes.append(nodes[-1].add_variation(m))
+    for i, alt in variations:
+        node = nodes[i]
+        for m in alt:
+            node = node.add_variation(m)
+    tags = '[Variant "Chess960"]\n' if start.chess960 else ""
+    if "FEN" in game.headers:
+        tags += f'[FEN "{game.headers["FEN"]}"]\n'
+    body = game.accept(chess.pgn.StringExporter(headers=False, columns=None, comments=False))
+    body = re.sub(r"\s*\*$", "", body.strip())
+    return (tags + "\n" if tags else "") + body
+
+
+def analysis_link(board: chess.Board, white_bottom: bool = True, moves: int | None = 1,
+                  open_ply: int | None = None,
+                  variations: list[tuple[int, list[chess.Move]]] = ()) -> str:
+    """The position on the Lichess analysis board, with the moves that led to it.
+
+    The link is a PGN of the board's last `moves` moves (None: all it knows), from the
+    position before them as a FEN tag; Lichess opens it at the end, with the last move
+    highlighted, and the user can step back through those moves. `open_ply` (a ply
+    number, see position_ply) opens it there instead. `variations` adds alternative lines
+    (see pgn_text; indices count from the first of those moves). With no moves to show (a
+    bare FEN, or right after a passed move) it is the position alone.
+    """
     color = "white" if white_bottom else "black"
-    return f"https://lichess.org/analysis/standard/{urllib.parse.quote(fen, safe='/_-')}?color={color}"
+    before, played = last_moves(board, moves)
+    if not played:
+        fen = board.fen().replace(" ", "_")
+        return f"https://lichess.org/analysis/standard/{urllib.parse.quote(fen, safe='/_-')}?color={color}"
+    pgn = pgn_text(before, played, variations)
+    anchor = f"#{open_ply}" if open_ply is not None else ""
+    return f"https://lichess.org/analysis/pgn/{urllib.parse.quote(pgn, safe='')}?color={color}{anchor}"
 
 
 def game_link(game: chess.pgn.Game | None, ply: int | None, white_bottom: bool = True,
@@ -81,6 +147,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--before", action="store_true",
                     help="the position before the selected move (to try to find it yourself)")
     ap.add_argument("--flip", action="store_true", help="Black at the bottom")
+    ap.add_argument("--full", action="store_true",
+                    help="board and line links start from the game's first move, not one move before")
+    ap.add_argument("--open", default="end", metavar="end|start|N",
+                    help="where the line link opens: the end of the line (default), its first "
+                         "position, or after its first N moves")
+    ap.add_argument("--alt", action="append", default=[], metavar="[N:]MOVES",
+                    help="an alternative line in the line link, instead of the line's move N+1 "
+                         "(default N=0: instead of its first move); repeat for several")
     ap.add_argument("--json", action="store_true")
     opts = ap.parse_args(argv)
     try:
@@ -96,10 +170,62 @@ def main(argv: list[str] | None = None) -> int:
 
     meta = game_meta(opts.pgn)
     white_bottom = not opts.flip and meta.get("orientation") != "black"
+    context = None if opts.full else 1
     out = {"game": game_link(game, node.ply() if node is not None else None, white_bottom, meta.get("url")),
-           "board": analysis_link(board, white_bottom), "fen": board.fen()}
-    if opts.line and out["game"]:
-        out["note"] = "the game link is at the move before the line; the board link is after it"
+           "board": analysis_link(board, white_bottom, context)}
+    if opts.line:
+        passed = any(t in ("pass", "--") for t in re.split(r"[,\s]+", opts.line.strip()))
+        if passed:  # the board only knows the moves after the last pass
+            n = len(board.move_stack)
+        else:
+            n = len(board.move_stack) - (len(node.board().move_stack) if node is not None else 0)
+        start = board.copy()
+        line_moves = [start.pop() for _ in range(n)][::-1]
+        out["line_san"] = start.variation_san(line_moves) if line_moves else ""
+        total = None if opts.full or passed else n + (context or 0)
+        _, played = last_moves(board, total)
+        offset = len(played) - n  # moves before the line (context)
+        variations, alt_sans = [], []
+        for alt in opts.alt:
+            m = re.match(r"\s*(\d+)\s*:(.*)$", alt)
+            at, text = (int(m.group(1)), m.group(2)) if m else (0, alt)
+            if not 0 <= at < n:
+                print(f"error: --alt {alt!r}: N must be 0 to {n - 1} (moves into the line)", file=sys.stderr)
+                return 1
+            b = start.copy()
+            for mv in line_moves[:at]:
+                b.push(mv)
+            alt_moves = []
+            try:
+                for tok in re.split(r"[,\s]+", text.strip()):
+                    tok = re.sub(r"^\d+\.+", "", tok)
+                    if tok:
+                        alt_moves.append(parse_move(b, tok))
+                        b.push(alt_moves[-1])
+            except ChessError as e:
+                print(f"error: --alt {alt!r}: {e}", file=sys.stderr)
+                return 1
+            b2 = start.copy()
+            for mv in line_moves[:at]:
+                b2.push(mv)
+            alt_sans.append(b2.variation_san(alt_moves))
+            variations.append((offset + at, alt_moves))
+        if opts.open == "end":
+            open_ply = None
+        elif opts.open == "start":
+            open_ply = position_ply(start)
+        elif opts.open.isdigit() and int(opts.open) <= n:
+            open_ply = position_ply(start) + int(opts.open)
+        else:
+            print(f"error: --open must be end, start or 0 to {n}", file=sys.stderr)
+            return 1
+        out["line"] = analysis_link(board, white_bottom, total, open_ply, variations)
+        if alt_sans:
+            out["alt_san"] = " | ".join(alt_sans)
+        if out["game"]:
+            out["note"] = ("the game link is at the move before the line; the board link is the "
+                           "line's last move; the line link has the whole line")
+    out["fen"] = board.fen()
     if opts.json:
         print(json.dumps(out, indent=2))
     else:
