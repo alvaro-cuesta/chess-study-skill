@@ -217,8 +217,18 @@ def engine_settings() -> dict:
     return defaults
 
 
-def open_engine(threads: int | None = None, hash_mb: int = 256) -> chess.engine.SimpleEngine:
-    """Start Stockfish. threads=None uses the benchmarked single-position setting."""
+def open_engine(threads: int | None = None, hash_mb: int = 256,
+                server: str | None = None) -> chess.engine.SimpleEngine:
+    """Start Stockfish. threads=None uses the benchmarked single-position setting.
+
+    With `server`, connect instead to that engine_server.py engine, which keeps its hash
+    between tools; its threads and hash were fixed when it was started."""
+    if server:
+        from engine_server import read_state
+        if not read_state(server):
+            raise ChessError(f"no engine named {server!r} is running: engine_server.py start {server}")
+        relay = os.path.join(os.path.dirname(os.path.abspath(__file__)), "engine_relay.py")
+        return chess.engine.SimpleEngine.popen_uci([sys.executable, relay, server])
     from install_stockfish import find_stockfish
     path = find_stockfish()
     if not path:
@@ -268,6 +278,9 @@ def add_engine_args(ap: argparse.ArgumentParser, depth: int | None = None,
                         help="engine threads (default: from knowledge/machine.json, see benchmark_engine.py)")
     ap.add_argument("--hash", type=int, default=hash_mb,
                     help=f"engine hash in MB{' per engine' if not threads else ''} (default {hash_mb})")
+    ap.add_argument("--engine", metavar="NAME",
+                    help="use this running engine_server.py engine (keeps its hash between calls; "
+                         "its threads and hash were set at its start)")
     ap.set_defaults(default_depth=depth, default_movetime=movetime)
 
 

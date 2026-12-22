@@ -220,7 +220,7 @@ def compare(opts) -> int:
         then = [t for t in re.split(r"[,\s]+", (opts.then or "").strip())
                 if t and not re.fullmatch(r"\d+\.+", t)]
         limit = engine_limit(opts)
-        engine = open_engine(opts.threads, opts.hash)
+        engine = open_engine(opts.threads, opts.hash, opts.engine)
         rows = []
         try:
             name = engine_name(engine)
@@ -320,7 +320,7 @@ def main(argv: list[str] | None = None) -> int:
         multipv = min(multipv, board.legal_moves.count())
 
         limit = engine_limit(opts)
-        engine = open_engine(opts.threads, opts.hash)
+        engine = open_engine(opts.threads, opts.hash, opts.engine)
         try:
             infos = engine.analyse(board, limit, multipv=multipv, root_moves=root_moves)
             name = engine_name(engine)

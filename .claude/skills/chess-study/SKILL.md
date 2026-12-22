@@ -297,6 +297,33 @@ python scripts/install_syzygy.py [--dtz]
   - `installed` or `declined`: don't ask.
   The engine tools print a note while the status is `missing`, as a reminder.
 
+### `scripts/engine_server.py`: keep an engine running (optional)
+
+```
+python scripts/engine_server.py start NAME [--threads N] [--hash MB] [--idle S]
+python scripts/engine_server.py list | clear NAME | stop NAME | stop --all
+```
+
+- Starts a Stockfish that stays up between tool calls. `eval_position.py`, `motifs.py`
+  and `analyse_game.py --verify` use it with `--engine NAME`; without it, every tool
+  starts its own, which is the normal way to work.
+- Worth it for a burst of calls on related positions (checking all the key moments of one
+  game, or one line in depth). Not for a few calls, and not for `--verify` on its own,
+  which already uses one engine throughout.
+- The gain is small: about 2 s per call, and slightly better evals, because a search
+  starts from what earlier ones found (1 s searches on 12 positions were off by 0.75 win%
+  points on average, against 1.42 with a fresh engine, but no better at finding the best
+  move).
+- Repeating a search to a fixed depth is not faster, whatever the hash size (so it isn't
+  eviction): use `--movetime` with it, not `--depth`. Reported depth isn't comparable
+  between one thread and many, or a cold and a warm hash; compare nodes too.
+- One engine per job, named after it: unrelated positions just fill its memory. One tool
+  at a time per engine; others wait their turn.
+- `stop` it when done. It also stops itself after `--idle` seconds with no tool connected
+  (600 by default); if a tool says it isn't running, start it again. Threads and hash
+  (256 MB by default) are fixed at `start`, and `clear` empties its memory. State and
+  logs: `.engines/servers/`.
+
 ### `scripts/lichess_analysis.py`: Lichess server analysis
 
 ```
