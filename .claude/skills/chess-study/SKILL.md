@@ -70,10 +70,13 @@ the list:
 2. Run `analyse_game.py` on `source.pgn` (`--side me` if it's the user's game) and save the
    annotated PGN and JSON in `games/<id>/engine/`.
 3. For each critical moment, find out *why* before saying anything: `inspect_position.py`
-   for the concrete facts (hanging pieces, forks, pins, threats), `eval_position.py` to test
-   the candidate moves and lines you want to talk about, `explorer.py --deviation` for the
-   opening, and `tablebase.py` for endgames with 7 or fewer pieces.
-   `motifs.py` names the themes in the best line and in what was played.
+   for the concrete facts (hanging pieces, forks, pins, threats) and the pawn structure
+   (its Structure section), `eval_position.py` to test the candidate moves and lines you
+   want to talk about, `explorer.py --deviation` for the opening, and `tablebase.py` for
+   endgames with 7 or fewer pieces. `motifs.py` names the themes in the best line and in
+   what was played. When no short tactic explains a moment, don't stop at "it's a long
+   engine line": decide whether it is positional or engine-deep, and for a positional one
+   work out the plan (`coach/COACH.md`, "Positional moments").
 4. Show the moments with `render_board.py` (an HTML sheet for the user, PNGs for yourself).
    When you mention a move in text, add its links from `links.py`.
 

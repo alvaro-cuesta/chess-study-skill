@@ -194,7 +194,9 @@ can get lost in or focus on instead of the point you are making.
 3. **Find the why for each moment** before writing anything:
    - `inspect_position.py` *before* the move: what was hanging, what did the opponent
      threaten (`opponent_threats`), what tactics were there for the user, and the
-     attacker/defender count of contested pieces (batteries included).
+     attacker/defender count of contested pieces (batteries included). Its Structure
+     section gives the pawn facts for a positional moment: files, weaknesses, breaks,
+     majorities, bishops.
    - `eval_position.py --line pass` on the position before the move: what the opponent
      threatened, by engine (a null move hands them the turn).
    - `motifs.py --best` on the position before the move: the themes in the right line.
@@ -208,6 +210,8 @@ can get lost in or focus on instead of the point you are making.
      suggests a calculation or evaluation problem; a low clock suggests time trouble
      rather than ignorance. Daily games have no meaningful move times.
    - `tablebase.py` for 7 pieces or fewer.
+   - No short tactic explains it: follow "Positional moments" below (positional or
+     engine-deep first, then the plan).
 4. **Find the cause** the evidence supports. Common ones (not a closed list; there can be
    several, or it can stay unclear):
 
