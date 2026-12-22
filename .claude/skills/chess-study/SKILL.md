@@ -339,6 +339,12 @@ python scripts/eval_position.py <position> [--multipv 3] [--moves "Qh5,Nf3"] [--
   to move, depth and the principal variation in SAN.
 - `--moves` compares specific candidate moves, even bad ones the engine wouldn't list.
 - `--line` plays moves first, to check a claimed continuation.
+- `--character` adds evidence for whether the best move's edge is a short tactic,
+  positional, or engine-deep: the moves that keep the eval, the opponent's replies to the
+  best move that keep theirs, how forcing the best line is and the material it wins or
+  gives, whether a depth-8 search already agrees, and which moves recur across the lines
+  (where to look for the plan). It runs two extra searches. These are signs to weigh, not
+  a verdict; see `coach/COACH.md`, "Positional moments".
 
 ### `scripts/inspect_position.py`: concrete facts, no engine
 
