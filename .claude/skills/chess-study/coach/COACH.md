@@ -431,6 +431,13 @@ Each lesson is a rule for the board, with every game where it came up. A lesson 
 in more than one game is a weakness: the user hasn't learnt it yet. A lesson they apply
 in later games is being learnt.
 
+Edit it with `lessons.py`, not by hand: `lessons.py add --lesson <title> --game
+games/<id> --at 16w --missed|--applied --what "..."` builds the row from the game (date,
+colour, speed, the move with its judgment, the clock, both links) and recounts;
+`lessons.py new --title ... --rule ... --training ...` adds a lesson; `lessons.py
+recount` after any hand edit (a rule's wording, a note). `lessons.py list` shows the
+counts. The format it keeps:
+
 ```markdown
 # Lessons
 
@@ -467,9 +474,9 @@ Training: [<theme>](https://lichess.org/training/<theme>)
   review. Note the clock, so time trouble isn't counted as a missed lesson.
 - **Say it when a lesson comes up again**: "this is the third game where…, so it isn't
   learnt yet", and when it's applied: "you found it this time". Keep the "Not learnt yet"
-  table at the top: every lesson missed in two or more games, most missed first. Update
-  the counts and dates in the summary line and that table whenever a row is added. A lesson
-  leaves it once it's applied in later games and not missed since.
+  table at the top: every lesson missed in two or more games, most missed first
+  (`lessons.py` keeps the counts, dates and that table up to date). A lesson leaves it
+  once it's applied in later games and not missed since.
 - **What goes in.** Lessons the user worked through or agreed with in a review, and
   patterns found across games. When the user says they struggle with something, it goes
   here, under the lesson it belongs to (or a new one, with the game where it came up),
