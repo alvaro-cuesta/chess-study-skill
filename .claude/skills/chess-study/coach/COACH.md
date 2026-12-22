@@ -404,7 +404,8 @@ Two rules for the checking:
 
 - **Compare like with like.** To show that a move matters, play the same follow-up after
   each candidate, against the same reply ("12. O-O c6 13. f4" against "12. O-O-O c6
-  13. f4"), not each candidate's own best line.
+  13. f4"), not each candidate's own best line: `eval_position.py --compare "O-O,O-O-O"
+  --then "c6 f4"`.
 - **Count time.** Many positional choices come down to moves: how many each plan needs
   (a rook that has to move again, a piece that has to come back), and what the opponent
   does with them.

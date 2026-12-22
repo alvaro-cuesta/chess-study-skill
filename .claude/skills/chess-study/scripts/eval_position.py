@@ -12,6 +12,7 @@ Examples:
   eval_position.py game.pgn --at 23b --movetime 15 --json   # think longer
   eval_position.py game.pgn --at 23b --depth 20
   eval_position.py game.pgn --at 11b --character        # positional or engine-deep?
+  eval_position.py game.pgn --at 11b --compare "O-O,O-O-O" --then "c6 f4"   # like with like
 
 Scores are shown from White's point of view (like Lichess) and as win% for the
 side to move.
@@ -21,6 +22,9 @@ deep calculation: how many moves keep the eval, how many of the opponent's repli
 the best move keep theirs, how forcing the best line is, whether a shallow search
 agrees, and which moves recur across the lines (the plan's signs). They are signs to
 weigh, not a verdict.
+
+--compare plays each candidate, then the same follow-up (--then), and evaluates both
+points, so candidates are compared like with like rather than each by its own best line.
 """
 
 from __future__ import annotations
@@ -208,6 +212,73 @@ def print_character(c: dict) -> None:
           + (f" ({c['against_engine_deep']})" if c.get("against_engine_deep") else ""))
 
 
+def compare(opts) -> int:
+    """--compare: each candidate, then the same follow-up, evaluated at both points."""
+    try:
+        board, _, _ = resolve_position(opts)
+        cands = [parse_move(board, t) for t in re.split(r"[,\s]+", opts.compare.strip()) if t]
+        then = [t for t in re.split(r"[,\s]+", (opts.then or "").strip())
+                if t and not re.fullmatch(r"\d+\.+", t)]
+        limit = engine_limit(opts)
+        engine = open_engine(opts.threads, opts.hash)
+        rows = []
+        try:
+            name = engine_name(engine)
+            for c in cands:
+                row = {"move": board.san(c)}
+                b = board.copy()
+                b.push(c)
+                row["after_move"] = _eval_at(engine, b, limit, opts.pv_length)
+                if then:
+                    played, err = [], None
+                    for tok in then:
+                        try:
+                            m = parse_move(b, re.sub(r"^\d+\.+", "", tok))
+                        except ChessError:
+                            err = f"{tok} is not legal here"
+                            break
+                        played.append(m)
+                        b.push(m)
+                    start = board.copy()
+                    start.push(c)
+                    row["then"] = start.variation_san(played) if played else ""
+                    row["after_then"] = {"error": err} if err else _eval_at(engine, b, limit, opts.pv_length)
+                rows.append(row)
+        finally:
+            engine.quit()
+    except ChessError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+
+    sys.stdout.reconfigure(encoding="utf-8")
+    if opts.json:
+        print(json.dumps({"fen": board.fen(), "engine": f"{name}, {limit_desc(limit)}",
+                          "then": opts.then, "candidates": rows}, indent=2, ensure_ascii=False))
+        return 0
+    print(f"FEN: {board.fen()}")
+    print(f"{'White' if board.turn else 'Black'} to move. {name}, {limit_desc(limit)}. "
+          "Evals from White's point of view.")
+    if then:
+        print(f"Each candidate, then the same follow-up: {' '.join(then)}")
+    for r in rows:
+        a = r["after_move"]
+        print(f"\n{r['move']}: {a['eval']} after the move  ({a['line']})")
+        if "after_then" in r:
+            t = r["after_then"]
+            if "error" in t:
+                print(f"  then {r['then'] or '-'}: stops, {t['error']}")
+            else:
+                print(f"  then {r['then']}: {t['eval']}  ({t['line']})")
+    return 0
+
+
+def _eval_at(engine, b: chess.Board, limit, pv_length: int) -> dict:
+    if b.is_game_over():
+        return {"eval": b.result(), "line": b.outcome().termination.name.lower()}
+    info = engine.analyse(b, limit)
+    return {"eval": fmt_pov(info["score"]), "line": line_san(b, info.get("pv") or [], pv_length)}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Evaluate a position with Stockfish.",
@@ -221,8 +292,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--pv-length", type=int, default=12, help="moves shown per line (default 12)")
     ap.add_argument("--character", action="store_true",
                     help="add evidence for positional vs engine-deep (runs extra searches)")
+    ap.add_argument("--compare", metavar="MOVES",
+                    help="candidate moves (comma separated) to compare with the same follow-up")
+    ap.add_argument("--then", metavar="LINE",
+                    help="with --compare: the follow-up played after each candidate")
     ap.add_argument("--json", action="store_true", help="print JSON instead of text")
     opts = ap.parse_args(argv)
+    if opts.then and not opts.compare:
+        ap.error("--then needs --compare")
+    if opts.compare:
+        return compare(opts)
 
     try:
         board, node, game = resolve_position(opts)
