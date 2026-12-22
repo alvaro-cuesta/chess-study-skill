@@ -377,16 +377,31 @@ python scripts/motifs.py <position> --best [PLIES] | --played [PLIES] | --line "
 ### `scripts/links.py`: links for a move
 
 ```
-python scripts/links.py <position> [--before] [--flip] [--json]
+python scripts/links.py <position> [--before] [--line "..."] [--open end|start|N] [--alt "[N:]MOVES" ...]
+                         [--full] [--flip] [--json]
 ```
 
 - `--before`: the position before the selected move, for the user to try to find it.
 
 - `game`: the game on its site at that move (Lichess games and studies: `#ply`, with
   Lichess's analysis and clocks; Chess.com: the game page).
-- `board`: the bare position on the Lichess analysis board, to explore freely.
-- Orientation follows `meta.json`. With `--line`, the board is after the line and the
-  game link at the move before it.
+- `board`: the position on the Lichess analysis board, to explore freely. It always opens
+  as the move that led there, played from the position before, so that move is
+  highlighted and the user knows where they are. Only a position with no such move (a
+  bare `--fen`, the start, right after a `pass`) gets the position alone, so use a PGN
+  and `--at` rather than `--fen` whenever the position comes from a game.
+- With `--line`:
+  - `line`: the move before the line, then the whole line, on the analysis board. It
+    opens at the end of the line and the user steps back through it; `--open start`
+    opens it on the position where the line starts, `--open N` after its first N moves.
+  - `--alt "[N:]MOVES"` (repeatable) adds an alternative line to the `line` link, in
+    place of the line's move N+1 (default N=0, its first move); `alt_san` gives its text.
+  - `line_san`: the line as text ("14... h6 15. Bxa6 Bxa6"), for the link's anchor.
+  - `board` is then the line's last position (with its last move).
+- `--full`: `board` and `line` start from the game's first move instead of one move
+  before, for when how the game got there matters.
+- Orientation follows `meta.json`. With `--line`, the game link is at the move before
+  the line.
 
 ### `scripts/explorer.py`: opening explorer
 
@@ -432,7 +447,7 @@ python scripts/render_board.py --spec sheet.json -o OUT.html
   - `.html`: one or more diagrams (repeat `--at`) in a self-contained page. Each card shows
     the move, Lichess eval and clock from the PGN, any PGN comment, your note, the FEN
     with a copy button, a `Game ↗` link to the game at that move, and an `Analyse ↗` link
-    that opens the bare position in the Lichess analysis board.
+    that opens the position in the Lichess analysis board, with the last move played.
 - Arrow and mark colors are `green`, `red`, `blue`, `yellow`. Arrows default to green and marks
   (circled squares) to red. The last move and checks are highlighted, and `[%cal]` / `[%csl]`
   arrows already in the PGN (e.g. from Lichess studies) are drawn too.

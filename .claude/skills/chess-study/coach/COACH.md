@@ -126,10 +126,40 @@ leaves the user hunting for it in the game.
 
 - **game**: the game on its site at that move, with its analysis and clocks
   (Lichess: `https://lichess.org/<id>[/black]#<ply>`).
-- **board**: the bare position on the Lichess analysis board, to try their own moves.
+- **board**: the position on the Lichess analysis board, to try their own moves. It opens
+  with the move that led there highlighted, so the user can see where they are.
 
 Put them next to the move, e.g. `[in game](…) · [explore](…)`. HTML sheets from
 `render_board.py` already have both (`Game ↗`, `Analyse ↗`).
+
+Every analysis-board link must show at least the move that led to the position: a bare
+position makes the user work out what just happened. So take positions from the PGN
+(`--at`, `--line`), not `--fen`, whenever they come from a game.
+
+Pick the link for what you are teaching:
+
+- **A move or a position to explore**: `board` (one move: the position before, then the
+  move).
+- **A line** (any sequence of moves you give, including a short refutation): never only
+  its final position. Link the line itself, with the line as the anchor text:
+  `[29. Bxe8 Rxh2 30. Rxh2 Rxh2](line link)` from `links.py --at 28b --line "Bxe8 Rxh2
+  Rxh2 Rxh2"`. Choose where it opens:
+  - at the start (`--open start`): "a line starting like this goes as follows, play it
+    through";
+  - at the end (default): "this is how it ends, step back to see how it got there"; also
+    whenever you name a final position ("final position", "after the trades");
+  - in the middle (`--open N`, after the line's first N moves): the moment of a long line
+    you are talking about.
+- **Alternatives** (`--alt`): put them in the same link only when you discuss them
+  together with the main line ("after 29...Rxh2 Black stays a piece down; after 29...Rxe8 30. h4 White keeps both
+  passed pawns"). Lines discussed in different places (different bullets or
+  paragraphs) get a link each.
+- **How the game got there** (opening, a plan built over several moves): `--full`.
+
+The more the user is meant to explore on their own, the less the link shows: a position
+to solve gets only the move that led there (`--before`), never the answer or its line.
+Information-dense links (long lines, alternatives, the whole game) are for when you are
+being explicit about the answer.
 
 ## Game review
 
@@ -237,7 +267,7 @@ asking.
 - **Keep both of you on the same board.** State every line from the game position, in
   full ("28.Re8+ Nxe8 29.Rxe8+, with the bishop still on c4"); users easily carry a piece
   over from a line discussed earlier. When their picture of a position seems off, give a
-  `links.py --line` board link to the exact position rather than describing it. When
+  `links.py --line` link to the exact line rather than describing it. When
   their notation slips (Be3 for Bd3), say in one line what you take them to mean and go on.
 - **Know when to stop digging.** When the remaining win is engine-deep (precise moves
   nobody finds at the board), say so, offer the line on request, and step back to the
