@@ -225,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 1
     print(json.dumps(info, indent=2))
-    print("next: run benchmark_engine.py to tune engine settings for this computer", file=sys.stderr)
+    print("optional, on a computer used regularly: benchmark_engine.py tunes the engine settings", file=sys.stderr)
     return 0
 
 
