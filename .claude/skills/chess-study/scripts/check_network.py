@@ -43,7 +43,7 @@ PROBES = {
 }
 
 FEATURES = {
-    "lichess": ("Lichess games, studies, broadcasts, players, histories, server analysis",
+    "lichess": ("Lichess games, studies, broadcasts, players, histories, server analysis, cloud evals",
                 ["lichess.org"]),
     "explorer": ("Opening explorer (explorer.py)", ["explorer.lichess.ovh"]),
     "tablebase": ("Endgame tablebase (tablebase.py), and downloading tables for Stockfish "

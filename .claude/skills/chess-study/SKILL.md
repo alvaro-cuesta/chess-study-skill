@@ -39,7 +39,7 @@ the list:
 
 | Feature | Domains |
 |---|---|
-| Lichess games, studies, broadcasts, players, histories, server analysis | `lichess.org` |
+| Lichess games, studies, broadcasts, players, histories, server analysis, cloud evals | `lichess.org` |
 | Opening explorer | `explorer.lichess.ovh` |
 | Endgame tablebase, and downloading tables for Stockfish (optional) | `tablebase.lichess.ovh` |
 | Chess.com games, players, histories | `www.chess.com`, `api.chess.com` |
@@ -359,9 +359,10 @@ python scripts/analyse_game.py <pgn> [--side white|black|me] [--all] [--depth 20
   hash: to `--verify-depth` (24), at most `--verify-time` (15 s) per search. A position
   that hasn't reached the first pass + 2 gets one more search with the hash warm; a
   result no deeper than the first pass is discarded, and the report says how many.
-  Latest positions go first, so refutations carry back. When a deeper eval changes a
-  neighbouring move's judgment, that move is re-searched too. About 8 minutes for a
-  40-move game on this machine.
+  Positions Lichess has a cloud eval for that is deeper than the target (the opening,
+  usually) take that eval instead of a search. Latest positions go first, so refutations
+  carry back. When a deeper eval changes a neighbouring move's judgment, that move is
+  re-searched too. About 8 minutes for a 40-move game on this machine.
 - The report ends with the judgments that changed, and the JSON marks each move
   `verified` (with `first_pass_judgment` when it changed). Judgments near a threshold do
   change. Time-limited searches on several threads aren't exactly reproducible.
@@ -382,6 +383,10 @@ python scripts/eval_position.py <position> [--multipv 3] [--moves "Qh5,Nf3"] [--
   to move, depth and the principal variation in SAN.
 - `--moves` compares specific candidate moves, even bad ones the engine wouldn't list.
 - `--line` plays moves first, to check a claimed continuation.
+- Also shows Lichess's cloud eval when Lichess has one for the position: a cached deep
+  evaluation (often depth 40-70) that exists mostly for opening and other popular
+  positions; nothing once a game leaves well-trodden lines. It needs `lichess.org`;
+  `--no-cloud` skips it, and it isn't asked with `--moves`.
 - Names the opening (see `inspect_position.py`).
 - `--compare "A,B" --then "x y"` plays each candidate, then the same follow-up, and gives
   the eval after the candidate and after the follow-up (or where the follow-up stops being

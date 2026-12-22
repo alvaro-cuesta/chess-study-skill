@@ -37,7 +37,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chesskit import (PIECE_VALUES, ChessError, add_engine_args, add_position_args,  # noqa: E402
-                      engine_limit, engine_name, fmt_pov, limit_desc, line_san, open_engine,
+                      cloud_eval, engine_limit, engine_name, fmt_pov, limit_desc, line_san, open_engine,
                       opening_name, parse_move, resolve_position, win_percent)
 
 import chess  # noqa: E402
@@ -296,6 +296,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="candidate moves (comma separated) to compare with the same follow-up")
     ap.add_argument("--then", metavar="LINE",
                     help="with --compare: the follow-up played after each candidate")
+    ap.add_argument("--no-cloud", action="store_true",
+                    help="don't ask Lichess for its cached deep evaluation of the position")
     ap.add_argument("--json", action="store_true", help="print JSON instead of text")
     opts = ap.parse_args(argv)
     if opts.then and not opts.compare:
@@ -345,6 +347,12 @@ def main(argv: list[str] | None = None) -> int:
         })
 
     char = character(board, infos, *extra) if extra else None
+    # Lichess's cached deep evaluation (popular positions only), next to the local search.
+    cloud = None if (opts.no_cloud or root_moves) else cloud_eval(board, min(opts.multipv, 5))
+    cloud_lines = [{"move": board.san(c["pv"][0]), "uci": c["pv"][0].uci(), "eval": fmt_pov(c["score"]),
+                    "win_side_to_move": round(win_percent(c["score"].pov(board.turn)), 1),
+                    "depth": c["depth"], "line": line_san(board, c["pv"], opts.pv_length)}
+                   for c in (cloud or []) if c["pv"]]
     opening = opening_name(board)
 
     sys.stdout.reconfigure(encoding="utf-8")
@@ -353,6 +361,8 @@ def main(argv: list[str] | None = None) -> int:
                "engine": f"{name}, {limit_desc(limit)}", "lines": lines}
         if char:
             out["character"] = char
+        if cloud_lines:
+            out["cloud"] = cloud_lines
         if opening:
             out["opening"] = opening
         print(json.dumps(out, indent=2, ensure_ascii=False))
@@ -367,6 +377,10 @@ def main(argv: list[str] | None = None) -> int:
     for i, l in enumerate(lines, 1):
         print(f"{i}. {l['move']:8} {l['eval']:>6}  ({side} win {l['win_side_to_move']:5.1f}%, "
               f"d{l['depth']})  {l['line']}")
+    if cloud_lines:
+        print(f"Lichess cloud eval (depth {cloud_lines[0]['depth']}, cached by Lichess):")
+        for i, l in enumerate(cloud_lines, 1):
+            print(f"{i}. {l['move']:8} {l['eval']:>6}  ({side} win {l['win_side_to_move']:5.1f}%)  {l['line']}")
     if char:
         print_character(char)
     return 0

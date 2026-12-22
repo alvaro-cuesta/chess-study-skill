@@ -453,3 +453,54 @@ def opening_name(board: chess.Board) -> dict | None:
             return None
         b.pop()
 
+
+# --------------------------------------------------------------------------- Lichess cloud eval
+
+CLOUD_URL = "https://lichess.org/api/cloud-eval"
+_cloud_off = False
+
+
+def cloud_eval(board: chess.Board, multipv: int = 1) -> list[dict] | None:
+    """Lichess's cached deep evaluation of this position, if it has one (mostly opening
+    and other popular positions, often depth 40-60), as engine-style infos: score
+    (PovScore), pv (moves), depth, plus "source": "cloud". None when there's none with
+    at least `multipv` lines, or Lichess can't be reached (then it stops asking)."""
+    global _cloud_off
+    if _cloud_off:
+        return None
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    from fetch_game import USER_AGENT, _urlopen
+    url = f"{CLOUD_URL}?{urllib.parse.urlencode({'fen': board.fen(), 'multiPv': multipv})}"
+    try:
+        with _urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT})) as r:
+            data = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code != 404:  # 404 = no cloud eval for this position
+            _cloud_off = True
+            print(f"note: Lichess cloud eval unavailable (HTTP {e.code}); using the local engine only",
+                  file=sys.stderr)
+        return None
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        _cloud_off = True
+        print(f"note: Lichess cloud eval unreachable ({getattr(e, 'reason', e)}); using the local engine only",
+              file=sys.stderr)
+        return None
+    infos = []
+    for pv in data.get("pvs", [])[:multipv]:
+        b = board.copy(stack=False)
+        moves = []
+        for uci in pv.get("moves", "").split():
+            mv = chess.Move.from_uci(uci)
+            if mv not in b.legal_moves:
+                break
+            moves.append(mv)
+            b.push(mv)
+        if "mate" in pv:
+            score = chess.engine.PovScore(chess.engine.Mate(pv["mate"]), chess.WHITE)
+        else:
+            score = chess.engine.PovScore(chess.engine.Cp(pv["cp"]), chess.WHITE)
+        infos.append({"score": score, "pv": moves, "depth": data.get("depth"),
+                      "nodes": (data.get("knodes") or 0) * 1000, "source": "cloud"})
+    return infos if len(infos) >= multipv else None
