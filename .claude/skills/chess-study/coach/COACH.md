@@ -395,9 +395,12 @@ Work in this order, and check every fact with the tools (`inspect_position.py`, 
 2. **Kings.** Where will each king live? A weakness near a king that is going elsewhere is
    a target for pieces, not for a king attack.
 3. **Where each side's play is.** Which breaks open lines, toward whom, and which side the
-   pieces point at (a judgement: say it as one).
+   pieces point at (a judgement: say it as one; the wing counts in "Piece activity" are
+   the evidence).
 4. **Pieces.** The worst piece of each side and where it wants to go; which files the
-   rooks belong on.
+   rooks belong on. The "Piece activity" section gives the safe squares per piece and
+   where each side's pieces are aimed, by wing: evidence for the judgement, not the
+   judgement (a piece with few squares may be doing a job, like guarding a weakness).
 5. **The plan**, then the candidate moves that serve it (`coach/strategy.md` for the
    usual plans in this structure). Only now use the engine, to check
    the plan, and read its line for the plan's signs: which breaks and rook files appear.

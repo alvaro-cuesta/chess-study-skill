@@ -368,6 +368,13 @@ Computed exactly from the rules, so safe to quote:
   own pawns blocking it. "Never" means by pawn advances; a pawn capture can change it.
   These are inputs for a plan, not the plan (see `coach/COACH.md`, "Positional
   moments");
+- piece activity, for each piece but pawns and the king: the squares it can move to and
+  how many are safe (no enemy pawn or cheaper piece attacks it, and it isn't attacked
+  while undefended), pins respected and checks ignored; the pieces with the fewest safe
+  squares; and the squares each side's pieces attack in the opponent's half, by wing.
+  Few safe squares points at the worst piece; the wing counts say where the pieces
+  are aimed. Both are counts, not verdicts: a piece with few squares can still be doing
+  an important job;
 - pieces en prise (the opponent wins material by capturing, by static exchange) and loose
   (undefended) pieces;
 - contested pieces: every attacked piece with its attackers and defenders, counting pieces
