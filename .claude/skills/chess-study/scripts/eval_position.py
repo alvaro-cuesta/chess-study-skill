@@ -37,8 +37,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chesskit import (PIECE_VALUES, ChessError, add_engine_args, add_position_args,  # noqa: E402
-                      engine_limit, engine_name, fmt_pov, limit_desc, line_san, open_engine, parse_move,
-                      resolve_position, win_percent)
+                      engine_limit, engine_name, fmt_pov, limit_desc, line_san, open_engine,
+                      opening_name, parse_move, resolve_position, win_percent)
 
 import chess  # noqa: E402
 import chess.engine  # noqa: E402
@@ -345,6 +345,7 @@ def main(argv: list[str] | None = None) -> int:
         })
 
     char = character(board, infos, *extra) if extra else None
+    opening = opening_name(board)
 
     sys.stdout.reconfigure(encoding="utf-8")
     if opts.json:
@@ -352,9 +353,14 @@ def main(argv: list[str] | None = None) -> int:
                "engine": f"{name}, {limit_desc(limit)}", "lines": lines}
         if char:
             out["character"] = char
+        if opening:
+            out["opening"] = opening
         print(json.dumps(out, indent=2, ensure_ascii=False))
         return 0
     print(f"FEN: {board.fen()}")
+    if opening:
+        print(f"Opening: {opening['eco']} {opening['name']}"
+              + ("" if opening["exact"] else f" (named after {opening['after']})"))
     print(f"{side} to move. {name}, {limit_desc(limit)}"
           + (". Restricted to: " + ", ".join(board.san(m) for m in root_moves) if root_moves else "")
           + ". Evals from White's point of view.")

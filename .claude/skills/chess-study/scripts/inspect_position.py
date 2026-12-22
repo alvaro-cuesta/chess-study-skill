@@ -24,7 +24,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from chesskit import PIECE_NAMES, PIECE_VALUES, ChessError, add_position_args, resolve_position  # noqa: E402
+from chesskit import (PIECE_NAMES, PIECE_VALUES, ChessError, add_position_args, opening_name,  # noqa: E402
+                      resolve_position)
 
 import chess  # noqa: E402
 
@@ -435,6 +436,7 @@ def inspect(board: chess.Board) -> dict:
         "status": ("checkmate" if board.is_checkmate() else "stalemate" if board.is_stalemate()
                    else "check" if board.is_check() else "normal"),
         "legal_moves": board.legal_moves.count(),
+        "opening": opening_name(board),
         "material": material(board),
         "king_safety": king_safety(board),
         "pawns": pawn_structure(board),
@@ -463,6 +465,9 @@ def fmt_list(xs, empty="none") -> str:
 def print_text(d: dict) -> None:
     stm = d["side_to_move"].capitalize()
     print(f"FEN: {d['fen']}")
+    if d["opening"]:
+        o = d["opening"]
+        print(f"Opening: {o['eco']} {o['name']}" + ("" if o["exact"] else f" (named after {o['after']})"))
     print(f"{stm} to move. Status: {d['status']}. Legal moves: {d['legal_moves']}.")
     m = d["material"]
     bal = m["balance"]
