@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""Exact endgame results from the Lichess tablebase (positions with up to 7 pieces).
+"""Exact endgame results from the Syzygy tablebases (positions with up to 7 pieces).
 
 Reports the result with perfect play for the side to move (win / draw / loss,
 including 50-move-rule "cursed win" / "blessed loss"), distance to mate (DTM) and
 to zeroing (DTZ), and every legal move ranked by its result.
 
+Positions with 5 pieces or fewer are read from the local tables when they are
+installed (install_syzygy.py): offline and instant, but without the distance to mate,
+which Syzygy doesn't store. Everything else, and --online, asks the Lichess tablebase.
+
 Examples:
   tablebase.py --fen "8/8/8/8/8/4k3/4p3/4K3 w - - 0 1"
   tablebase.py games/<id>/source.pgn --at 54b
+  tablebase.py games/<id>/source.pgn --at 54b --online    # Lichess, with distance to mate
 """
 
 from __future__ import annotations
@@ -23,6 +28,7 @@ from chesskit import ChessError, add_position_args, resolve_position  # noqa: E4
 from fetch_game import FetchError, http_get_json  # noqa: E402
 
 import chess  # noqa: E402
+import chess.syzygy  # noqa: E402
 
 INVERT = {"win": "loss", "loss": "win", "cursed-win": "blessed-loss", "blessed-loss": "cursed-win",
           "maybe-win": "maybe-loss", "maybe-loss": "maybe-win", "syzygy-win": "syzygy-loss",
@@ -37,6 +43,57 @@ EXPLAIN = {
 }
 
 
+WDL_CATEGORY = {2: "win", 1: "cursed-win", 0: "draw", -1: "blessed-loss", -2: "loss"}
+# The opponent's result after our move, best for us first.
+ORDER = {"loss": 0, "blessed-loss": 1, "draw": 2, "cursed-win": 3, "win": 4}
+
+
+def _probe(tb: chess.syzygy.Tablebase, board: chess.Board) -> dict:
+    """One position, in the Lichess answer's shape (no DTM: Syzygy doesn't store it)."""
+    d = {"checkmate": board.is_checkmate(), "stalemate": board.is_stalemate(),
+         "insufficient_material": board.is_insufficient_material(), "dtm": None}
+    if d["checkmate"]:
+        return {**d, "category": "loss", "dtz": 0}
+    if d["stalemate"] or d["insufficient_material"]:
+        return {**d, "category": "draw", "dtz": 0}
+    wdl = tb.probe_wdl(board)
+    try:
+        dtz = tb.probe_dtz(board)
+    except chess.syzygy.MissingTableError:  # WDL-only install
+        dtz = None
+    return {**d, "category": WDL_CATEGORY[wdl], "dtz": dtz}
+
+
+def local_lookup(board: chess.Board) -> dict | None:
+    """The answer from the local tables, or None when they can't give it (not installed,
+    more than 5 pieces, castling rights, a missing table)."""
+    from install_syzygy import find_syzygy
+    path = find_syzygy()
+    if not path or chess.popcount(board.occupied) > 5 or board.castling_rights:
+        return None
+    try:
+        with chess.syzygy.open_tablebase(path) as tb:
+            data = _probe(tb, board)
+            moves = []
+            for mv in board.legal_moves:
+                after = board.copy(stack=False)
+                after.push(mv)
+                m = _probe(tb, after)
+                m.update(uci=mv.uci(), san=board.san(mv), zeroing=board.is_zeroing(mv))
+                moves.append(m)
+    except (chess.syzygy.MissingTableError, KeyError):
+        return None
+
+    def key(m):
+        dtz = abs(m["dtz"]) if m["dtz"] is not None else 0
+        # Mate first; win fast (short DTZ), lose slowly (long DTZ).
+        return (not m["checkmate"], ORDER[m["category"]],
+                -dtz if m["category"] in ("win", "cursed-win") else dtz)
+    data["moves"] = sorted(moves, key=key)
+    data["source"] = f"local Syzygy tables ({path})"
+    return data
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Look up a position in the Lichess endgame tablebase.",
@@ -45,6 +102,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     add_position_args(ap)
     ap.add_argument("--json", action="store_true", help="print the raw tablebase answer")
+    ap.add_argument("--online", action="store_true",
+                    help="ask the Lichess tablebase even when the local tables have the position "
+                         "(it adds the distance to mate)")
     opts = ap.parse_args(argv)
 
     try:
@@ -52,8 +112,11 @@ def main(argv: list[str] | None = None) -> int:
         pieces = chess.popcount(board.occupied)
         if pieces > 7:
             raise ChessError(f"the position has {pieces} pieces; tablebases cover at most 7")
-        fen = urllib.parse.quote(board.fen().replace(" ", "_"), safe="/_-")
-        data = http_get_json(f"https://tablebase.lichess.ovh/standard?fen={fen}")
+        data = None if opts.online else local_lookup(board)
+        if data is None:
+            fen = urllib.parse.quote(board.fen().replace(" ", "_"), safe="/_-")
+            data = http_get_json(f"https://tablebase.lichess.ovh/standard?fen={fen}")
+            data["source"] = "Lichess tablebase"
     except (ChessError, FetchError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -64,6 +127,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     side = "White" if board.turn else "Black"
     print(f"FEN: {board.fen()}")
+    print(f"Source: {data['source']}" + ("; no distance to mate (--online for it)"
+                                          if data["source"].startswith("local") else ""))
     if data.get("checkmate"):
         print(f"{side} is checkmated.")
         return 0

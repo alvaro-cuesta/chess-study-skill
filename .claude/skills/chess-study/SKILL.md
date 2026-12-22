@@ -41,7 +41,7 @@ the list:
 |---|---|
 | Lichess games, studies, broadcasts, players, histories, server analysis | `lichess.org` |
 | Opening explorer | `explorer.lichess.ovh` |
-| Endgame tablebase | `tablebase.lichess.ovh` |
+| Endgame tablebase, and downloading tables for Stockfish (optional) | `tablebase.lichess.ovh` |
 | Chess.com games, players, histories | `www.chess.com`, `api.chess.com` |
 | Installing Stockfish | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
 | Installing python-chess, if missing | `pypi.org`, `files.pythonhosted.org` |
@@ -68,9 +68,11 @@ the list:
      evals; use them as a second opinion next to the local engine. Skip this if the user
      says not to bother.
    - Chess.com games: no Lichess analysis unless the user explicitly asks to import the game.
-2. Run `analyse_game.py` on `source.pgn` (`--side me` if it's the user's game) with
-   `--verify`, in the background (it takes a few minutes), and save the annotated PGN and
-   JSON in `games/<id>/engine/`. Judge moves by the verified report.
+2. If `install_syzygy.py --status` says `missing`, ask the user whether to download the
+   endgame tables first (see `install_syzygy.py`). Then run `analyse_game.py` on
+   `source.pgn` (`--side me` if it's the user's game) with `--verify`, in the background
+   (it takes a few minutes), and save the annotated PGN and JSON in
+   `games/<id>/engine/`. Judge moves by the verified report.
 3. For each critical moment, find out *why* before saying anything: `inspect_position.py`
    for the concrete facts (hanging pieces, forks, pins, threats) and the pawn structure
    (its Structure section), `eval_position.py` to test the candidate moves and lines you
@@ -270,6 +272,30 @@ python scripts/install_stockfish.py --check                   # installed vs lat
   `chess.engine.SimpleEngine.popen_uci(find_stockfish())`.
 - If `--which` fails, install it first rather than falling back to your own judgment of
   a position. After installing or updating, run `benchmark_engine.py`.
+
+### `scripts/install_syzygy.py`: endgame tables for Stockfish (optional)
+
+```
+python scripts/install_syzygy.py --status | --decline | --remove
+python scripts/install_syzygy.py [--dtz]
+```
+
+- Downloads the Syzygy tables for every position with 5 pieces or fewer into
+  `.engines/syzygy/` (gitignored), and every engine tool then gives them to Stockfish.
+  With them, Stockfish knows the exact result of such endgames wherever its search
+  reaches them, so it judges trades into them correctly. `tablebase.py` reads them too
+  for positions with 5 pieces or fewer, offline; it asks Lichess for 6-7 pieces.
+- Default: the WDL tables (win/draw/loss, about 400 MB). `--dtz` adds the DTZ tables
+  (about 590 MB more), which Stockfish only uses for the position it is asked about.
+  An interrupted download resumes.
+- A proved win or loss shows as `+TB` / `-TB` in the tools' evals.
+- **Never download without asking.** It is large, and pointless on a short-lived
+  machine. Before the first engine use in a session, run `--status`:
+  - `missing`: ask the user whether to download them, saying what they're for and the
+    size. Yes: run it in the background and carry on meanwhile (the tools work without
+    them). No: run `--decline`, which records the answer for this machine.
+  - `installed` or `declined`: don't ask.
+  The engine tools print a note while the status is `missing`, as a reminder.
 
 ### `scripts/lichess_analysis.py`: Lichess server analysis
 
@@ -487,12 +513,18 @@ python scripts/explorer.py <pgn> --deviation [--min-games N]
 ### `scripts/tablebase.py`: perfect endgame play
 
 ```
-python scripts/tablebase.py <position> [--json]
+python scripts/tablebase.py <position> [--online] [--json]
 ```
 
-For 7 or fewer pieces: the exact result for the side to move (including 50-move-rule
-"cursed wins" and "blessed losses"), distance to mate and to zeroing, and every move
-grouped by result.
+- For 7 or fewer pieces: the exact result for the side to move (including 50-move-rule
+  "cursed wins" and "blessed losses"), distance to mate and to zeroing, and every move
+  grouped by result.
+- With the local tables installed (`install_syzygy.py`), positions with 5 pieces or
+  fewer are read from them: offline and instant, but without the distance to mate,
+  which Syzygy doesn't store, and with DTZ sometimes one ply off (Syzygy stores it
+  rounded in some positions; results are exact). Moves are then ranked by DTZ. Everything else (6-7 pieces,
+  castling rights) and `--online` ask the Lichess tablebase, which adds the distance to
+  mate. The output says which source answered.
 
 ### `scripts/render_board.py`: draw positions
 
