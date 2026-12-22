@@ -141,7 +141,7 @@ def _moves_to_check(report: dict, side) -> list[int]:
 
 
 def verify(game, infos: list[dict], report: dict, depth: int, seconds: float, hash_mb: int,
-           side) -> dict:
+           side, server: str | None = None) -> dict:
     """Re-search the positions around flagged moves deeper, in place: to `depth`, at most
     `seconds` each (twice that when the first try is a smaller search than the first
     pass). "Smaller" means fewer nodes and no more depth: depth alone doesn't compare
@@ -167,7 +167,7 @@ def verify(game, infos: list[dict], report: dict, depth: int, seconds: float, ha
             break
         if (c[0]["depth"] or 0) > depth:
             cloud[p] = c[0]
-    engine = open_engine(None, hash_mb)
+    engine = open_engine(None, hash_mb, server)
     t0 = time.time()
     try:
         for _ in range(VERIFY_ROUNDS):
@@ -415,7 +415,7 @@ def main(argv: list[str] | None = None) -> int:
         verification = None
         if opts.verify:
             verification = verify(game, infos, report, opts.verify_depth, opts.verify_time,
-                                  opts.verify_hash, side)
+                                  opts.verify_hash, side, opts.engine)
             desc += (f"; flagged moves re-searched to depth {opts.verify_depth} "
                      f"(at most {opts.verify_time:g}s/position)")
         sys.stdout.reconfigure(encoding="utf-8")
