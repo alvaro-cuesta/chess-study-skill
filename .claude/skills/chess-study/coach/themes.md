@@ -64,15 +64,20 @@ Recognise these from the engine line, then confirm with `inspect_position.py` an
 
 No puzzle slug for most of these; train them by studying model games (`explorer.py
 --top-games`) and the user's own games. Evidence comes from `inspect_position.py`, and
-from the engine preferring a quiet move:
+from the engine preferring a quiet move. How to use them: COACH.md, "Positional moments".
 
 | Theme | Evidence |
 |---|---|
 | King safety / exposed king | `king_safety`: attacked squares around the king, attackers in the zone, missing pawn shield. Slugs `exposedKing`, `kingsideAttack` |
-| Weak pawns | `pawn_structure`: isolated and doubled pawns, pawn islands |
+| Weak pawns | `pawn_structure`: isolated and doubled pawns, pawn islands; `structure`: pawns no pawn can ever protect, worst on a file the opponent can use (a fixed target: pile up on it) |
+| Pawn majority | `structure`: majorities by wing. A passed pawn in the making, mostly for the endgame; push the majority where your own king isn't behind it |
+| Pawn breaks | `structure`: pawn breaks. The pawn move that opens lines for your plan; count its moves against the opponent's break |
+| Castling choice | No single fact: castle where your rooks join your plan (the files of your breaks) and away from the opponent's breaks and pieces |
+| Weakening your own king | Before pushing a pawn in front of your king: which lines and squares it gives up, which enemy piece can use them, what blocks it, whether that block can disappear and how fast, and whether your push threatens something first |
 | Passed pawn | `pawn_structure`: passed pawns. Slug `advancedPawn` for far-advanced ones |
 | Piece activity | Count of legal moves per piece, before and after (python-chess) |
-| Open files, outposts | Files with no pawns; squares no enemy pawn can attack, defended by own pawn |
+| Open files, outposts | `structure`: open and half-open files; squares no enemy pawn can ever attack (supported by a pawn = outpost) |
+| Good and bad bishops | `structure`: own pawns on the bishop's colour and own pawns blocking it. The opponent's pawns on one colour leave the other colour's squares weak |
 | Bishop pair | `material`: bishop pair |
 | Space | Pawns and controlled squares past the middle |
 
