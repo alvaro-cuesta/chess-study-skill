@@ -332,6 +332,7 @@ python scripts/analyse_game.py <pgn> [--side white|black|me] [--all] [--depth 20
 
 ```
 python scripts/eval_position.py <position> [--multipv 3] [--moves "Qh5,Nf3"] [--line "Qh5 g6"]
+                                [--character] [--compare "O-O,O-O-O" --then "c6 f4"]
                                 [--movetime 5 | --depth N] [--threads N] [--json]
 ```
 
@@ -339,6 +340,9 @@ python scripts/eval_position.py <position> [--multipv 3] [--moves "Qh5,Nf3"] [--
   to move, depth and the principal variation in SAN.
 - `--moves` compares specific candidate moves, even bad ones the engine wouldn't list.
 - `--line` plays moves first, to check a claimed continuation.
+- `--compare "A,B" --then "x y"` plays each candidate, then the same follow-up, and gives
+  the eval after the candidate and after the follow-up (or where the follow-up stops being
+  legal). Use it to show what one move changes, like with like.
 - `--character` adds evidence for whether the best move's edge is a short tactic,
   positional, or engine-deep: the moves that keep the eval, the opponent's replies to the
   best move that keep theirs, how forcing the best line is and the material it wins or
