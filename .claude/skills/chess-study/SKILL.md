@@ -28,7 +28,8 @@ asking), choosing between full explanations and pointers to explore (or asking),
 pitching explanations to the user's level, picking and explaining key moments, links for
 every move discussed, and recording lessons and how often they're missed.
 `coach/themes.md` lists the themes to name, how to detect each, and the Lichess puzzle
-themes to train them.
+themes to train them. `coach/strategy.md` explains positional moments: what the pawn
+facts mean, and the usual plans for common structures, kings and pieces.
 
 ## Network access
 
