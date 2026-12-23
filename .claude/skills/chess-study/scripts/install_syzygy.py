@@ -49,7 +49,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fetch_game import USER_AGENT, FetchError, _urlopen, blocked_hint  # noqa: E402
+from fetch_game import DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint, dropped  # noqa: E402
 
 BASE = "https://tablebase.lichess.ovh/tables/standard"
 SETS = {"wdl": "3-4-5-wdl", "dtz": "3-4-5-dtz"}
@@ -94,6 +94,8 @@ def listing(name: str) -> dict[str, int]:
             html = r.read().decode("utf-8", "replace")
     except urllib.error.URLError as e:
         raise FetchError(f"can't list {url}: {getattr(e, 'reason', e)}{blocked_hint(url)}") from None
+    except DROPPED as e:
+        raise FetchError(dropped(url, e)) from None
     files = {f: int(size) for f, size in
              re.findall(r'href="([A-Za-z]+v[A-Za-z]+\.rtb[wz])">[^<]*</a>\s+\S+ \S+\s+(\d+)', html)}
     if not files:
@@ -110,6 +112,9 @@ def fetch(url: str, to: Path, size: int) -> None:
     except urllib.error.URLError as e:
         part.unlink(missing_ok=True)
         raise FetchError(f"download failed for {url}: {getattr(e, 'reason', e)}{blocked_hint(url)}") from None
+    except DROPPED as e:
+        part.unlink(missing_ok=True)
+        raise FetchError(dropped(url, e)) from None
     if part.stat().st_size != size:
         got = part.stat().st_size
         part.unlink(missing_ok=True)

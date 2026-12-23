@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import http.client
 import json
 import os
 import re
@@ -58,9 +59,18 @@ import urllib.request
 USER_AGENT = "chess-study-skill/0.1"
 TIMEOUT = 30
 
+# What a connection can raise once it is open: urllib only turns errors into URLError while
+# connecting, so a timeout or a drop while reading arrives as a plain OSError or HTTPException.
+DROPPED = (OSError, http.client.HTTPException)
+
 
 class FetchError(Exception):
     pass
+
+
+def dropped(url: str, e: Exception) -> str:
+    """Message for a DROPPED error: the site was reached, so it isn't a blocked domain."""
+    return f"connection lost while downloading {url} ({e or type(e).__name__}); try again"
 
 
 # --------------------------------------------------------------------------- HTTP
@@ -167,11 +177,17 @@ def http_get(url: str, accept: str | None = None, retries: int = 2,
             raise FetchError(f"HTTP {e.code} for {url}") from None
         except urllib.error.URLError as e:
             raise FetchError(f"network error for {url}: {e.reason}{blocked_hint(url)}") from None
+        except DROPPED as e:
+            raise FetchError(dropped(url, e)) from None
     raise FetchError(f"giving up on {url}")
 
 
 def http_get_json(url: str, token: str | None = None) -> dict:
-    return json.loads(http_get(url, accept="application/json", token=token))
+    raw = http_get(url, accept="application/json", token=token)
+    try:
+        return json.loads(raw)
+    except ValueError:
+        raise FetchError(f"{url} did not answer with JSON: {raw[:80]!r}") from None
 
 
 # --------------------------------------------------------------------------- input parsing

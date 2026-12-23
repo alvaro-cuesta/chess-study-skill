@@ -63,8 +63,8 @@ import urllib.request
 from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fetch_game import (USER_AGENT, FetchError, _urlopen, blocked_hint, http_get_json,  # noqa: E402
-                        lichess_token, proxy_denied, save_into)
+from fetch_game import (DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint, dropped,  # noqa: E402
+                        http_get_json, lichess_token, proxy_denied, save_into)
 from fetch_user import load_json, my_accounts, parse_user, player_dir, write_json  # noqa: E402
 
 DRAW_CODES = {"agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"}
@@ -277,6 +277,8 @@ def stream_ndjson(url: str, token: str | None):
             raise FetchError(f"HTTP {e.code} for {url}{hint}") from None
         except urllib.error.URLError as e:
             raise FetchError(f"network error for {url}: {e.reason}{blocked_hint(url)}") from None
+        except (*DROPPED, ValueError) as e:  # ValueError: the last line was cut short
+            raise FetchError(dropped(url, e) + " (what arrived is saved)") from None
 
 
 def sync_lichess(h: History, since: dt.datetime | None) -> int:

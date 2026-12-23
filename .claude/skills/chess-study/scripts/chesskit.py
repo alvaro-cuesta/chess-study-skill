@@ -540,7 +540,7 @@ def cloud_eval(board: chess.Board, multipv: int = 1) -> list[dict] | None:
     import urllib.error
     import urllib.parse
     import urllib.request
-    from fetch_game import USER_AGENT, _urlopen
+    from fetch_game import DROPPED, USER_AGENT, _urlopen
     url = f"{CLOUD_URL}?{urllib.parse.urlencode({'fen': board.fen(), 'multiPv': multipv})}"
     try:
         with _urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT})) as r:
@@ -551,7 +551,7 @@ def cloud_eval(board: chess.Board, multipv: int = 1) -> list[dict] | None:
             print(f"note: Lichess cloud eval unavailable (HTTP {e.code}); using the local engine only",
                   file=sys.stderr)
         return None
-    except (urllib.error.URLError, OSError, ValueError) as e:
+    except (*DROPPED, ValueError) as e:
         _cloud_off = True
         print(f"note: Lichess cloud eval unreachable ({getattr(e, 'reason', e)}); using the local engine only",
               file=sys.stderr)
