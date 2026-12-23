@@ -37,7 +37,10 @@ def main() -> int:
     threading.Thread(target=upstream, daemon=True).start()
     out = sys.stdout.buffer
     while True:
-        data = sock.recv(65536)
+        try:
+            data = sock.recv(65536)
+        except OSError:
+            break  # the engine was stopped: python-chess reports that it ended
         if not data:
             break
         if data.startswith(WAITING.encode()):
