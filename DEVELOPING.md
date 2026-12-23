@@ -1,0 +1,196 @@
+# Developing the chess-study skill
+
+This repo is the `chess-study` skill (`.claude/skills/chess-study/`): `SKILL.md` is the
+guide and the index of the tools, `coach/COACH.md` says how to coach, `scripts/` holds the
+tools, each documented by its `--help`. This file is for changing the skill. To use it, read
+`SKILL.md`.
+
+Add a learning here when a change teaches something that applies to the next one, and
+always say **why**: what happened, or what it would cost to do otherwise. Without the
+reason, nobody can tell when a rule doesn't apply, or when it has stopped being true.
+
+## Self-healing
+
+When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
+- Answer the user first, unless the problem blocks the answer or makes it wrong.
+  *Why:* they came to work on chess; the repair shouldn't take over the conversation.
+- Find the root cause, and fix that ("Changing a rule or a tool" below). If a rule already
+  covered it, find out why it wasn't followed instead of adding another.
+  *Why:* "check the opponent's natural replies" was already in `COACH.md` when 15...Qxb5
+  went unexplained. It was buried in a note about a tool option.
+- Prefer correcting or removing over adding.
+  *Why:* a skill that only grows with each mistake ends up too long to follow.
+- Try the fix on the case that failed, then tell the user what broke and what you changed,
+  and leave it uncommitted for their review. If the fix is large or changes how they are
+  coached, propose it first.
+  *Why:* a repair can be wrong too, and a silent one can't be reviewed.
+- A one-off slip needs no rule. Correct it and move on.
+  *Why:* a rule for something that won't happen again hides the ones that matter.
+
+## What belongs in the skill
+
+- **Tools don't look for ideas.** A tool may count, list or look something up, or run the
+  engine. Finding tactics, plans and causes is Claude's job.
+  *Why:* the tools' conclusions were often wrong while their facts were right. Of the
+  captures `inspect_position.py` called winning, 23% were mistakes compared with the best
+  move, and so were 41% of its safe forks. It listed ...cxb5 as winning a knight when a pin
+  made it lose.
+- **A search that misses something is worse than no search.** Remove it; a warning label
+  isn't enough.
+  *Why:* its silence reads as "nothing there", so Claude stops looking. With no search,
+  Claude knows the looking is still to be done. `motifs.py` found only 26 of 48 pins and
+  13 of 46 discovered attacks, even when given the solution, and printed `-` for the rest.
+- **Every list is complete for what its heading says**, and says what it leaves out. List
+  everything rather than filter by "useful", and never print "none" for something that
+  wasn't checked.
+  *Why:* a filter is a hidden judgement, and a false "none" can't be noticed. The pin list
+  dropped the pins it thought didn't matter; when a side was in check, the other side's
+  captures showed as "none"; `explorer.py --deviation` could say 0 games for any move
+  outside the top 10.
+- **Don't write down what Claude already knows**, such as definitions of tactics or
+  textbook plans. Write what can't be known or guessed: which Lichess puzzle names exist,
+  what a tool leaves out, a measured limit.
+  *Why:* it costs context and adds nothing, and it invites fitting a textbook plan to the
+  position. `strategy.md` was written from general knowledge, and wasn't opened for the
+  next positional question.
+- **Look, explain, then check.** The docs should ask for an explanation from the position
+  first, and use the tools to test it.
+  *Why:* starting from tool output limits the explanation to what the tools can name. The
+  old rule "name a theme only when a tool shows it" would have ruled out the overloaded
+  queen that explained a line. The analysis that inspired the positional tools was itself
+  mostly reasoning, not tool output.
+- **Prompts are fine; searches aren't.** The table of causes in `COACH.md` stays.
+  *Why:* it doesn't claim to have looked for anything. It makes Claude show evidence
+  before saying why the user made a mistake.
+
+`motifs.py`, `strategy.md` and `eval_position.py --character` were removed on 2026-12-23
+(`5a2c207`) for these reasons. Don't bring them back under another name.
+
+## Where things go
+
+- How a tool works and its limits: the docstring at the top of its script, which `--help`
+  prints whole. `SKILL.md` only has the index: what each tool is for, and what must be known
+  before running it (a limit that could mislead, "ask before downloading").
+  *Why:* it used to be written in both, and Claude read both. In an A/B test (2026-12-23, 15
+  jobs, one run each) the index did as well: 15 of 15 right, and every `--help` was opened
+  before use. It saves tokens only when few tools are needed; with 12 it cost slightly more,
+  so keep the help texts short.
+- How to coach anyone: `COACH.md`.
+- How to change the skill: this file. `CLAUDE.md` only has what is needed while using it.
+  *Why:* `CLAUDE.md` is loaded in every session here, coaching ones included, and an
+  `@DEVELOPING.md` import in it would be too.
+- `knowledge/preferences.md`: only how this user likes to be coached.
+  *Why:* `knowledge/` isn't in git or in the packaged skill, so a general rule put there is
+  lost to everyone else. It happened with "don't link lines with a skipped move" and
+  "coach in the chat".
+- What the user struggles with: `knowledge/lessons.md`, in their words, without adding
+  "most" or "especially".
+  *Why:* a struggle is something to learn, not a preference about how to be taught. The
+  user rejected those words because they struggle in several ways: they were a guess
+  written down as a fact.
+- One place per fact, and no file too small to stand alone.
+  *Why:* copies drift apart, and a tiny file is one more thing to remember to open. That
+  is how `themes.md` ended up inside `COACH.md`.
+
+## Changing a rule or a tool
+
+- **Fix the root cause, not the case that showed it.**
+  *Why:* a narrow rule only prevents the same mistake in the same place. 15...Qxb5 went
+  unexplained because the line was read as the engine reads it, not as the user would. The
+  first fix, "check for captures at the end of a line", would have missed the same
+  problem in the middle of one.
+- **Say what you think, including when you disagree.** Argue the other side before
+  agreeing.
+  *Why:* the user is testing an idea, and an echo gives them nothing to test it against.
+  The plan for `motifs.py` changed twice in two messages just by following their hints,
+  until they pointed it out.
+- **Measure before claiming a gain**, and drop the feature if there isn't one.
+  *Why:* plausible ideas often fail. Showing Stockfish's win/draw/loss chances only
+  repeated the eval, and keeping an engine running helped far less than the first, unfair
+  test suggested. Every feature kept has to be read and maintained.
+- **Not every question needs a test.**
+  *Why:* whether something belongs in the skill is often settled by thinking about how it
+  will be used. The user stopped a round of measurements for this reason.
+
+## Unit tests
+
+`tests/` has one `test_<tool>.py` per tool. Run them all from the repo root, about 13 s:
+`python -m unittest discover -s tests -b`.
+
+- **Every fix and every new feature comes with a test, in the same commit.** For a fix, see
+  the test fail before the fix. Don't commit with a failing one.
+  *Why:* on 2026-12-23 a review found 15 bugs in tools that had been used for days, all in
+  cases nobody had run: a game that ends in mate, a connection that drops, a new user.
+  Writing tests for the rest found three more, one of them `--since 2026-1-1` quietly
+  dropping 770 of 812 games.
+- No real engine, network or user files: `helpers.py` has stand-ins for Stockfish
+  (`fake_engine.py`) and for a web server, and `TempDirTest` runs each test in an empty
+  folder.
+  *Why:* the tests must be quick and give the same result anywhere, and `games/` and
+  `knowledge/` can't be recovered if a test overwrites them.
+- They don't replace trying the change for real, on the case that failed.
+  *Why:* the stand-ins do what we think Stockfish and Lichess do. That Lichess writes
+  castling as `e1h1` was only found by asking Lichess.
+- `test_docs.py` checks the docs against the tools: scripts, options and sections that they
+  name must exist.
+  *Why:* `SKILL.md` promised a `--line` that `render_board.py` didn't have.
+- They live outside the skill's folder, and the tools stay together in `scripts/`.
+  *Why:* everything in the skill's folder is packaged and shipped, and the tools import
+  each other.
+
+## A/B testing a change
+
+To find out whether a tool or a piece of documentation earns its place, give two subagents
+the same task, one with it and one without. If the one without it does as well, remove it.
+*Why:* this tests whether it's **needed**; checking its output only tests whether it's
+correct. It settled `motifs.py` after arguing had gone back and forth: both agents found
+14 of 14 moves, and their explanations were as good.
+
+- Same prompt, positions and engine limits; also bar other tools that give the same
+  information. *Why:* otherwise the result can't be put down to the thing under test.
+- Use tasks with an answer key, such as Lichess puzzles (they come with solutions and
+  themes), plus a few positions from real games. *Why:* the key keeps the grading honest;
+  the real positions show whether it matters in actual use.
+- Hide the key, and forbid saved reviews, the web and other files. *Why:* the reviews in
+  `games/` contain the answers.
+- Decide beforehand what result would change your mind. *Why:* afterwards, any small
+  difference can be made to support what you already thought.
+- Grade blind: shuffle, judge, then reveal who wrote which. *Why:* you already have an
+  opinion about which should win.
+- Ask each agent what misled it. *Why:* scores don't show it. The agent using `motifs.py`
+  reported that it called a plain queen trade a fork.
+- Say what the test doesn't show. *Why:* one run each on 18 positions only supports a
+  clear difference, and agents who are told there is a strong move will look for one.
+
+## Working with the user
+
+- One change at a time: show it, wait for the review, and commit only when they say so.
+  *Why:* they review every change, and their review often changes it.
+- When a change finishes something in `TODO.md`, remove that entry in the same commit, and
+  leave their other edits to the file out unless they ask.
+  *Why:* the file then lists only open work, and the history shows which change closed
+  what. Other edits are theirs to commit.
+- Large downloads and benchmarks are optional, and always asked for first.
+  *Why:* the skill also runs on temporary machines, where a 1 GB download or a 3-minute
+  benchmark is thrown away. So it also needs good defaults without them.
+
+## Practical
+
+- Run the tools from the repo root.
+  *Why:* they use `games/`, `knowledge/`, `players/` and `.engines/` relative to the
+  current folder. None of these is in git, so what is lost there can't be recovered.
+- Linux line endings (LF) everywhere. `.gitattributes` sets it for git; in Python, write
+  with `newline="\n"`.
+  *Why:* on Windows, Python writes CRLF by default, and git hides it by converting on
+  commit. Seven files had drifted to CRLF in the working copy, and multi-line edits
+  written with LF then failed to match in them.
+- Don't run engine measurements next to other engine work.
+  *Why:* they share the CPU, so both results are wrong.
+- Compare searches by nodes or time, not by depth, between one thread and many or a cold
+  and a warm hash.
+  *Why:* the same depth isn't the same amount of search. Comparing depth made `--verify`
+  throw away 30 of 33 good results in one test.
+- On Windows, start background programs with no console window.
+  *Why:* the engine server once opened a window on the user's screen.
+- `scripts/package_skill.py` (top level, not part of the skill) builds the `.skill` file
+  into `.dist/` and checks `SKILL.md`'s front matter.
