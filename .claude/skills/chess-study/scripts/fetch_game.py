@@ -198,7 +198,8 @@ def http_get_json(url: str, token: str | None = None) -> dict:
 #   ("chesscom", "live"|"daily"|"any", game_id)
 
 LICHESS_ID = re.compile(r"^[A-Za-z0-9]{8}(?:[A-Za-z0-9]{4})?$")
-LICHESS_SHORT = re.compile(r"^[A-Za-z0-9]{8}$")
+# Lichess pages whose name could be a game id.
+LICHESS_PAGES = {"analysis", "training", "practice", "insights", "streamer", "forecast"}
 
 
 def parse_ref(raw: str) -> tuple:
@@ -251,9 +252,10 @@ def parse_lichess_path(parts: list[str], raw: str) -> tuple:
         n = len(prefix)
         if parts[:n] == prefix and len(parts) > n:
             cand = parts[n].removesuffix(".pgn")
-            if LICHESS_ID.match(cand):
+            if LICHESS_ID.match(cand) and cand not in LICHESS_PAGES:
                 return ("lichess", "game", cand[:8])
-    raise FetchError(f"no game id found in Lichess URL: {raw}")
+    hint = "; for a position on the analysis board, use its FEN" if parts[0] == "analysis" else ""
+    raise FetchError(f"no game id found in Lichess URL: {raw}{hint}")
 
 
 def parse_chesscom_path(parts: list[str], raw: str) -> tuple:

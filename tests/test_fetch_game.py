@@ -1,7 +1,9 @@
+import json
 import unittest
+from pathlib import Path
 from unittest import mock
 
-from helpers import RawServer
+from helpers import RawServer, TempDirTest, run
 import fetch_game
 
 HEAD = b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n"
@@ -26,6 +28,85 @@ class Network(unittest.TestCase):
 
     def test_an_answer_that_is_not_json(self):
         self.assertIn("JSON", self.failure(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\n<html>"))
+
+
+class ParseRef(unittest.TestCase):
+    def test_accepted_forms(self):
+        game = ("lichess", "game", "abcd1234")
+        for raw, expected in {
+            "abcd1234": game, "abcd1234wxyz": game, "lichess:abcd1234": game,
+            "https://lichess.org/abcd1234": game, "https://lichess.org/abcd1234wxyz/black#23": game,
+            "lichess.org/abcd1234/white": game, "https://lichess.org/game/export/abcd1234.pgn?x=1": game,
+            "https://lichess.org/embed/game/abcd1234?theme=auto": game,
+            "https://lichess.org/study/AbCdEfGh": ("lichess", "study", "AbCdEfGh", None),
+            "https://lichess.org/study/AbCdEfGh/IjKlMnOp#5": ("lichess", "study", "AbCdEfGh", "IjKlMnOp"),
+            "https://lichess.org/broadcast/a-tour/round-1/AbCdEfGh/IjKlMnOp":
+                ("lichess", "broadcast", "AbCdEfGh", "IjKlMnOp"),
+            "123456789": ("chesscom", "any", "123456789"),
+            "chesscom:daily:123": ("chesscom", "daily", "123"),
+            "https://www.chess.com/game/live/123?move=4": ("chesscom", "live", "123"),
+            "https://www.chess.com/analysis/game/daily/123?tab=review": ("chesscom", "daily", "123"),
+            "https://www.chess.com/game/123": ("chesscom", "any", "123"),
+            "https://www.chess.com/live#g=123": ("chesscom", "live", "123"),
+        }.items():
+            with self.subTest(raw):
+                self.assertEqual(fetch_game.parse_ref(raw), expected)
+
+    def test_links_that_are_not_games(self):
+        for raw in ("https://lichess.org/analysis/standard/8/8/8/8/8/4k3/4p3/4K3_w_-_-_0_1",
+                    "https://lichess.org/analysis/pgn/e4?color=black", "https://lichess.org/training/pin",
+                    "https://lichess.org/@/someone", "https://lichess.org", "https://example.com/abcd1234",
+                    "https://www.chess.com/member/someone", "not a game", "lichess:123"):
+            with self.subTest(raw), self.assertRaises(fetch_game.FetchError):
+                fetch_game.parse_ref(raw)
+
+
+PGN = '[White "Zoe"]\n[Black "Abe"]\n\n1. e4 {[%eval 0.2]} *'
+
+
+class SaveInto(TempDirTest):
+    def fetch(self, raw):
+        with mock.patch("fetch_game.http_get", return_value=PGN):
+            code, out, err = run(fetch_game.main, raw, "--into", "games")
+        self.assertEqual(code, 0, err)
+        return json.loads((Path(out.strip()) / "meta.json").read_text())
+
+    def test_folder_metadata_and_inputs(self):
+        self.fetch("abcd1234")
+        meta = self.fetch("https://lichess.org/abcd1234")
+        self.assertEqual(Path("games/lichess-game-abcd1234/source.pgn").read_text(), PGN + "\n")
+        self.assertEqual((meta["id"], meta["url"], meta["has_evals"], meta["inputs"]),
+                         ("lichess-game-abcd1234", "https://lichess.org/abcd1234", True,
+                          ["abcd1234", "https://lichess.org/abcd1234"]))
+        self.assertNotIn("orientation", meta)
+
+    def test_orientation_from_the_link_or_the_users_side(self):
+        self.assertEqual(self.fetch("https://lichess.org/abcd1234/black#4")["orientation"], "black")
+        Path("knowledge").mkdir()
+        Path("knowledge/profile.json").write_text('{"accounts": {"lichess": "abe"}}')
+        self.assertEqual(self.fetch("efgh5678")["orientation"], "black")
+        Path("knowledge/profile.json").write_text('{"accounts": {"lichess": "zoe"}}')
+        self.assertEqual(self.fetch("ijkl9012")["orientation"], "white")
+
+
+class ChessCom(unittest.TestCase):
+    def test_finds_the_game_in_the_archive_of_the_month_it_ended(self):
+        asked = []
+
+        def api(url, token=None):
+            asked.append(url)
+            if "/callback/live/" in url:
+                raise fetch_game.FetchError("not found")
+            if "/callback/daily/" in url:
+                return {"game": {"endTime": 1772600000, "pgnHeaders": {"White": "Zoe", "Black": "Abe",
+                                                                      "Date": "2026.01.20"}}}
+            return {"games": [{"url": "https://www.chess.com/game/daily/12", "pgn": PGN}]
+                    if url.endswith("/zoe/games/2026/03") else [{"url": "https://www.chess.com/game/daily/912"}]}
+
+        with mock.patch("fetch_game.http_get_json", api):
+            self.assertEqual(fetch_game.fetch(("chesscom", "any", "12"), None),
+                             ("chesscom-daily-12", PGN, "https://www.chess.com/game/daily/12"))
+        self.assertEqual(len(asked), 3)
 
 
 if __name__ == "__main__":
