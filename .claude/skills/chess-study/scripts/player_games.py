@@ -3,7 +3,7 @@
 
 Everything lives in players/<site>-<username>/ (shared with fetch_user.py):
   profile.json         account info and ratings (fetch_user.py)
-  history.json         sync state: last game seen, when, how many games
+  history.json         sync state: last game seen, games still being played, when, how many
   games.jsonl          one line per game: date, speed, colour, opponent, ratings, result,
                        how it ended, opening, length, clocks left at the end, URL, study id
   games/YYYY-MM.pgn    the games themselves, one file per month
@@ -13,7 +13,7 @@ Standard library only.
 
 Subcommands (each has its own --help):
   sync     download new games: everything the first time (--since to limit), then only
-           what's new. Lichess games come with clocks, evals (where analysed), opening and
+           what's new, including older games that have ended since. Lichess games come with clocks, evals (where analysed), opening and
            accuracy. A Lichess token makes it faster, especially for the user's own games
            (about a minute for 5,500). Re-sync before stats if the last sync is old.
   stats    score overall and by colour, per speed with the rating trend, openings by family
@@ -257,13 +257,18 @@ class History:
 
 # --------------------------------------------------------------------------- sync
 
-def stream_ndjson(url: str, token: str | None):
+def stream_ndjson(url: str, token: str | None, body: str | None = None):
+    """The JSON objects of an answer with one per line. With `body`, a POST request."""
     headers = {"User-Agent": USER_AGENT, "Accept": "application/x-ndjson"}
+    data = None
+    if body is not None:
+        headers["Content-Type"] = "text/plain"
+        data = body.encode()
     if token:
         headers["Authorization"] = f"Bearer {token}"
     for attempt in range(3):
         try:
-            with _urlopen(urllib.request.Request(url, headers=headers)) as resp:
+            with _urlopen(urllib.request.Request(url, data=data, headers=headers)) as resp:
                 for line in resp:
                     if line.strip():
                         yield json.loads(line)
@@ -281,30 +286,59 @@ def stream_ndjson(url: str, token: str | None):
             raise FetchError(dropped(url, e) + " (what arrived is saved)") from None
 
 
+IDS_PER_REQUEST = 300  # Lichess's limit
+
+
 def sync_lichess(h: History, since: dt.datetime | None) -> int:
+    """Lichess gives finished games by the date they *started*, so asking for what started
+    after the last one we have misses any game that was still being played then (mostly
+    correspondence). Those are remembered in the state ("ongoing") and asked for by id."""
+    token = lichess_token()
+    user = f"https://lichess.org/api/games/user/{urllib.parse.quote(h.username)}"
+    fields = {"pgnInJson": "true", "clocks": "true", "evals": "true", "opening": "true", "accuracy": "true"}
     last_ms = h.state.get("last_created_ms")
-    params = {"pgnInJson": "true", "clocks": "true", "evals": "true", "opening": "true",
-              "accuracy": "true", "sort": "dateAsc"}
-    start = last_ms + 1 if last_ms else (int(since.timestamp() * 1000) if since else None)
-    if start:
-        params["since"] = start
-    url = f"https://lichess.org/api/games/user/{urllib.parse.quote(h.username)}?{urllib.parse.urlencode(params)}"
-    new = 0
     newest = last_ms or 0
+    new = 0
     t0 = time.time()
-    for g in stream_ndjson(url, lichess_token()):
+
+    def add(g: dict) -> None:
+        nonlocal new
         if g["id"] in h.records:
-            continue
-        rec = lichess_record(g, h.username)
-        h.append(rec, g.get("pgn", ""))
+            return
+        h.append(lichess_record(g, h.username), g.get("pgn", ""))
         new += 1
-        newest = max(newest, g["createdAt"])
         if new % 100 == 0:
             print(f"\r  {new} new games ({time.time() - t0:.0f}s)", end="", file=sys.stderr)
+
+    if last_ms and "ongoing" not in h.state and h.records:
+        # Synced before ongoing games were remembered: look for the ones missed, once.
+        oldest = min(dt.datetime.fromisoformat(r["date"]) for r in h.records.values())
+        params = {**fields, "perfType": "correspondence", "since": int(oldest.timestamp() * 1000)}
+        for g in stream_ndjson(f"{user}?{urllib.parse.urlencode(params)}", token):
+            add(g)
+
+    # Before the finished games, so that one ending meanwhile is in one list or the other.
+    before = set(h.state.get("ongoing") or [])
+    now = {g["id"] for g in stream_ndjson(f"{user}?ongoing=true&finished=false&moves=false", token)}
+    h.save_state(ongoing=sorted(before | now))
+
+    start = last_ms + 1 if last_ms else (int(since.timestamp() * 1000) if since else None)
+    params = {**fields, "sort": "dateAsc", **({"since": start} if start else {})}
+    for n, g in enumerate(stream_ndjson(f"{user}?{urllib.parse.urlencode(params)}", token), 1):
+        add(g)
+        newest = max(newest, g["createdAt"])
+        if n % 100 == 0:
             h.save_state(last_created_ms=newest)  # resume from here if interrupted
+    h.save_state(last_created_ms=newest or None)
+
+    ended = sorted(before - now - set(h.records))
+    for i in range(0, len(ended), IDS_PER_REQUEST):
+        url = f"https://lichess.org/api/games/export/_ids?{urllib.parse.urlencode(fields)}"
+        for g in stream_ndjson(url, token, body=",".join(ended[i:i + IDS_PER_REQUEST])):
+            add(g)
     if new >= 100:
         print(file=sys.stderr)
-    h.save_state(last_created_ms=newest or None)
+    h.save_state(ongoing=sorted(now - set(h.records)))
     return new
 
 

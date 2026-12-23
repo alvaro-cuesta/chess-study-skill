@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from helpers import RawServer
+from helpers import RawServer, TempDirTest
 import player_games
 from fetch_game import FetchError
 
@@ -16,6 +16,77 @@ class Stream(unittest.TestCase):
                 for game in player_games.stream_ndjson(s.url, None):
                     got.append(game)
         self.assertEqual(got, [{"a": 1}])
+
+
+class FakeLichess:
+    """The two Lichess endpoints that sync uses, over a dictionary of games."""
+
+    def __init__(self):
+        self.games = {}
+        self.asked = []
+
+    def play(self, gid, created, over=True, speed="rapid"):
+        self.games[gid] = {
+            "id": gid, "createdAt": created, "speed": speed, "pgn": f"[Event \"{gid}\"]",
+            "status": "resign" if over else "started", **({"winner": "white"} if over else {}),
+            "players": {"white": {"user": {"id": "me", "name": "Me"}}, "black": {"user": {"id": "x", "name": "X"}}}}
+
+    def stream(self, url, token, body=None):
+        self.asked.append((url, body))
+        if body is not None:
+            yield from [self.games[i] for i in body.split(",") if i in self.games]
+            return
+        q = dict(player_games.urllib.parse.parse_qsl(player_games.urllib.parse.urlparse(url).query))
+        ongoing = q.get("finished") == "false"
+        for g in sorted(self.games.values(), key=lambda g: g["createdAt"]):
+            if ((g["status"] == "started") == ongoing and g["createdAt"] >= int(q.get("since", 0))
+                    and q.get("perfType", g["speed"]) == g["speed"]):
+                yield g
+
+
+class SyncLichess(TempDirTest):
+    def setUp(self):
+        super().setUp()
+        self.site = FakeLichess()
+        p = mock.patch("player_games.stream_ndjson", self.site.stream)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def sync(self):
+        h = player_games.History("lichess", "Me")
+        new = player_games.sync_lichess(h, None)
+        self.assertEqual(set(player_games.History("lichess", "Me").records), set(h.records))
+        return new, sorted(h.records)
+
+    def test_a_game_that_was_being_played_at_the_last_sync(self):
+        self.site.play("slow", 1000, over=False, speed="correspondence")
+        self.site.play("quick", 2000)
+        self.assertEqual(self.sync(), (1, ["quick"]))
+        self.assertEqual(self.sync(), (0, ["quick"]))  # still being played
+        self.site.play("slow", 1000, speed="correspondence")
+        self.assertEqual(self.sync(), (1, ["quick", "slow"]))
+        self.assertEqual(self.sync(), (0, ["quick", "slow"]))
+        self.assertFalse(any(body for _, body in self.site.asked[-2:]))  # nothing left to ask by id
+
+    def test_one_aborted_meanwhile_is_forgotten(self):
+        self.site.play("slow", 1000, over=False)
+        self.sync()
+        del self.site.games["slow"]
+        self.assertEqual(self.sync(), (0, []))
+        self.assertEqual(player_games.History("lichess", "Me").state["ongoing"], [])
+
+    def test_a_history_from_before_this_was_tracked_gets_what_it_missed_once(self):
+        self.site.play("first", 1000)
+        self.site.play("last", 3000)
+        self.sync()
+        h = player_games.History("lichess", "Me")
+        del h.state["ongoing"]
+        h.save_state()
+        self.site.play("missed", 2000, speed="correspondence")
+        self.assertEqual(self.sync(), (1, ["first", "last", "missed"]))
+        self.site.asked.clear()
+        self.sync()
+        self.assertFalse(any("perfType" in url for url, _ in self.site.asked))
 
 
 if __name__ == "__main__":
