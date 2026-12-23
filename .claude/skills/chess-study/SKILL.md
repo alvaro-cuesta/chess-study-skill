@@ -1,6 +1,8 @@
 ---
 name: chess-study
 description: Toolkit for studying chess games and coaching. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, wants to learn from their games or improve, asks about a position, or wants to see a chess position or diagram. Provides scripts that fetch games (and get Lichess server analysis for them), player profiles and whole game histories (with stats on results, openings and time trouble), analyse games and positions with a local Stockfish, list the facts of a position, query the opening explorer and endgame tablebase, and render positions as SVG, PNG, or HTML analysis sheets; plus a coaching guide for level-appropriate game reviews.
+license: MIT
+compatibility: Needs Python 3.10+ and python-chess. Engine analysis needs Stockfish (an installer script is included). PNG output needs cairosvg or Chrome/Edge. Needs network access to Lichess and Chess.com for games, openings and endgames, and to GitHub and PyPI for installing.
 ---
 
 # Chess study toolkit
