@@ -19,3 +19,8 @@ Review competitors:
 - https://chessdrive.io/chess-in-claude
 - https://mcpmarket.com/tools/skills/chess-commentator
 - https://github.com/atomic14/chess-tutor
+- https://encroissant.org/
+- https://lichess.org/insights/<username>
+- https://gadycosteff.com/cql/index.html
+- https://github.com/philphilphil/blunderbase
+
