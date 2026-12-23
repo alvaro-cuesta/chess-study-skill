@@ -30,6 +30,16 @@ Are there existing tools that help with that? If not, what would you build manua
 
 ---
 
+Related to the database: a table of openings and endgames in `player_games.py stats`, to choose what to work on.
+
+- Question it answers: "I lose a lot in this opening. Is the opening the problem, or what I do afterwards?"
+- Per opening: score with its margin of error, and winning chances after move 10 (from the evals Lichess saved in the games)
+- Per type of endgame: what I enter it with and what I get out of it
+- Limits: only about 1,470 of 5,500 games have evals, and it says where I lose points, not why
+- Tried once by hand on 2026-12-23: results in `players/lichess-myname/notes.md`
+
+---
+
 Review the existing skill scripts and documentation in search of bugs and inconsistencies
 
 ---
