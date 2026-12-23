@@ -21,6 +21,12 @@ class Package(TempDirTest):
         front = skill_md.split("\n---\n")[0]
         self.assertRegex(front, r'\nmetadata:\n  version: "\d{4}-\d\d-\d\d_\d{4}')
 
+    def test_the_two_licenses_are_the_same(self):
+        """GitHub looks for it in the root; the skill is shipped with its own."""
+        root = SCRIPTS.parents[3]
+        self.assertEqual((root / "LICENSE").read_text(encoding="utf-8"),
+                         (SCRIPTS.parent / "LICENSE").read_text(encoding="utf-8"))
+
     def skill(self, front):
         folder = self.dir / "my-skill"
         folder.mkdir(exist_ok=True)
