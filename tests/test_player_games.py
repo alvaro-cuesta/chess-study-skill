@@ -91,6 +91,119 @@ class SyncLichess(TempDirTest):
         self.assertFalse(any("perfType" in url for url, _ in self.site.asked))
 
 
+def record(gid, date, result="win", color="white", **kw):
+    return {"id": gid, "game_id": f"lichess-game-{gid}", "site": "lichess", "url": f"https://lichess.org/{gid}",
+            "date": f"{date}T10:00:00+00:00", "variant": "standard", "speed": "rapid", "time_control": "600+0",
+            "rated": True, "white": "Me", "black": "X", "color": color, "opponent": "X", "rating": 1500,
+            "opponent_rating": 1500, "result": result, "how": "resign", "eco": "B20",
+            "opening": "Sicilian Defense: Something", "plies": 60, "clock_end": 100.0,
+            "opponent_clock_end": 5.0, "accuracy": 80, "file": "games/2026-01.pgn", **kw}
+
+
+class Filters(TempDirTest):
+    def setUp(self):
+        super().setUp()
+        h = player_games.History("lichess", "Me")
+        for r in (record("a", "2025-12-31"), record("b", "2026-01-05", "loss", speed="blitz"),
+                  record("c", "2026-02-10", "draw", "black", opening="French Defense", eco="C00", rated=False),
+                  record("d", "2026-11-20", variant="chess960"), record("e", "2026-11-21", "aborted")):
+            h.append(r, None)
+
+    def ids(self, *args):
+        code, out, err = run(player_games.main, "list", "lichess:Me", "--json", *args)
+        self.assertEqual(code, 0, err)
+        return "".join(r["id"] for r in json.loads(out))
+
+    def test_filters(self):
+        for args, expected in {
+            (): "cba",  # newest first, without variants or aborted games
+            ("--variant", "all"): "dcba",
+            ("--since", "2026-01-05"): "cb",
+            ("--since", "2026-1-5"): "cb",
+            ("--until", "2026-01-05"): "ba",
+            ("--speed", "blitz,bullet"): "b",
+            ("--color", "black"): "c",
+            ("--result", "loss"): "b",
+            ("--opening", "sicilian"): "ba",
+            ("--opening", "c00"): "c",
+            ("--opponent", "x"): "cba",
+            ("--rated-only",): "ba",
+            ("--last", "2"): "cb",
+            ("--limit", "1"): "c",
+        }.items():
+            with self.subTest(args):
+                self.assertEqual(self.ids(*args), expected)
+
+    def test_a_date_that_is_not_one_is_refused(self):
+        for cmd in ("list", "stats", "sync"):
+            code, _, err = run(player_games.main, cmd, "lichess:Me", "--since", "last month")
+            self.assertEqual(code, 2)
+            self.assertIn("YYYY-MM-DD", err)
+
+    def test_stats(self):
+        code, out, _ = run(player_games.main, "stats", "lichess:Me")
+        self.assertEqual(code, 0)
+        self.assertIn("Overall: 3 games, +1 =1 -1 (score 50%)", out)
+        self.assertIn("    Sicilian Defense: 2 games, +1 =0 -1 (score 50%)", out)
+        self.assertIn("ended with own clock low: 0/3", out)
+        self.assertIn("ended with opponent's clock low: 3/3", out)
+
+
+class Records(unittest.TestCase):
+    def test_plies_and_clocks_from_a_pgn(self):
+        pgn = ('[Event "1. x"]\n\n1. e4 {[%clk 0:09:59]} 1... e5 {[%clk 0:09:58.5]} 2.Nf3 (2. d4 exd4) 2...Nc6 $1 '
+               '{see 5. O-O} 3. O-O {[%clk 1:00:01]} 1-0')
+        self.assertEqual(player_games.count_plies(pgn), 5)
+        self.assertEqual(player_games.clock_ends(pgn), (3601, 598.5))
+
+    def test_opening_family(self):
+        for name, family in {"Sicilian Defense: Najdorf": "Sicilian Defense",
+                             "Queen's Gambit Declined": "Queen's Gambit", "Ruy Lopez: Closed": "Ruy Lopez",
+                             None: None}.items():
+            self.assertEqual(player_games.opening_family(name), family)
+
+    def test_chesscom_results(self):
+        def rec(mine, theirs):
+            r = player_games.chesscom_record(
+                {"white": {"username": "Me", "result": mine}, "black": {"username": "X", "result": theirs},
+                 "url": "https://www.chess.com/game/daily/12", "rules": "chess", "end_time": 0,
+                 "time_control": "1/259200", "pgn": '[UTCDate "2026.01.02"]\n[UTCTime "03:04:05"]\n\n1. e4 1-0'},
+                "me", "2026-01")
+            return r["result"], r["how"], r["game_id"], r["time_control"], r["date"]
+        rest = ("chesscom-daily-12", "3 days/move", "2026-01-02T03:04:05+00:00")
+        self.assertEqual(rec("win", "checkmated"), ("win", "mate", *rest))
+        self.assertEqual(rec("timeout", "win"), ("loss", "outoftime", *rest))
+        self.assertEqual(rec("agreed", "agreed"), ("draw", "agreed", *rest))
+
+
+class SyncChesscom(TempDirTest):
+    def test_the_last_month_is_fetched_again_and_nothing_is_doubled(self):
+        months = {"2026/01": [1], "2026/02": [2]}
+
+        def game(n):
+            return {"url": f"https://www.chess.com/game/live/{n}", "rules": "chess", "time_class": "rapid",
+                    "time_control": "600", "end_time": n, "pgn": f'[Event "{n}"]\n\n1. e4 1-0',
+                    "white": {"username": "Me", "result": "win"}, "black": {"username": "X", "result": "resigned"}}
+
+        def api(url):
+            if url.endswith("/archives"):
+                return {"archives": [url.replace("archives", m) for m in months]}
+            asked.append(url[-7:])
+            return {"games": [game(n) for n in months[url[-7:]]]}
+
+        asked = []
+        with mock.patch("player_games.http_get_json", api):
+            self.assertEqual(run(player_games.main, "sync", "chesscom:Me")[0], 0)
+            months["2026/02"].append(3)
+            asked.clear()
+            _, out, _ = run(player_games.main, "sync", "chesscom:Me")
+        self.assertIn("1 new, 3 total", out)
+        self.assertEqual(asked, ["2026/02"])
+        folder = Path("players/chesscom-me")
+        self.assertEqual(len((folder / "games.jsonl").read_text().splitlines()), 3)
+        self.assertEqual((folder / "games/2026-02.pgn").read_text().count("[Event"), 2)
+
+
 class Extract(TempDirTest):
     def test_a_game_in_two_histories_is_seen_from_the_users_side(self):
         Path("knowledge").mkdir()
