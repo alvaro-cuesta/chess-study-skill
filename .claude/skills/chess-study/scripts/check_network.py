@@ -31,8 +31,8 @@ from fetch_game import DROPPED, USER_AGENT, _urlopen, proxy_denied  # noqa: E402
 # server counts as reachable; a 403 from a proxy or a connection failure does not).
 PROBES = {
     "lichess.org": "https://lichess.org/api/user/lichess",
-    "explorer.lichess.ovh": "https://explorer.lichess.ovh/masters?moves=1&topGames=0",
-    "tablebase.lichess.ovh": "https://tablebase.lichess.ovh/standard?fen=4k3/8/8/8/8/8/8/4K3_w_-_-_0_1",
+    "explorer.lichess.org": "https://explorer.lichess.org/masters?moves=1&topGames=0",
+    "tablebase.lichess.org": "https://tablebase.lichess.org/standard?fen=4k3/8/8/8/8/8/8/4K3_w_-_-_0_1",
     "www.chess.com": "https://www.chess.com/callback/live/game/12345678901",
     "api.chess.com": "https://api.chess.com/pub/player/hikaru",
     "api.github.com": "https://api.github.com/repos/official-stockfish/Stockfish/releases/latest",
@@ -45,9 +45,9 @@ PROBES = {
 FEATURES = {
     "lichess": ("Lichess games, studies, broadcasts, players, histories, server analysis, cloud evals",
                 ["lichess.org"]),
-    "explorer": ("Opening explorer (explorer.py)", ["explorer.lichess.ovh"]),
+    "explorer": ("Opening explorer (explorer.py)", ["explorer.lichess.org"]),
     "tablebase": ("Endgame tablebase (tablebase.py), and downloading tables for Stockfish "
-                  "(install_syzygy.py)", ["tablebase.lichess.ovh"]),
+                  "(install_syzygy.py)", ["tablebase.lichess.org"]),
     "chesscom": ("Chess.com games, players and histories", ["www.chess.com", "api.chess.com"]),
     "stockfish": ("Installing / updating Stockfish (install_stockfish.py)",
                   ["api.github.com", "github.com", "release-assets.githubusercontent.com"]),

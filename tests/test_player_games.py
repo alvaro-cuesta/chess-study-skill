@@ -298,6 +298,12 @@ class Records(unittest.TestCase):
                              None: None}.items():
             self.assertEqual(player_games.opening_family(name), family)
 
+    def test_every_way_a_lichess_game_can_end_has_a_name(self):
+        finished = ("aborted mate resign stalemate timeout draw outoftime cheat noStart unknownFinish "
+                    "insufficientMaterialClaim variantEnd")  # GameStatusName in Lichess's API docs
+        self.assertEqual(set(finished.split()) - set(player_games.LICHESS_STATUS), set())
+        self.assertEqual(player_games.LICHESS_STATUS["insufficientMaterialClaim"], "insufficient")
+
     def test_chesscom_results(self):
         def rec(mine, theirs):
             r = player_games.chesscom_record(
@@ -313,7 +319,7 @@ class Records(unittest.TestCase):
 
 
 class SyncChesscom(TempDirTest):
-    def test_the_last_month_is_fetched_again_and_nothing_is_doubled(self):
+    def test_the_last_two_months_are_fetched_again_and_nothing_is_doubled(self):
         months = {"2026/01": [1], "2026/02": [2]}
 
         def game(n):
@@ -334,7 +340,8 @@ class SyncChesscom(TempDirTest):
             asked.clear()
             _, out, _ = run(player_games.main, "sync", "chesscom:Me")
         self.assertIn("1 new, 3 total", out)
-        self.assertEqual(asked, ["2026/02"])
+        # The month before too: Chess.com can take a day to add a game to its archive.
+        self.assertEqual(asked, ["2026/01", "2026/02"])
         folder = Path("players/chesscom-me")
         self.assertEqual(len((folder / "games.jsonl").read_text().splitlines()), 3)
         self.assertEqual((folder / "games/2026-02.pgn").read_text().count("[Event"), 2)

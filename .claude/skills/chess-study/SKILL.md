@@ -41,8 +41,8 @@ the list:
 | Feature | Domains |
 |---|---|
 | Lichess games, studies, broadcasts, players, histories, server analysis, cloud evals | `lichess.org` |
-| Opening explorer | `explorer.lichess.ovh` |
-| Endgame tablebase, and downloading tables for Stockfish (optional) | `tablebase.lichess.ovh` |
+| Opening explorer | `explorer.lichess.org` |
+| Endgame tablebase, and downloading tables for Stockfish (optional) | `tablebase.lichess.org` |
 | Chess.com games, players, histories | `www.chess.com`, `api.chess.com` |
 | Installing Stockfish | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
 | Installing python-chess, if missing | `pypi.org`, `files.pythonhosted.org` |
@@ -79,7 +79,7 @@ the list:
    and form your own explanation first, then test it (`coach/COACH.md`, "Think first, then
    check"): `inspect_position.py` for the facts, `eval_position.py` for the candidate moves
    and lines you want to talk about, `explorer.py --deviation` for the opening, and
-   `tablebase.py` for endgames with 7 or fewer pieces. When no short tactic explains a
+   `tablebase.py` for endgames with 8 or fewer pieces. When no short tactic explains a
    moment, don't stop at "it's a long engine line": decide whether it is positional or
    engine-deep, and for a positional one work out the plan (`coach/COACH.md`, "Positional
    moments").
@@ -212,7 +212,8 @@ Engine:
 - **`eval_position.py`**: the best lines in a position, the eval of particular moves or
   lines, and two candidates compared with the same follow-up. Its default search is no
   deeper than `analyse_game.py`'s, so it isn't a second opinion on it.
-- **`tablebase.py`**: exact result and best moves with 7 or fewer pieces.
+- **`tablebase.py`**: exact result and best moves with 7 or fewer pieces, and
+  for many positions with 8.
 
 Position facts and openings:
 - **`inspect_position.py`**: counts and lists from the rules, no engine: safe to quote, but

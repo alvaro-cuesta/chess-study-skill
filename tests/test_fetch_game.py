@@ -30,6 +30,43 @@ class Network(unittest.TestCase):
         self.assertIn("JSON", self.failure(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\n<html>"))
 
 
+    def test_the_reason_for_a_bad_request_is_shown(self):
+        body = b"bad request: speeds: Invalid speed"
+        self.assertIn("Invalid speed", self.failure(
+            b"HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s" % (len(body), body)))
+
+
+class Study(TempDirTest):
+    def fetch(self, *answers):
+        with mock.patch.dict("os.environ", LICHESS_TOKEN="secret"), \
+                mock.patch("fetch_game.http_get", side_effect=answers) as get:
+            result = run(fetch_game.main, "https://lichess.org/study/AbCdEfGh")
+        return result, [c.kwargs.get("token") for c in get.call_args_list]
+
+    def test_a_public_study_is_asked_for_without_the_token(self):
+        # Lichess refuses a token without the study:read scope, even for a public study.
+        (code, _, _), tokens = self.fetch(PGN)
+        self.assertEqual((code, tokens), (0, [None]))
+
+    def test_the_token_is_tried_when_a_study_is_not_public(self):
+        (code, _, _), tokens = self.fetch(fetch_game.FetchError("HTTP 403 for x"), PGN)
+        self.assertEqual((code, tokens), (0, [None, "secret"]))
+
+    def test_a_failure_says_which_scope_the_token_needs(self):
+        missing = fetch_game.FetchError("not found (404): x")
+        (code, _, err), _ = self.fetch(missing, fetch_game.FetchError("HTTP 403 for x"))
+        self.assertEqual(code, 1)
+        self.assertIn("not found (404)", err)
+        self.assertIn("study:read", err)
+
+    def test_other_failures_do_not_blame_the_token(self):
+        for why in ("blocked (HTTP 403 from a proxy) for x", "network error for x"):
+            with self.subTest(why):
+                (code, _, err), tokens = self.fetch(fetch_game.FetchError(why))
+                self.assertEqual((code, tokens), (1, [None]))
+                self.assertNotIn("study:read", err)
+
+
 class ParseRef(unittest.TestCase):
     def test_accepted_forms(self):
         game = ("lichess", "game", "abcd1234")

@@ -96,7 +96,8 @@ CHESSCOM_LOSS = {"checkmated": "mate", "resigned": "resign", "timeout": "outofti
                  "threecheck": "variant", "bughousepartnerlose": "other"}
 LICHESS_STATUS = {"mate": "mate", "resign": "resign", "outoftime": "outoftime", "timeout": "abandoned",
                   "stalemate": "stalemate", "draw": "draw", "cheat": "cheat", "variantEnd": "variant",
-                  "aborted": "aborted", "noStart": "aborted", "unknownFinish": "other"}
+                  "aborted": "aborted", "noStart": "aborted", "unknownFinish": "other",
+                  "insufficientMaterialClaim": "insufficient"}
 FAMILY_WORDS = ("Defense", "Defence", "Opening", "Game", "Gambit", "Attack", "System")
 
 
@@ -371,7 +372,11 @@ def sync_chesscom(h: History, since: dt.datetime | None) -> int:
     months = [a.rstrip("/").split("/")[-2] + "-" + a.rstrip("/").split("/")[-1] for a in archives]
     last = h.state.get("last_month")
     if last:
-        months = [m for m in months if m >= last]  # refetch the last month: it may have grown
+        # Refetch the last month, which may have grown, and the one before: Chess.com can take a
+        # day to add a game to its archive, and by then a new month may have started.
+        oldest = min((r["file"][len("games/"):-len(".pgn")] for r in h.records.values()), default=last)
+        before = max((m for m in months if m < last), default=last)
+        months = [m for m in months if m >= last or m == before >= oldest]
     elif since:
         months = [m for m in months if m >= since.strftime("%Y-%m")]
     new = 0

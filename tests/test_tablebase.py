@@ -60,6 +60,40 @@ class Lookup(unittest.TestCase):
         self.assertIn("no particular order", out)
         self.assertIn("no network", err)
 
+    def test_results_that_depend_on_the_50_move_rule_say_so(self):
+        for category in ("syzygy-win", "maybe-win"):
+            with self.subTest(category):
+                _, out, _, _ = self.look("--online", online=[{"category": category, "moves": []}])
+                self.assertIn("50-MOVE RULE", out)
+                self.assertNotIn("DTM", out)
+
+    def eight(self, answer, fen="8/5k2/7p/r6P/4PP2/8/4K3/1R6 w - - 0 1"):
+        with mock.patch("tablebase.http_get_json", return_value=answer):
+            return run(tablebase.main, "--fen", fen)
+
+    def test_eight_pieces_show_the_distance_to_conversion(self):
+        # What Lichess answers with 8 pieces: no DTZ or DTM, but a DTC, in moves.
+        code, out, _ = self.eight({"category": "maybe-win", "dtz": None, "dtc": 9, "moves": [
+            {"san": "f5", "category": "maybe-loss", "dtz": None, "dtc": -8},
+            {"san": "Ke1", "category": "draw", "dtz": None, "dtc": 0}]})
+        self.assertEqual(code, 0)
+        self.assertIn("(DTC 9 moves)", out)
+        self.assertIn("f5 (DTC 8 moves)", out)
+        self.assertIn("draw: Ke1\n", out)
+
+    def test_eight_pieces_that_lichess_does_not_have(self):
+        code, out, _ = self.eight({"category": "unknown", "moves": [
+            {"san": "d4", "category": "unknown"}, {"san": "c5", "category": "win", "dtz": 1}]})
+        self.assertEqual(code, 0)
+        self.assertIn("not in the tablebase", out)
+        self.assertNotIn("perfect play", out)
+        self.assertIn("loss: c5", out)
+
+    def test_nine_pieces_are_refused(self):
+        code, _, err = self.eight({}, "8/5k2/6pp/r6P/4PP2/8/4K3/1R6 w - - 0 1")
+        self.assertEqual(code, 1)
+        self.assertIn("at most 8", err)
+
     def test_online_failure_without_an_answer_is_an_error(self):
         self.assertEqual(self.look("--online", online=FetchError("no network"))[0], 1)
 

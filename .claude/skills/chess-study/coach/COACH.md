@@ -229,7 +229,7 @@ can get lost in or focus on instead of the point you are making.
      than usual in a sharp position suggests impulse; a long think that still fails
      suggests a calculation or evaluation problem; a low clock suggests time trouble
      rather than ignorance. Daily games have no meaningful move times.
-   - `tablebase.py` for 7 pieces or fewer.
+   - `tablebase.py` for 8 pieces or fewer.
    - No short tactic explains it: follow "Positional moments" below (positional or
      engine-deep first, then the plan).
 5. **Find the cause** the evidence supports. Common ones (not a closed list; there can be

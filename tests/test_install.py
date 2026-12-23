@@ -1,6 +1,7 @@
 """install_stockfish.py and install_syzygy.py."""
 
 import json
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -67,6 +68,27 @@ class Tables(TempDirTest):
             self.assertEqual(got.call_count, 1)  # already there
         run(install_syzygy.main, "--remove")
         self.assertEqual(self.status(), "missing")
+
+    def test_one_download_at_a_time_and_none_after_a_failure(self):
+        # Lichess allows one request at a time, and asks clients that it refuses to wait.
+        files, running, asked = {f"K{c}vK.rtbw": 4 for c in "QRBNP"}, [], []
+
+        def fetch(url, to, size):
+            running.append(to.name)
+            asked.append(len(running))
+            time.sleep(0.02)
+            running.remove(to.name)
+            if len(asked) == 3:
+                raise FetchError("Too Many Requests")
+            to.write_bytes(b"1234")
+
+        with mock.patch("install_syzygy.listing", return_value=files), \
+                mock.patch("install_syzygy.fetch", side_effect=fetch):
+            code, _, err = run(install_syzygy.main)
+            self.assertEqual((code, asked), (1, [1, 1, 1]))
+            self.assertIn("run again", err)
+            self.assertEqual(run(install_syzygy.main)[0], 0)
+        self.assertEqual(asked, [1] * 6)  # the 2 files it had are not downloaded again
 
 
 if __name__ == "__main__":
