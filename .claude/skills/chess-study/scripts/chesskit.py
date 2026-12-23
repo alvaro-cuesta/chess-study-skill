@@ -271,6 +271,15 @@ def hash_size(threads: int, seconds: float | None = None, engines: int = 1) -> i
     return size
 
 
+def check_server(name: str) -> None:
+    """Raise ChessError unless this engine_server.py engine is running."""
+    from engine_server import ping
+    state = ping(name)
+    if state != "running":
+        raise ChessError(f"no engine named {name!r} is running: engine_server.py start {name}"
+                         if state == "gone" else f"engine {name!r} isn't answering")
+
+
 def open_engine(threads: int | None = None, hash_mb: int | None = None, server: str | None = None,
                 seconds: float | None = None) -> chess.engine.SimpleEngine:
     """Start Stockfish. threads=None uses this computer's single-position setting, and
@@ -279,11 +288,12 @@ def open_engine(threads: int | None = None, hash_mb: int | None = None, server: 
     With `server`, connect instead to that engine_server.py engine, which keeps its hash
     between tools; its threads and hash were fixed when it was started."""
     if server:
-        from engine_server import read_state
-        if not read_state(server):
-            raise ChessError(f"no engine named {server!r} is running: engine_server.py start {server}")
+        check_server(server)
         relay = os.path.join(os.path.dirname(os.path.abspath(__file__)), "engine_relay.py")
-        return chess.engine.SimpleEngine.popen_uci([sys.executable, relay, server])
+        # No time limit until it answers: another tool may be using it.
+        engine = chess.engine.SimpleEngine.popen_uci([sys.executable, relay, server], timeout=None)
+        engine.timeout = 10.0  # python-chess's default
+        return engine
     from install_stockfish import find_stockfish
     path = find_stockfish()
     if not path:

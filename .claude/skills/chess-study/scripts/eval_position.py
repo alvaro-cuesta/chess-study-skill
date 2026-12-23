@@ -83,7 +83,7 @@ def compare(opts) -> int:
                 rows.append(row)
         finally:
             engine.quit()
-    except ChessError as e:
+    except (ChessError, chess.engine.EngineError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
 
@@ -159,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
             name = engine_name(engine)
         finally:
             engine.quit()
-    except ChessError as e:
+    except (ChessError, chess.engine.EngineError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
 
