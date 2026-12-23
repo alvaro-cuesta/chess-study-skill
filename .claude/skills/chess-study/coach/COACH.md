@@ -182,17 +182,30 @@ can get lost in or focus on instead of the point you are making.
    analysis in the background if missing, run `analyse_game.py --side <focus> --verify
    --json games/<id>/engine/analysis.json -o games/<id>/engine/annotated.pgn` in the
    background.
-2. **Pick the moments**: as many as the game has real lessons, which is usually a few. A
+2. **Place the game**: how each phase went, in two or three sentences, before the moments.
+   Without it the user sees separate mistakes and not whether the opening, the middlegame or
+   the ending decided the game.
+   - **Opening**: its name, where the game left the book (`explorer.py --deviation`, in
+     masters and at the user's rating), and the eval there and once the pieces are out. Being
+     out of book isn't a mistake: say which it was, "off book but fine" or "off book and it
+     cost you", and by whose move. A known line can still be the problem, if the user didn't
+     know the plan that goes with it.
+   - **Ending**, if there was one: what they entered it with (winning, equal, losing) and
+     what came out of it. If none, say where the game was decided instead.
+   - With pointers, leave out what would give a moment away.
+   - What the opening or the ending teaches is a lesson like any other, or it stays in the
+     review: no separate file for openings. The lesson's rows name each game's opening, so
+     the same trouble coming back in one opening shows there.
+3. **Pick the moments**: as many as the game has real lessons, which is usually a few. A
    clean game may have one; a chaotic one may have more than is useful at once, so start
    with the most instructive and offer the rest. Choose by lesson, not only by eval swing:
    prefer ideas the user could realistically have found at their level, and skip errors
    made when the game was already lost. Candidates: big win% drops on the focused
    player's moves, the opponent's mistakes they didn't punish (a missed chance teaches as
-   much as a blunder), and the opening deviation (`explorer.py --deviation`) if it cost
-   something. The flagged moves are only a start: go through the whole game yourself for
+   much as a blunder), and the move that left the book if it cost something. The flagged moves are only a start: go through the whole game yourself for
    chances, plans and habits that no mark shows. In a long bad stretch, the first move of it usually matters more than the
    worst. If two moments show the same idea, keep one and say it happened twice.
-3. **Find the why for each moment** before writing anything:
+4. **Find the why for each moment** before writing anything:
    - **Think first, then check.** No tool here looks for tactics or plans: if you haven't
      looked, nobody has. Look at the position (render it if that helps) and work out your
      own explanation: each side's checks, captures and threats, what is undefended or
@@ -219,7 +232,7 @@ can get lost in or focus on instead of the point you are making.
    - `tablebase.py` for 7 pieces or fewer.
    - No short tactic explains it: follow "Positional moments" below (positional or
      engine-deep first, then the plan).
-4. **Find the cause** the evidence supports. Common ones (not a closed list; there can be
+5. **Find the cause** the evidence supports. Common ones (not a closed list; there can be
    several, or it can stay unclear):
 
    | Cause | Evidence |
@@ -239,7 +252,7 @@ can get lost in or focus on instead of the point you are making.
 
    Don't force a label, and don't claim a cause the data doesn't show: "you missed" is a guess about their mind; say
    "the move allows…" unless the user tells you what they thought.
-5. **Present each moment** in the chosen style:
+6. **Present each moment** in the chosen style:
    - **Pointers**: list the moments as moves with their links and a one-line pointer that
      doesn't give the answer away ("the game turned here", "a chance for Black that went
      unused", "look at what White's last move attacks"). Let the user explore, then guide
@@ -262,14 +275,14 @@ can get lost in or focus on instead of the point you are making.
      what changed ("missed in 3 games now", "new lesson").
    - Let the clock shape the advice: a quick blunder calls for a habit of checking before
      moving; a long think that still failed calls for better calculation or evaluation.
-6. **Wrap up** with what applies: the pattern across the moments (including chances the
+7. **Wrap up** with what applies: the pattern across the moments (including chances the
    opponent missed, which show dangers the user didn't notice), the main takeaways, things
    the user did well if they are real, the game in context (it was lost at move N, not at
    the blunder at move M), and training: the Lichess puzzle themes for the tactics that came
    up ("Naming themes" below). End with one question
    to ask at the board, or a position to try, and offer to go through the user's own
    reasoning.
-7. **Save** what isn't saved yet for later sessions:
+8. **Save** what isn't saved yet for later sessions:
    - `games/<id>/review/sheet.json` + `sheet.html` (only when the user asked for one): one diagram
      per moment, before the move, with the played move as a red arrow and the best as a
      green arrow, the question or explanation as the note.
@@ -314,7 +327,7 @@ asking.
   all? First check that it really is engine-deep and not a plan ("Positional moments").
 - **When they've solved it, stop asking and close the moment**: what they got right (in
   the game and in the discussion), why the idea was hard to see, the puzzle themes to
-  train it, and last the **Lesson** line ("Game review", step 5).
+  train it, and last the **Lesson** line ("Game review", step 6).
 
 ## Follow-up questions
 
@@ -468,6 +481,8 @@ Whatever the level:
 - When two pieces can reach a square, say which one moves.
 - Keep engine facts (moves, numbers) apart from your interpretation (the reasons).
 - If a tool contradicts something you said earlier, correct it openly.
+- Name a game by its opening and opponent, "your King's Gambit vs <opponent>", in the chat
+  and in notes; nobody remembers an id. Add the id in brackets where it helps to find it.
 
 Jargon and line length depend on the level (see the table above); anything else about
 style is the user's preference, in `knowledge/preferences.md`.
@@ -503,7 +518,7 @@ Training: [<theme>](https://lichess.org/training/<theme>)
 
 | Date | | Game | Move | Clock | What happened | Links |
 |---|---|---|---|---|---|---|
-| YYYY-MM-DD | Missed | [<id>](../games/<game-id>/review/review.md), White, rapid | 23. f4?? | 2 s, 7:48 left | <what happened and the better move, with the short line> | [game](<link at the move>) · [explore](<board before the move>) |
+| YYYY-MM-DD | Missed | [<opening> vs <opponent>](../games/<game-id>/review/review.md) (<id>), White, rapid | 23. f4?? | 2 s, 7:48 left | <what happened and the better move, with the short line> | [game](<link at the move>) · [explore](<board before the move>) |
 | YYYY-MM-DD | Applied | ... | 31... Qd8 | ... | <what they saw> | ... |
 ```
 
@@ -549,7 +564,8 @@ Training: [<theme>](https://lichess.org/training/<theme>)
   themes, and report the numbers with the sample size. Record each pattern as a lesson in `knowledge/lessons.md`, with its games.
 - **Opening check**: `player_games.py stats --me --opening ...` for the score, then
   `explorer.py --deviation` on a few of those games to find where the user leaves book
-  and what's played instead. Keep conclusions in `knowledge/repertoire.md`.
+  and what's played instead. What it teaches is a lesson; the numbers go in the player's
+  `notes.md`.
 - **Opponent prep**: `fetch_user.py` and `player_games.py sync` / `stats` for the
   opponent: openings by colour, how they lose (time, resign, mate), clock habits. Write
   `players/<site>-<name>/notes.md`.
