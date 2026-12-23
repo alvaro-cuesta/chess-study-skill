@@ -250,8 +250,16 @@ can get lost in or focus on instead of the point you are making.
      For "why was X best, what else?": start from the opponent's threat, list the ways to
      answer it, then a short candidate table (move; type: defend, move the target,
      counterattack; what happens; eval), including the user's own move.
-   - Either way, end the moment with the lesson in one sentence the user can apply next
-     game ("before moving, check what the opponent's last move attacks").
+   - Either way, close the moment with the lesson on a line of its own, without waiting to
+     be asked and before the next moment: "**Lesson:** when one of your pieces is attacked,
+     stop and look for something bigger to attack before looking for a safe square." Write it
+     as a rule in `knowledge/lessons.md`: when to stop and what to ask, with no moves or
+     squares from this game, which belong in the explanation above it. If a recorded lesson
+     already covers it, use its wording and point to it.
+   - Record it right then ("Save as you go" in `SKILL.md`): the moment in
+     `games/<id>/review/review.md`, and the lesson with `lessons.py` ("Remembering lessons"
+     below), if the focus is the user. Under the **Lesson** line, link the lesson and say
+     what changed ("missed in 3 games now", "new lesson").
    - Let the clock shape the advice: a quick blunder calls for a habit of checking before
      moving; a long think that still failed calls for better calculation or evaluation.
 6. **Wrap up** with what applies: the pattern across the moments (including chances the
@@ -261,13 +269,13 @@ can get lost in or focus on instead of the point you are making.
    up ("Naming themes" below). End with one question
    to ask at the board, or a position to try, and offer to go through the user's own
    reasoning.
-7. **Save** a record for later sessions:
+7. **Save** what isn't saved yet for later sessions:
    - `games/<id>/review/sheet.json` + `sheet.html` (only when the user asked for one): one diagram
      per moment, before the move, with the played move as a red arrow and the best as a
      green arrow, the question or explanation as the note.
-   - `games/<id>/review/review.md`: the moments, causes, lessons and links, short.
-   - If the focus was the user: update `knowledge/lessons.md` (see below) and
-     `players/<site>-<me>/notes.md`. Otherwise, the focused player's `notes.md`.
+   - `games/<id>/review/review.md`: the moments, causes, lessons and links, short. Check
+     that it and `knowledge/lessons.md` have every moment you closed.
+   - The focused player's `players/<site>-<name>/notes.md`, the user's included.
 
 ## Socratic coaching
 
@@ -304,9 +312,9 @@ asking.
   nobody finds at the board), say so, offer the line on request, and step back to the
   decision that mattered: how could the user have judged the move without calculating it
   all? First check that it really is engine-deep and not a plan ("Positional moments").
-- **When they've solved it and ask for the lesson, answer directly**: what they got
-  right (in the game and in the discussion), why the idea was hard to see, the lesson in
-  one sentence, a habit for the board, and the puzzle themes to train it.
+- **When they've solved it, stop asking and close the moment**: what they got right (in
+  the game and in the discussion), why the idea was hard to see, the puzzle themes to
+  train it, and last the **Lesson** line ("Game review", step 5).
 
 ## Follow-up questions
 
