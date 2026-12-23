@@ -343,6 +343,9 @@ from a fixed list:
   knight reach next?", not "check for tactics".
 - Pitch it to their level: "is anything undefended?" for a beginner, "what does the pawn
   move stop guarding?" for a club player, comparing candidate plans for an advanced one.
+- Make it answerable in the time they have at the board. "What can they actually do to
+  your king?" sounds concrete but means calculating many lines, which nobody can afford in
+  rapid. For a positional judgement, ask for things seen at a glance ("Positional moments").
 - When the same question keeps coming up across games, it's a lesson not learnt yet:
   record the game under it in `knowledge/lessons.md`, so later reviews build on it.
 
@@ -418,6 +421,14 @@ Work in this order, and check every fact with the tools (`inspect_position.py`, 
 5. **The plan**, from this position and not from the name of its structure, then the
    candidate moves that serve it. Only now use the engine, to check
    the plan, and read its line for the plan's signs: which breaks and rook files appear.
+
+Teach it in the same order: first **what can be seen without calculating** (which queens
+and pieces are left, which lines are open, how many pieces point where, what a piece is in
+the way of) and the judgement that follows from it, then a line only to check that
+judgement or to show it's wrong. Don't answer a positional question with a tactic, or
+prove a plan with a long line: the user can't repeat that at the board. Looking at the
+captures and checks before playing the move is still needed, but as a last safety check,
+not as the way to judge the position.
 
 Two rules for the checking:
 
