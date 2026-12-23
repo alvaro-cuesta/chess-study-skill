@@ -173,7 +173,8 @@ def main(argv: list[str] | None = None) -> int:
             info = _manifest(dest)
             extra = (f": {info['files']} files, {info['bytes'] / 1e6:.0f} MB, "
                      f"{'WDL+DTZ' if info.get('dtz') else 'WDL only'}, in {find_syzygy(dest)}"
-                     if st == "installed" else f" (on {info['declined']})" if st == "declined" else "")
+                     if st == "installed" else f" (on {info['declined']})" if st == "declined"
+                     else f": none in {dest.resolve()}")  # in the wrong folder, it shows
             print(st + extra)
         elif opts.decline:
             dest.mkdir(parents=True, exist_ok=True)
