@@ -28,7 +28,7 @@ class TempDirTest(unittest.TestCase):
 
 def run(main, *args) -> tuple[int, str, str]:
     """Call a tool's main() with these arguments: (exit code, stdout, stderr)."""
-    out, err = io.TextIOWrapper(io.BytesIO(), encoding="utf-8"), io.StringIO()
+    out, err = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", newline="\n"), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
             code = main([str(a) for a in args])
