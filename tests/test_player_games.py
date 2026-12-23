@@ -1,4 +1,5 @@
 import json
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -143,10 +144,145 @@ class Filters(TempDirTest):
     def test_stats(self):
         code, out, _ = run(player_games.main, "stats", "lichess:Me")
         self.assertEqual(code, 0)
-        self.assertIn("Overall: 3 games, +1 =1 -1 (score 50%)", out)
-        self.assertIn("    Sicilian Defense: 2 games, +1 =0 -1 (score 50%)", out)
+        self.assertIn("Overall: 3 games, +1 =1 -1 (score 50% ±58)", out)
+        self.assertIn("    Sicilian Defense: 2 games, +1 =0 -1 (score 50% ±71)", out)
+        self.assertIn("Left out of the endgames and winning chances: 3 games", out)  # these have no PGN
         self.assertIn("ended with own clock low: 0/3", out)
         self.assertIn("ended with opponent's clock low: 3/3", out)
+
+
+def pgn(gid, moves, fen=None):
+    return (f'[Event "x"]\n[Site "https://lichess.org/{gid}"]\n' + (f'[FEN "{fen}"]\n' if fen else "")
+            + f"\n{moves} *")
+
+
+SHUFFLE = ["Nf3", "Nf6", "Ng1", "Ng8"]
+
+
+def shuffle(plies, evals):
+    """Knights going back and forth, with these evals ({ply: eval})."""
+    return " ".join(SHUFFLE[(n - 1) % 4] + (f" {{ [%eval {evals[n]}] [%clk 0:01:00] }}" if n in evals else "")
+                    for n in range(1, plies + 1))
+
+
+class LookInside(unittest.TestCase):
+    def look(self, moves, color="white", fen=None, variant="standard"):
+        return player_games.look_inside(pgn("a", moves, fen), {"color": color, "variant": variant})
+
+    def chance(self, *args):
+        c = self.look(*args)["chance"]
+        return c if c is None else round(c)
+
+    def test_evals_in_variations_are_not_the_games(self):
+        self.assertEqual(self.chance("1. e4 { [%eval 9] } 1... e5?! $6 { [%eval 1.0,20] } { a (good) move } "
+                                     "(1... c5 { [%eval 9] } (1... e6 { [%eval 9] }) 2. Nf3 { [%eval 9] })"), 59)
+        self.assertIsNone(self.chance("1. e4 { [%eval 9] } 1... e5 (1... c5 { [%eval 9] })"))
+
+    def test_winning_chances_after_move_10_are_the_players(self):
+        moves = shuffle(24, {19: "-9", 20: "1.0", 21: "-9"})
+        self.assertEqual(self.chance(moves), 59)
+        self.assertEqual(self.chance(moves, "black"), 41)
+        self.assertEqual(self.chance(shuffle(20, {20: "#-4"}), "black"), 98)
+
+    def test_a_game_that_ended_before_move_10_counts_with_its_end(self):
+        self.assertEqual(self.chance(shuffle(6, {5: "0.0", 6: "1.0"})), 59)
+        mate = "1. f3 { [%eval -0.7] } e5 2. g4 { [%eval #-1] } Qh4# { [%eval #0] }"
+        self.assertEqual((self.chance(mate), self.chance(mate, "black")), (0, 100))
+
+    def test_no_evals_no_chances(self):
+        self.assertIsNone(self.chance(shuffle(24, {})))
+        self.assertIsNone(self.chance(shuffle(24, {19: "1.0", 21: "1.0"})))
+        self.assertIsNone(self.chance(""))
+
+    def test_an_endgame_starts_when_the_exchange_is_over(self):
+        fen = "4k3/8/4p3/3r4/3R4/8/4P3/4K3 w - - 0 1"
+        moves = "Rxd5 { [%eval 9] } exd5 { [%eval 0.0] } Kd2 Kd7 Kd3 Kd6"
+        entered = {"pawns only": (0, 50.0), "any endgame": (0, 50.0)}
+        self.assertEqual(self.look(moves, "white", fen, "fromPosition")["endgames"], entered)
+
+    def test_material_is_the_players(self):
+        fen = "4k3/8/8/3r4/3R4/8/4P3/4K3 w - - 0 1"
+        for color, balance in (("white", 6), ("black", -6)):
+            self.assertEqual(self.look("Rxd5 Ke7 Rd1 Ke8 Rd2", color, fen, "fromPosition")["endgames"],
+                             {"rooks": (balance, None), "any endgame": (balance, None)})
+
+    def test_a_type_that_does_not_last_does_not_count(self):
+        fen = "4k3/8/8/3r4/3R4/8/4P3/4K3 w - - 0 1"
+        self.assertEqual(self.look("Rxd5 Ke7 Rd1 Ke8", "white", fen, "fromPosition")["endgames"], {})
+
+    def test_types(self):
+        for pieces, kind in {"6": "pawns only", "R5": "rooks", "B5": "minor pieces", "RN4": "rooks and minor pieces",
+                             "Q5": "queens", "QR4": "queens and other pieces", "QN4": "queens and other pieces"}.items():
+            seen = self.look("Kg2 Kf8 Kg1 Kg8", "white", f"6k1/p7/8/8/8/8/P7/{pieces}K1 w - - 0 1", "fromPosition")
+            with self.subTest(kind):
+                self.assertEqual(set(seen["endgames"]), {kind, "any endgame"})
+
+    def test_seven_pieces_are_not_an_endgame(self):
+        fen = "rn4k1/8/8/8/8/8/8/RNBN{}K1 w - - 0 1"
+        self.assertIn("any endgame", self.look("Kg2 Kg7 Kg1 Kg8", "white", fen.format("2"), "fromPosition")["endgames"])
+        self.assertEqual(self.look("Kg2 Kg7 Kg1 Kg8", "white", fen.format("B1"), "fromPosition")["endgames"], {})
+
+    def test_what_cannot_be_replayed_says_so(self):
+        self.assertIsNone(self.look("e4 e5 Ke3"))
+        self.assertIsNone(self.look("e4", variant="atomic"))
+
+
+class StatsInside(TempDirTest):
+    """stats, over games with their moves."""
+
+    def stats(self, *games):
+        h = player_games.History("lichess", "Me")
+        for n, (result, moves) in enumerate(games):
+            gid = f"game{n:04}"
+            h.append(record(gid, f"2026-01-{n + 1:02}", result), pgn(gid, moves))
+        code, out, err = run(player_games.main, "stats", "lichess:Me")
+        self.assertEqual(code, 0, err)
+        return out
+
+    # down to king and pawns against king and pawns, White two pawns behind
+    ENDGAME = ("e4 d5 exd5 Qxd5 Qf3 Qxf3 Nxf3 Bg4 Be2 Bxf3 Bxf3 Nc6 Bxc6 bxc6 Nc3 Nf6 Nd5 Nxd5 c4 Nb4 "
+               "a3 Nc2 Kd1 Nxa1 b4 Nb3 Bb2 Nxd2 Kxd2 e5 Bxe5 Bxb4 axb4")
+
+    def test_chances_come_with_the_score_of_the_same_games(self):
+        out = self.stats(("win", shuffle(20, {20: "0.0"})), ("loss", shuffle(20, {20: "1.0"})),
+                         ("loss", shuffle(20, {})), ("loss", "Ke2"))
+        self.assertIn("    Sicilian Defense: 4 games, +1 =0 -3 (score 25% ±50)\n"
+                      "      after move 10, winning chances 55%; in the same games: "
+                      "2 games, +1 =0 -1 (score 50% ±71)", out)
+        self.assertIn("Left out of the endgames and winning chances: 1 games", out)
+        self.assertIn("  any endgame: 0 games\n  pawns only: 0 games\n  rooks: 0 games\n", out)
+
+    def test_ten_games_get_a_margin(self):
+        out = self.stats(*[("win", shuffle(20, {20: ev})) for ev in ["0.0", "1.0"] * 5])
+        self.assertIn("winning chances 55% ±3; in the same games: 10 games", out)
+
+    def test_endgames(self):
+        out = self.stats(("loss", self.ENDGAME + " Rb8 Ke2 Rb6 Kf3 Rb5"), ("win", shuffle(20, {})))
+        self.assertIn("  any endgame: 1 games, +0 =0 -1 (score 0% ±100)\n", out)
+        self.assertIn("No winning chances after move 10: none of these games has evals saved", out)
+        self.assertNotIn("Left out", out)
+
+    def test_without_python_chess_it_says_what_is_missing(self):
+        with mock.patch.dict(sys.modules, {"chess": None}):
+            out = self.stats(("win", shuffle(20, {20: "0.0"})))
+        self.assertIn("Left out: winning chances and endgames. They need python-chess", out)
+        self.assertNotIn("any endgame", out)
+        self.assertIn("How games ended:", out)
+
+
+class FindPgns(TempDirTest):
+    def test_each_site_and_a_missing_file(self):
+        Path("games").mkdir()
+        chesscom = '[Event "x"]\n[White "A"]\n[Black "B"]\n[UTCDate "2026.01.02"]\n[UTCTime "03:04:{}"]\n\n1. {} *'
+        Path("games/m.pgn").write_text("\n\n".join([
+            pgn("aaaaaaaa", "e4"), pgn("game/bbbbbbbb", "d4"), '[Event "x"]\n[GameId "cccccccc"]\n\n1. c4 *',
+            chesscom.format("05", "f4"), chesscom.format("59", "g4")]) + "\n\n")
+        rows = [{"id": i, "site": "lichess", "file": "games/m.pgn"} for i in ("aaaaaaaa", "bbbbbbbb", "cccccccc", "dddddddd")]
+        rows += [{"id": "1", "site": "chesscom", "file": "games/m.pgn", "white": "A", "black": "B",
+                  "date": "2026-01-02T03:04:59+00:00"}, {"id": "eeeeeeee", "site": "lichess", "file": "games/none.pgn"}]
+        found = player_games.find_pgns(".", rows)
+        self.assertEqual({i: p.split()[-2] for i, p in found.items()},
+                         {"aaaaaaaa": "e4", "bbbbbbbb": "d4", "cccccccc": "c4", "1": "g4"})
 
 
 class Records(unittest.TestCase):

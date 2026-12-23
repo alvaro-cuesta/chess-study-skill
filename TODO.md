@@ -9,37 +9,6 @@
 
 ---
 
-So far the skill allows four things:
-
-- Connecting with chess platforms
-- General tools for analysis and output of boards as images, FEN, PGN etc.
-- Analyzing a game
-- Coaching a game
-
-But there's more to teaching chess -- what do you feel is missing from a coaching perspective?
-
----
-
-Related to that, do you think we should migrate some of the data to SQLite databases for ease of querying? Or maybe CSV/TSV. I like that some stuff is Markdown and readable by users, but it makes hard for you to query.
-
----
-
-Also related to the previous: at some point you suggested building a database from my game history for easier querying and analysis.
-
-Are there existing tools that help with that? If not, what would you build manually?
-
----
-
-Related to the database: a table of openings and endgames in `player_games.py stats`, to choose what to work on.
-
-- Question it answers: "I lose a lot in this opening. Is the opening the problem, or what I do afterwards?"
-- Per opening: score with its margin of error, and winning chances after move 10 (from the evals Lichess saved in the games)
-- Per type of endgame: what I enter it with and what I get out of it
-- Limits: only about 1,470 of 5,500 games have evals, and it says where I lose points, not why
-- Tried once by hand on 2026-12-23: results in `players/lichess-myname/notes.md`
-
----
-
 Do you think we should reorganize the skill for token saving and/or improving efficiency and context dirtiness? Or would it be counter-productive because it makes you have less context?
 
 ---

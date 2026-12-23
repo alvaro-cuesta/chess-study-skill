@@ -10,7 +10,8 @@ compatibility: Needs Python 3.10+ and python-chess. Engine analysis needs Stockf
 A set of small, composable command-line tools for working with chess games.
 All scripts live in `scripts/` next to this file and need Python 3.10+.
 `fetch_game.py`, `fetch_user.py`, `player_games.py`, `install_stockfish.py` and
-`check_network.py` use only the standard library. The rest need python-chess (`python -m pip install --user chess`), and the
+`check_network.py` use only the standard library (`player_games.py stats` leaves out the
+endgames and winning chances without python-chess). The rest need python-chess (`python -m pip install --user chess`), and the
 engine tools need Stockfish (`install_stockfish.py`). `chesskit.py` is a shared
 module, not a tool.
 
@@ -199,8 +200,8 @@ Getting games and players:
   from a link or id. When the user gives a game to study, fetch it first and work from the
   PGN rather than from memory.
 - **`fetch_user.py`**: a player's ratings, game counts and account details.
-- **`player_games.py`**: a player's whole history: download it, statistics (openings, how
-  games end, time trouble), list games by filter, copy one into `games/`.
+- **`player_games.py`**: a player's whole history: download it, statistics (openings,
+  types of endgame, how games end, time trouble), list games by filter, copy one into `games/`.
 - **`lichess_analysis.py`**: Lichess's own analysis of a Lichess game. Only the user can
   request it, with one click on the game page.
 
