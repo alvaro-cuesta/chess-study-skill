@@ -2,9 +2,7 @@
 """Package the chess-study skill as a .skill file, ready to upload or install elsewhere.
 
 A .skill file is a zip archive (the format Anthropic's skill-creator produces).
-Writes .dist/chess-study-<YYYY-MM-DD_HHMM>-<git commit>.skill (local time; with
-"-dirty" when the skill has uncommitted changes) containing the skill folder at
-its root:
+Writes .dist/chess-study-<version>.skill containing the skill folder at its root:
 
   chess-study/SKILL.md
   chess-study/scripts/...
@@ -13,6 +11,13 @@ Caches and junk (__pycache__, node_modules, *.pyc, .DS_Store) and a top-level
 evals/ folder are left out, as skill-creator does. Before zipping, SKILL.md's front matter
 is checked: a name (lowercase letters, digits and hyphens, at most 64 characters)
 matching the folder, and a description of at most 1024 characters.
+
+The version is the date, time and hash of the last commit that changed the skill folder
+(2026-12-23_1127-490a4c3), plus "-dirty" when the folder has uncommitted changes. It uses
+neither the build's time nor the latest commit, so that the same skill always gets the same
+version. Outside a git repository there is only the build's local time. The version
+is also written to the packaged SKILL.md as `metadata.version`, because the file name is lost
+once the skill is installed; the SKILL.md in the repo isn't changed.
 
 Usage:
   python scripts/package_skill.py [--skill .claude/skills/chess-study] [--out .dist]
@@ -60,21 +65,35 @@ def validate(skill: Path) -> str:
         problems.append("description is missing")
     elif len(desc) > 1024:
         problems.append(f"description is {len(desc)} characters (max 1024)")
+    if "metadata" in fm:
+        problems.append("metadata is written when packaging; remove it")
     if problems:
         raise SystemExit("error: SKILL.md: " + "; ".join(problems))
     return name
 
 
-def git_suffix(skill: Path) -> str:
-    """'-<short commit>' plus '-dirty' if the skill folder has uncommitted changes."""
+def build_version(skill: Path) -> str:
+    """<date>_<time>-<hash> of the last commit that changed the skill folder, plus "-dirty" with
+    uncommitted changes in it, or the build time outside a git repository."""
     def git(*args):
         r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
         return r.stdout.strip() if r.returncode == 0 else None
-    commit = git("rev-parse", "--short", "HEAD")
+    folder = str(skill.relative_to(ROOT))
+    time_format = "%Y-%m-%d_%H%M"  # no ':' (not allowed in Windows file names)
+    # The time in the commit's own time zone, so it's the same on every machine.
+    commit = git("log", "-1", f"--date=format:{time_format}", "--format=%cd-%h", "--", folder)
     if not commit:
-        return ""
-    dirty = git("status", "--porcelain", "--", str(skill.relative_to(ROOT)))
-    return f"-{commit}" + ("-dirty" if dirty else "")
+        return dt.datetime.now().strftime(time_format)
+    dirty = git("status", "--porcelain", "--", folder)
+    return commit + ("-dirty" if dirty else "")
+
+
+def stamp_version(skill_md: Path, version: str) -> bytes:
+    """SKILL.md's content with the version added at the end of its front matter."""
+    text = skill_md.read_bytes().decode("utf-8")
+    end = text.index("\n---\n", 4) + 1
+    # Quoted: YAML would read a commit such as 1234567 or 12e4567 as a number.
+    return f'{text[:end]}metadata:\n  version: "{version}"\n{text[end:]}'.encode("utf-8")
 
 
 def files(skill: Path) -> list[Path]:
@@ -99,14 +118,20 @@ def main(argv: list[str] | None = None) -> int:
 
     skill = opts.skill.resolve()
     name = validate(skill)
-    stamp = dt.datetime.now().strftime("%Y-%m-%d_%H%M")  # no ':' (not allowed on Windows)
-    out = opts.out / f"{name}-{stamp}{git_suffix(skill)}.skill"
+    version = build_version(skill)
+    out = opts.out / f"{name}-{version}.skill"
     out.parent.mkdir(parents=True, exist_ok=True)
 
     contents = files(skill)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for p in contents:
-            z.write(p, f"{name}/{p.relative_to(skill).as_posix()}")
+            arcname = f"{name}/{p.relative_to(skill).as_posix()}"
+            if p == skill / "SKILL.md":
+                info = zipfile.ZipInfo.from_file(p, arcname)
+                info.compress_type = zipfile.ZIP_DEFLATED
+                z.writestr(info, stamp_version(p, version))
+            else:
+                z.write(p, arcname)
     print(f"wrote {out} ({len(contents)} files, {out.stat().st_size // 1024} KiB)")
     return 0
 
