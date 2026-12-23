@@ -40,6 +40,39 @@ class Render(TempDirTest):
                 self.assertEqual(code, 1)
                 self.assertTrue(err.startswith("error: "), err)
 
+    def test_line_plays_on_from_the_chosen_move(self):
+        game = render_board.load_game("game.pgn", 1)
+        d = render_board.build_diagram({"at": "1w", "line": "c5, 2. Nf3"}, game)
+        expected = chess.Board()
+        for san in ("e4", "c5", "Nf3"):
+            expected.push_san(san)
+        self.assertEqual(d.board.fen(), expected.fen())
+        self.assertEqual(d.lastmove, expected.peek())
+        self.assertEqual(d.title, "After 1. e4, then c5 2. Nf3")
+        self.assertEqual((d.comment, d.eval, d.clock, d.ply), ("", "", "", None))
+
+    def test_line_with_a_pass_has_no_last_move(self):
+        d = render_board.build_diagram({"fen": chess.STARTING_FEN, "line": "e4 pass"}, None)
+        self.assertTrue(d.board.turn)
+        self.assertIsNone(d.lastmove)
+
+    def test_line_from_the_command_line_and_from_a_spec(self):
+        self.ok("game.pgn", "--at", "1w", "--line", "c5", "-o", "a.html")
+        Path("spec.json").write_text(json.dumps(
+            {"pgn": "game.pgn", "orientation": "white", "diagrams": [{"at": "1w", "line": "c5"}]}))
+        self.ok("--spec", "spec.json", "-o", "b.html")
+        self.assertIn("After 1. e4, then c5", Path("a.html").read_text(encoding="utf-8"))
+        self.assertEqual(Path("a.html").read_bytes(), Path("b.html").read_bytes())
+        code, _, err = run(render_board.main, "game.pgn", "--line", "Qh8", "-o", "c.svg")
+        self.assertEqual(code, 1)
+        self.assertIn("Qh8", err)
+
+    def test_options_a_spec_would_ignore_are_refused(self):
+        Path("spec.json").write_text(json.dumps({"pgn": "game.pgn", "diagrams": [{"at": "1w"}]}))
+        code, _, err = run(render_board.main, "--spec", "spec.json", "--line", "c5", "-o", "b.html")
+        self.assertEqual(code, 1)
+        self.assertIn("--line", err)
+
 
 if __name__ == "__main__":
     unittest.main()

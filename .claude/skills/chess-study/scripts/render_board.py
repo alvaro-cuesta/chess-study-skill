@@ -3,8 +3,8 @@
 
 Positions come from a FEN, or from a PGN at chosen moves. Arrows and marked
 squares can be added on the command line, or per diagram via a JSON spec.
-The last move and checks are highlighted. Arrows and circles already in the PGN ([%cal] / [%csl], e.g. from Lichess
-studies) are drawn automatically.
+The last move and checks are highlighted. Arrows and circles already in the PGN ([%cal] /
+[%csl], e.g. from Lichess studies) are drawn automatically.
 
 Move selectors (--at):
   start          initial position
@@ -12,6 +12,10 @@ Move selectors (--at):
   12w  or 12.    after White's 12th move
   12b  or 12...  after Black's 12th move
   31             after ply 31 (same numbering as Lichess URL fragments, #31)
+
+--line "Qh5 g6" plays moves from there (or from --fen) and shows the position they lead to;
+"pass" passes the turn. The PGN's comment, arrows, eval and clock aren't shown with it: they
+belong to the position it starts from.
 
 Annotations:
   --arrow e2e4[:color]   arrow (colors: green, red, blue, yellow; default green)
@@ -40,8 +44,9 @@ Notes:
 - An HTML card shows the move, Lichess eval and clock from the PGN, any PGN comment, your
   note, the FEN with a copy button, a link to the game at that move, and one that opens the
   position in the Lichess analysis board, with the last move played.
-- Per-diagram keys in a spec: at or fen, title,
-  note, arrows, marks, lastmove (false to disable), pgn_arrows (false to skip PGN arrows).
+- Per-diagram keys in a spec: at or fen, line, title, note, arrows, marks, lastmove (false to
+  disable), pgn_arrows (false to skip PGN arrows). With a spec's diagrams, the options that
+  describe a diagram (--at, --line, --arrow...) are refused: put them in the spec.
 - Orientation follows the game's meta.json by default.
 - To look at a position yourself, render a .png and Read it: easier to check than ASCII. To
   show the user positions, prefer an .html sheet, and tell them the file path.
@@ -64,7 +69,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from chesskit import ChessError, find_node, load_game  # noqa: E402  (exits if python-chess is missing)
+from chesskit import ChessError, find_node, load_game, play_line  # noqa: E402  (exits if python-chess is missing)
 from links import analysis_link, game_link, game_meta  # noqa: E402
 
 import chess  # noqa: E402
@@ -189,6 +194,14 @@ def diagram_from_fen(fen: str) -> Diagram:
     return Diagram(board=board, title=f"{side} to move")
 
 
+def play_from(d: Diagram, line: str) -> Diagram:
+    """The position after a line played from the diagram's. What belongs to the position it
+    starts from (PGN comment, arrows, eval, clock, link to the game) is left out."""
+    board = play_line(d.board, line)
+    return Diagram(board=board, lastmove=board.move_stack[-1] if board.move_stack else None,
+                   title=f"{d.title}, then {' '.join(line.replace(',', ' ').split())}")
+
+
 def build_diagram(item: dict, game: chess.pgn.Game | None) -> Diagram:
     if item.get("fen"):
         d = diagram_from_fen(item["fen"])
@@ -196,6 +209,8 @@ def build_diagram(item: dict, game: chess.pgn.Game | None) -> Diagram:
         d = diagram_from_node(find_node(game, str(item.get("at", "end"))))
     else:
         raise RenderError("a diagram needs either a fen or a pgn to pick a move from")
+    if item.get("line"):
+        d = play_from(d, item["line"])
     if item.get("lastmove") is False:
         d.lastmove = None
     if item.get("pgn_arrows") is False:
@@ -399,6 +414,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--spec", help="JSON spec describing one or more diagrams")
     ap.add_argument("--game", type=int, default=1, help="which game in a multi-game PGN (1-based)")
     ap.add_argument("--at", action="append", help="move selector; repeat for several diagrams (HTML)")
+    ap.add_argument("--line", help="moves to play from there first, e.g. 'Qh5 g6 Qxe5+'")
     ap.add_argument("--arrow", action="append", help="arrow like e2e4 or e2e4:red (repeatable)")
     ap.add_argument("--mark", action="append", help="circled square like f7 or f7:green (repeatable)")
     ap.add_argument("--note", help="note shown under the diagram (HTML)")
@@ -425,10 +441,14 @@ def main(argv: list[str] | None = None) -> int:
             pgn_path = str(base / pgn_path)
         game = load_game(pgn_path, opts.game if opts.pgn else spec.get("game", opts.game)) if pgn_path else None
 
-        cli_item = {"arrows": opts.arrow, "marks": opts.mark, "note": opts.note or ""}
+        cli_item = {"arrows": opts.arrow, "marks": opts.mark, "note": opts.note or "",
+                    "line": opts.line}
         if opts.no_lastmove:
             cli_item["lastmove"] = False
         if spec.get("diagrams"):
+            unused = [f"--{k}" for k in ("fen", "at", "line", "arrow", "mark", "note") if getattr(opts, k)]
+            if unused or opts.no_lastmove:
+                raise RenderError(f"{', '.join(unused) or '--no-lastmove'}: put it in the spec's diagrams")
             items = spec["diagrams"]
         elif opts.fen or spec.get("fen"):
             items = [{**cli_item, "fen": opts.fen or spec.get("fen")}]
