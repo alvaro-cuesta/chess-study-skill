@@ -1,6 +1,6 @@
 ---
 name: chess-study
-description: Toolkit for studying chess games and coaching. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, wants to learn from their games or improve, asks about a position, or wants to see a chess position or diagram. Provides scripts that fetch games (and get Lichess server analysis for them), player profiles and whole game histories (with stats on results, openings and time trouble), analyse games and positions with a local Stockfish, list a position's tactical facts and name tactical motifs, query the opening explorer and endgame tablebase, and render positions as SVG, PNG, or HTML analysis sheets; plus a coaching guide for level-appropriate game reviews.
+description: Toolkit for studying chess games and coaching. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, wants to learn from their games or improve, asks about a position, or wants to see a chess position or diagram. Provides scripts that fetch games (and get Lichess server analysis for them), player profiles and whole game histories (with stats on results, openings and time trouble), analyse games and positions with a local Stockfish, list the facts of a position, query the opening explorer and endgame tablebase, and render positions as SVG, PNG, or HTML analysis sheets; plus a coaching guide for level-appropriate game reviews.
 ---
 
 # Chess study toolkit
@@ -12,7 +12,7 @@ All scripts live in `scripts/` next to this file and need Python 3.10+.
 engine tools need Stockfish (`install_stockfish.py`). `chesskit.py` is a shared
 module, not a tool.
 
-Position-based tools (`eval_position`, `inspect_position`, `motifs`, `links`, `tablebase`,
+Position-based tools (`eval_position`, `inspect_position`, `links`, `tablebase`,
 `explorer`, `render_board`) share the same way of choosing a position: `--fen FEN`, or a PGN file
 plus `--at` (`start`, `end`, `12w` / `12.` = after White's 12th move, `12b` / `12...`
 = after Black's 12th, or a ply number). `--line "Qh5 g6"` plays moves from there first,
@@ -26,10 +26,8 @@ do wrong", "why is this move bad", patterns across their games, opening or oppon
 read `coach/COACH.md` and follow it. It covers working out whose moves to focus on (or
 asking), choosing between full explanations and pointers to explore (or asking),
 pitching explanations to the user's level, picking and explaining key moments, links for
-every move discussed, and recording lessons and how often they're missed.
-`coach/themes.md` lists the themes to name, how to detect each, and the Lichess puzzle
-themes to train them. `coach/strategy.md` explains positional moments: what the pawn
-facts mean, and the usual plans for common structures, kings and pieces.
+every move discussed, naming themes and the Lichess puzzles that train them, and
+recording lessons and how often they're missed.
 
 ## Network access
 
@@ -73,14 +71,15 @@ the list:
    `source.pgn` (`--side me` if it's the user's game) with `--verify`, in the background
    (it takes a few minutes), and save the annotated PGN and JSON in
    `games/<id>/engine/`. Judge moves by the verified report.
-3. For each critical moment, find out *why* before saying anything: `inspect_position.py`
-   for the concrete facts (hanging pieces, forks, pins, threats) and the pawn structure
-   (its Structure section), `eval_position.py` to test the candidate moves and lines you
-   want to talk about, `explorer.py --deviation` for the opening, and `tablebase.py` for
-   endgames with 7 or fewer pieces. `motifs.py` names the themes in the best line and in
-   what was played. When no short tactic explains a moment, don't stop at "it's a long
-   engine line": decide whether it is positional or engine-deep, and for a positional one
-   work out the plan (`coach/COACH.md`, "Positional moments").
+3. The flagged moves are where to start, not the full list: go through the game yourself too.
+   For each critical moment, find out *why* before saying anything. Look at the position
+   and form your own explanation first, then test it (`coach/COACH.md`, "Think first, then
+   check"): `inspect_position.py` for the facts, `eval_position.py` for the candidate moves
+   and lines you want to talk about, `explorer.py --deviation` for the opening, and
+   `tablebase.py` for endgames with 7 or fewer pieces. When no short tactic explains a
+   moment, don't stop at "it's a long engine line": decide whether it is positional or
+   engine-deep, and for a positional one work out the plan (`coach/COACH.md`, "Positional
+   moments").
 4. Show the moments with `render_board.py` (an HTML sheet for the user, PNGs for yourself).
    When you mention a move in text, add its links from `links.py`.
 
@@ -88,7 +87,8 @@ For a review aimed at the user's improvement, follow `coach/COACH.md` instead of
 here.
 
 Never state an evaluation, a best move, or a tactic you have not checked with these
-tools. Engine output says *what*; `inspect_position` helps say *why*.
+tools. Engine output says *what*; working out *why* is your job, and the tools check it.
+**No tool here looks for tactics or plans.** If you haven't looked, nobody has.
 
 Run them with the path relative to this skill's directory, e.g.
 `python <skill-dir>/scripts/fetch_game.py ...`.
@@ -304,7 +304,7 @@ python scripts/engine_server.py start NAME [--threads N] [--hash MB] [--idle S]
 python scripts/engine_server.py list | clear NAME | stop NAME | stop --all
 ```
 
-- Starts a Stockfish that stays up between tool calls. `eval_position.py`, `motifs.py`
+- Starts a Stockfish that stays up between tool calls. `eval_position.py`
   and `analyse_game.py --verify` use it with `--engine NAME`; without it, every tool
   starts its own, which is the normal way to work.
 - Worth it for a burst of calls on related positions (checking all the key moments of one
@@ -411,13 +411,16 @@ python scripts/analyse_game.py <pgn> [--side white|black|me] [--all] [--depth 20
 - `eval_position.py`'s default 5 s reaches about the same depth as the first pass, so
   it is not a deeper second opinion; `--verify` is. Use `eval_position.py` for the
   candidate moves and lines you are going to talk about.
-- Moves in already-lost positions rarely get flagged, because win% hardly moves.
+- **What it doesn't flag:** moves in already-won or already-lost positions, where win%
+  hardly moves; blunders the first pass didn't see, because `--verify` only re-searches
+  moves that were flagged or close to it; and moments that cost nothing but teach
+  something. No mark means no big drop at this depth, not that nothing happened.
 
 ### `scripts/eval_position.py`: test moves and lines
 
 ```
 python scripts/eval_position.py <position> [--multipv 3] [--moves "Qh5,Nf3"] [--line "Qh5 g6"]
-                                [--character] [--compare "O-O,O-O-O" --then "c6 f4"]
+                                [--compare "O-O,O-O-O" --then "c6 f4"]
                                 [--movetime 5 | --depth N] [--threads N] [--json]
 ```
 
@@ -436,20 +439,16 @@ python scripts/eval_position.py <position> [--multipv 3] [--moves "Qh5,Nf3"] [--
 - `--compare "A,B" --then "x y"` plays each candidate, then the same follow-up, and gives
   the eval after the candidate and after the follow-up (or where the follow-up stops being
   legal). Use it to show what one move changes, like with like.
-- `--character` adds evidence for whether the best move's edge is a short tactic,
-  positional, or engine-deep: the moves that keep the eval, the opponent's replies to the
-  best move that keep theirs, how forcing the best line is and the material it wins or
-  gives, whether a depth-8 search already agrees, and which moves recur across the lines
-  (where to look for the plan). It runs two extra searches. These are signs to weigh, not
-  a verdict; see `coach/COACH.md`, "Positional moments".
 
-### `scripts/inspect_position.py`: concrete facts, no engine
+### `scripts/inspect_position.py`: the facts of a position, no engine
 
 ```
 python scripts/inspect_position.py <position> [--line "..."] [--json]
 ```
 
-Computed exactly from the rules, so safe to quote:
+It counts and lists, exactly from the rules, so its output is safe to quote. It doesn't
+look for tactics or plans, and doesn't judge what it lists. Each list is complete for what
+its heading says:
 - the opening's name and ECO code, offline, from Lichess's list of named openings
   (`data/openings.tsv`): the position itself, so transpositions count, or else the last
   named position on the way there ("named after 1... b6"). A bare FEN only gets a name
@@ -457,50 +456,26 @@ Computed exactly from the rules, so safe to quote:
 - material and bishop pair;
 - king safety: attacked squares around each king, enemy pieces hitting that zone, pawn shield;
 - pawns: passed, isolated, doubled, islands;
-- structure (positional facts): open and half-open files, pawns no pawn can ever protect
-  (and whether they sit on a file the opponent can use), squares in the opponent's half
-  that no enemy pawn can ever attack, pawn breaks (a pawn that hits an enemy pawn now or
-  after 1-2 pushes), majorities by wing, and each bishop's own pawns on its colour and
-  own pawns blocking it. "Never" means by pawn advances; a pawn capture can change it.
-  These are inputs for a plan, not the plan (see `coach/COACH.md`, "Positional
-  moments");
+- structure: open and half-open files, pawns no pawn can ever protect (and whether they
+  sit on a file the opponent can use), squares on the 4th to 6th rank that no enemy pawn
+  can ever attack, pawn breaks within 2 moves (a pawn that would hit an enemy pawn; a
+  piece in its way is named), majorities by wing, and each bishop's own pawns on its
+  colour and own pawns blocking it. "Never" means by pawn advances; a pawn capture can
+  change it;
 - piece activity, for each piece but pawns and the king: the squares it can move to and
   how many are safe (no enemy pawn or cheaper piece attacks it, and it isn't attacked
-  while undefended), pins respected and checks ignored; the pieces with the fewest safe
-  squares; and the squares each side's pieces attack in the opponent's half, by wing.
-  Few safe squares points at the worst piece; the wing counts say where the pieces
-  are aimed. Both are counts, not verdicts: a piece with few squares can still be doing
-  an important job;
-- pieces en prise (the opponent wins material by capturing, by static exchange) and loose
-  (undefended) pieces;
+  while undefended), pins respected and checks ignored; and the squares each side's
+  pieces attack in the opponent's half, by wing. A piece with few squares can still be
+  doing an important job;
+- undefended pieces, including those whose only defenders are pinned to their king;
 - contested pieces: every attacked piece with its attackers and defenders, counting pieces
-  lined up behind others (doubled rooks, queen and bishop batteries);
-- absolute and relative pins, and skewers;
-- for the side to move: mate in one, checks, captures with exchange value, forks (and
-  whether the forking piece is safe);
-- what the other side would threaten if it were its move: mate in one, winning captures,
-  safe forks.
-
-### `scripts/motifs.py`: name the tactics in a line
-
-```
-python scripts/motifs.py <position> --best [PLIES] | --played [PLIES] | --line "Nxf6 c6 Nxe8+" [--json]
-```
-
-- Plays a line from the position and labels each move from the rules: check, double and
-  discovered check, fork, discovered attack, new pins and skewers, capture of an undefended
-  piece, recapture, removing a defender, interference, trapped piece, sacrifice, piece left
-  en prise, ignored mate threat, promotion, mate (back-rank, smothered).
-- From the rest of the line, on the move that starts the idea: deflection, attraction,
-  clearance, x-ray and in-between moves. These only show when the follow-up is in the line,
-  so give enough plies.
-- The moves: `--best` the engine's line (default 8 plies; material it gives is a
-  sacrifice), `--played` the next moves in the PGN (default 6), or `--line` your own.
-  Here `--line` is the line to label, not moves to play first.
-- Ends with the Lichess puzzle themes found and their training links.
-- `--best` on the position before a mistake shows what the user missed; `--played` shows
-  what went wrong. Labels are facts about the moves, not judgements: whether a "sacrifice"
-  works is the engine's call.
+  lined up behind others, and marking the ones pinned to their king;
+- enemy pieces lined up: every queen, rook or bishop line that hits one enemy piece with
+  another behind it, useful or not. Lines through a side's own piece (discovered attacks)
+  aren't listed;
+- every legal check, capture and mate in one, for both sides (the other side's as if it
+  were its move). Nothing says which are good. When the side to move is in check, the
+  other side's can't be listed, and the output says so.
 
 ### `scripts/lessons.py`: keep `knowledge/lessons.md` consistent
 

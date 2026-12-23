@@ -33,8 +33,11 @@ import chess  # noqa: E402
 BASE = "https://explorer.lichess.ovh"
 
 
-def query(board: chess.Board, opts) -> dict:
-    params = {"fen": board.fen(), "moves": opts.moves, "topGames": opts.top_games}
+ALL_MOVES = 100  # more than a position has in practice: --deviation must not miss a rare move
+
+
+def query(board: chess.Board, opts, moves: int | None = None) -> dict:
+    params = {"fen": board.fen(), "moves": moves or opts.moves, "topGames": opts.top_games}
     token = None
     if opts.db == "lichess":
         token = lichess_token()
@@ -95,9 +98,10 @@ def deviation(game, opts) -> None:
             print("The whole game is in the database." if last_book else "The game has no moves.")
             return
         board = node.board()
-        d = query(board, opts)
+        d = query(board, opts, ALL_MOVES)
         played = next((m for m in d.get("moves", []) if m["uci"] == nxt.move.uci()), None)
         n_played = total(played) if played else 0
+        unlisted = 0 if played else total(d) - sum(total(m) for m in d.get("moves", []))
         if n_played < opts.min_games:
             label = move_label(board, nxt.move)
             op = (d.get("opening") or {})
@@ -107,8 +111,12 @@ def deviation(game, opts) -> None:
             if op:
                 print(f"Opening at that point: {op.get('eco', '')} {op.get('name', '')}")
             print(f"Left the book with {label} [{selector(nxt)}]: "
-                  f"{n_played} game(s) in {total(d):,} from this position.")
+                  f"{n_played} game(s) in {total(d):,} from this position."
+                  + (f" The database left {unlisted:,} game(s) here without naming the move, so it "
+                     "may be among them." if unlisted > 0 else ""))
+            print("Later moves aren't checked: the game can come back to known positions by transposition.")
             print()
+            d["moves"] = d.get("moves", [])[:opts.moves]
             print_position(board, d, opts)
             return
         last_book = f"{move_label(board, nxt.move)} [{selector(nxt)}] ({n_played:,} games, {pct(played)})"

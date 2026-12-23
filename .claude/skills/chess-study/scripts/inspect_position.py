@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""List the concrete facts of a position, to explain *why* a move is good or bad.
+"""List the facts of a position, exact from the rules. No engine.
 
-No engine: everything here is computed exactly from the rules, so it is safe to
-quote. Reports material, king safety, pawn structure and positional facts (half-open
-files, unprotectable pawns, safe squares, pawn breaks, majorities, bishops), piece
-activity (safe squares per piece, squares attacked by wing), pieces that are en prise or
-loose, pins and skewers, checks and captures (with static exchange values),
-mate-in-one, possible forks, and what the side NOT to move would threaten if it
-were its turn.
+It counts and lists; it doesn't look for tactics or plans. Each section is complete for
+what its heading says, and says what it leaves out: material, king safety, pawn structure
+(half-open files, pawns no pawn can protect, squares no pawn can attack, pawn breaks,
+majorities, bishops), piece activity, undefended pieces, attackers and defenders of every
+attacked piece, enemy pieces lined up on one line, and each side's checks, captures and
+mates in one. Whether any of it matters is for the reader to work out, with
+eval_position.py to check.
 
 Examples:
   inspect_position.py --fen "<FEN>"
@@ -45,42 +45,6 @@ def pdesc(board: chess.Board, sq: int) -> str:
 def pname(board: chess.Board, sq: int) -> str:
     p = board.piece_at(sq)
     return f"{PIECE_NAMES[p.piece_type]} {SQ(sq)}"
-
-
-# --------------------------------------------------------------------------- exchanges
-
-def captured_value(board: chess.Board, move: chess.Move) -> int:
-    if board.is_en_passant(move):
-        return 1
-    return val(board.piece_at(move.to_square))
-
-
-def see(board: chess.Board, move: chess.Move) -> int:
-    """Static exchange evaluation of a capture, in pawns, for the side making it.
-
-    Plays out the cheapest legal recapture on the square each time, letting either
-    side stop when continuing would lose material. Uses legal moves, so pins count.
-    """
-    target = move.to_square
-    gains = [captured_value(board, move)]
-    b = board.copy(stack=False)
-    on_square = val(b.piece_at(move.from_square))
-    if move.promotion:
-        on_square = PIECE_VALUES[move.promotion]
-        gains[0] += on_square - 1
-    b.push(move)
-    while True:
-        recaptures = [m for m in b.legal_moves if m.to_square == target]
-        if not recaptures:
-            break
-        m = min(recaptures, key=lambda m: val(b.piece_at(m.from_square)))
-        gains.append(on_square - gains[-1])
-        on_square = val(b.piece_at(m.from_square))
-        b.push(m)
-    while len(gains) > 1:
-        last = gains.pop()
-        gains[-1] = -max(-gains[-1], last)
-    return gains[0]
 
 
 def hypothetical_turn(board: chess.Board, color: chess.Color) -> chess.Board | None:
@@ -168,11 +132,12 @@ def structure(board: chess.Board) -> dict:
                        for p in pawns[c]):
                 on_half_open = f not in pawn_files[enemy]
                 unprotectable.append(SQ(s) + (" (on a half-open file for the opponent)" if on_half_open else ""))
-        # squares in the opponent's half (files c-f) that no enemy pawn can ever attack
+        # squares on the 4th to 6th rank (seen from c) that no enemy pawn can ever attack;
+        # further on, no enemy pawn can attack any square
         holes = []
         fe = _forward(enemy)
         ranks = range(3, 6) if c == chess.WHITE else range(2, 5)
-        for f in range(2, 6):
+        for f in range(8):
             for r in ranks:
                 sq = chess.square(f, r)
                 if sq in pawns[enemy]:
@@ -184,28 +149,31 @@ def structure(board: chess.Board) -> dict:
                     continue
                 supported = bool(board.attackers(c, sq) & pawns[c])
                 holes.append(SQ(sq) + (" (supported by a pawn)" if supported else ""))
-        # pawn breaks: a pawn that attacks an enemy pawn now, or after 1-2 pushes
+        # pawn breaks: a pawn that attacks an enemy pawn now, or after 1-2 pushes; pieces
+        # standing in its way are named, since they can move (a pawn there ends the search)
         breaks = []
         fw = _forward(c)
         for s in sorted(pawns[c]):
             f, r = chess.square_file(s), chess.square_rank(s)
-            steps = [(0, 0)]
-            for k in (1, 2, 3):
+            in_way: list[str] = []
+            for k in range(4):
                 rk = r + k * fw
-                if not 0 <= rk <= 7 or board.piece_at(chess.square(f, rk)):
+                if not 0 <= rk <= 7:
                     break
+                sq = chess.square(f, rk)
+                if k and board.piece_at(sq):
+                    if board.piece_type_at(sq) == chess.PAWN:
+                        break
+                    in_way.append(pdesc(board, sq))
                 cost = k - 1 if (r == start_rank and k >= 2) else k
-                if cost <= 2:
-                    steps.append((k, cost))
-            for k, cost in steps:
-                rk = r + k * fw
+                if cost > 2:
+                    break
                 hits = [SQ(e) for e in pawns[enemy]
                         if abs(chess.square_file(e) - f) == 1 and chess.square_rank(e) == rk + fw]
                 if hits:
-                    where = SQ(chess.square(f, rk))
-                    breaks.append(f"{where} hits {', '.join(hits)} " + ("(now)" if cost == 0 else
-                                  f"({cost} move{'s' if cost > 1 else ''})"))
-                    break
+                    when = "now" if cost == 0 else f"{cost} move{'s' if cost > 1 else ''}"
+                    breaks.append(f"{SQ(sq)} hits {', '.join(hits)} ({when}"
+                                  + (f"; {', '.join(in_way)} in the way" if in_way else "") + ")")
         # majorities by wing
         majorities = []
         for wing, files in WINGS.items():
@@ -225,7 +193,7 @@ def structure(board: chess.Board) -> dict:
                            f"own pawns on its colour {same}/{len(pawns[c])}"
                            + (f"; blocked by own pawns {', '.join(blockers)}" if blockers else ""))
         out[COLOR[c].lower()] = {"half_open_files": half_open, "unprotectable_pawns": sorted(unprotectable),
-                                 "safe_squares_in_enemy_half": holes, "pawn_breaks": breaks,
+                                 "squares_no_enemy_pawn_can_attack": holes, "pawn_breaks": breaks,
                                  "majorities": majorities, "bishops": bishops}
     return out
 
@@ -307,26 +275,29 @@ def king_safety(board: chess.Board) -> dict:
     return out
 
 
-def threatened_pieces(board: chess.Board) -> dict:
-    """For each side: its pieces the opponent could win by capturing (SEE > 0), and loose pieces."""
+def _pinned_off(board: chess.Board, piece_sq: int, target: int) -> bool:
+    """The piece is pinned to its king and can't move to `target`."""
+    color = board.color_at(piece_sq)
+    return board.king(color) is not None and target not in board.pin(color, piece_sq)
+
+
+def loose_pieces(board: chess.Board) -> dict:
+    """For each side: its pieces (kings aside) that nothing defends. A defender pinned to
+    its king off that square doesn't count; those pieces say so."""
     out = {}
     for c in (chess.WHITE, chess.BLACK):
-        b = hypothetical_turn(board, not c)
-        en_prise, loose = [], []
+        loose = []
         for sq, piece in board.piece_map().items():
             if piece.color != c or piece.piece_type == chess.KING:
                 continue
-            defended = bool(board.attackers(c, sq))
-            attacked = bool(board.attackers(not c, sq))
-            if not defended:
-                loose.append(pdesc(board, sq) + (" (attacked)" if attacked else ""))
-            if b is not None and attacked:
-                caps = [m for m in b.legal_moves if m.to_square == sq]
-                best = max((see(b, m) for m in caps), default=0)
-                if best > 0:
-                    en_prise.append({"piece": pname(board, sq), "wins": best,
-                                     "by": sorted({b.san(m) for m in caps if see(b, m) == best})})
-        out[COLOR[c].lower()] = {"en_prise": en_prise, "loose": sorted(loose)}
+            defenders = board.attackers(c, sq)
+            if any(not _pinned_off(board, d, sq) for d in defenders):
+                continue
+            notes = ["attacked"] if board.attackers(not c, sq) else []
+            if defenders:
+                notes.append("only defended by pinned " + ", ".join(pdesc(board, d) for d in defenders))
+            loose.append(pdesc(board, sq) + (f" ({'; '.join(notes)})" if notes else ""))
+        out[COLOR[c].lower()] = sorted(loose)
     return out
 
 
@@ -343,7 +314,9 @@ def lined_up(board: chess.Board, sq: int) -> dict:
         if not new:
             return out
         for s in new:
-            out[COLOR[board.piece_at(s).color].lower()].append(pdesc(board, s) + (" (behind)" if behind else ""))
+            notes = (["behind"] if behind else []) + (["pinned"] if _pinned_off(board, s, sq) else [])
+            out[COLOR[board.piece_at(s).color].lower()].append(
+                pdesc(board, s) + (f" ({', '.join(notes)})" if notes else ""))
             seen.add(s)
             b.remove_piece_at(s)
         behind = True
@@ -367,12 +340,12 @@ RAYS = {chess.ROOK: [(1, 0), (-1, 0), (0, 1), (0, -1)],
 RAYS[chess.QUEEN] = RAYS[chess.ROOK] + RAYS[chess.BISHOP]
 
 
-def pins_and_skewers(board: chess.Board) -> list[str]:
+def alignments(board: chess.Board) -> list[str]:
+    """Every queen, rook or bishop line that hits an enemy piece with another enemy piece
+    next behind it. All of them: whether one is a useful pin or skewer isn't judged."""
     found = []
-    for sq, piece in board.piece_map().items():
-        if piece.piece_type not in RAYS:
-            continue
-        for df, dr in RAYS[piece.piece_type]:
+    for sq, piece in sorted(board.piece_map().items()):
+        for df, dr in RAYS.get(piece.piece_type, []):
             hits = []
             f, r = chess.square_file(sq) + df, chess.square_rank(sq) + dr
             while 0 <= f < 8 and 0 <= r < 8 and len(hits) < 2:
@@ -380,53 +353,27 @@ def pins_and_skewers(board: chess.Board) -> list[str]:
                 if board.piece_at(s):
                     hits.append(s)
                 f, r = f + df, r + dr
-            if len(hits) < 2:
+            if len(hits) < 2 or any(board.color_at(h) == piece.color for h in hits):
                 continue
-            front, back = board.piece_at(hits[0]), board.piece_at(hits[1])
-            if front.color == piece.color or back.color == piece.color:
-                continue
-            who = f"{COLOR[piece.color]} {pname(board, sq)}"
-            defended = lambda s: bool(board.attackers(board.piece_at(s).color, s))  # noqa: E731
-            # Winning the back piece is worth it if it is undefended or worth more than the attacker.
-            back_wins = back.piece_type != chess.KING and (not defended(hits[1]) or val(back) > val(piece))
-            front_must_move = (front.piece_type == chess.KING or val(front) > val(piece)
-                               or not defended(hits[0]))
-            if back.piece_type == chess.KING:
-                found.append(f"{who} pins {pname(board, hits[0])} to the king (absolute pin)")
-            elif val(back) > val(front) and back_wins:
-                found.append(f"{who} pins {pname(board, hits[0])} to {pname(board, hits[1])} (relative pin)")
-            elif val(front) > val(back) and front_must_move and back_wins:
-                found.append(f"{who} skewers {pname(board, hits[0])} through to {pname(board, hits[1])}")
+            king = " (absolute pin)" if board.piece_type_at(hits[1]) == chess.KING else \
+                " (check)" if board.piece_type_at(hits[0]) == chess.KING else ""
+            found.append(f"{COLOR[piece.color]} {pname(board, sq)}: {pname(board, hits[0])}, "
+                         f"then {pname(board, hits[1])}{king}")
     return found
 
 
-def tactics_for_side_to_move(board: chess.Board) -> dict:
-    checks, captures, mates, forks = [], [], [], []
+def forcing_moves(board: chess.Board) -> dict:
+    """The side to move's mates in one, checks and captures: every legal one."""
+    mates, checks, captures = [], [], []
     for m in board.legal_moves:
         san = board.san(m)
-        if board.is_capture(m):
-            captures.append({"move": san, "see": see(board, m)})
-        b = board.copy(stack=False)
-        b.push(m)
-        if b.is_checkmate():
+        if san.endswith("#"):
             mates.append(san)
-        elif b.is_check():
+        elif san.endswith("+"):
             checks.append(san)
-        # Forks: the moved piece attacks two or more targets worth hitting.
-        mover = b.piece_at(m.to_square)
-        targets = []
-        for t in b.attacks(m.to_square):
-            p = b.piece_at(t)
-            if not p or p.color == mover.color:
-                continue
-            if p.piece_type == chess.KING or val(p) > val(mover) or not b.attackers(p.color, t):
-                targets.append(pdesc(b, t))
-        if len(targets) >= 2:
-            safe = not b.attackers(not mover.color, m.to_square) or \
-                all(see(b, r) <= 0 for r in b.legal_moves if r.to_square == m.to_square)
-            forks.append({"move": san, "targets": targets, "piece_safe_on_square": safe})
-    captures.sort(key=lambda c: -c["see"])
-    return {"mate_in_one": mates, "checks": checks, "captures": captures, "forks": forks}
+        if board.is_capture(m):
+            captures.append(san)
+    return {"mate_in_one": sorted(mates), "checks": sorted(checks), "captures": sorted(captures)}
 
 
 def inspect(board: chess.Board) -> dict:
@@ -442,19 +389,14 @@ def inspect(board: chess.Board) -> dict:
         "pawns": pawn_structure(board),
         "structure": structure(board),
         "activity": activity(board),
-        "threatened": threatened_pieces(board),
+        "loose": loose_pieces(board),
         "contested": contested(board),
-        "pins_and_skewers": pins_and_skewers(board),
-        "side_to_move_options": tactics_for_side_to_move(board),
+        "lined_up": alignments(board),
+        "forcing_moves": {},
     }
-    other = hypothetical_turn(board, not board.turn)
-    if other is not None:
-        t = tactics_for_side_to_move(other)
-        data["opponent_threats"] = {
-            "mate_in_one": t["mate_in_one"],
-            "winning_captures": [c for c in t["captures"] if c["see"] > 0],
-            "forks": [f for f in t["forks"] if f["piece_safe_on_square"]],
-        }
+    for c in (board.turn, not board.turn):
+        b = hypothetical_turn(board, c)  # None: the side to move is in check, so it can't pass
+        data["forcing_moves"][COLOR[c].lower()] = forcing_moves(b) if b is not None else None
     return data
 
 
@@ -493,10 +435,10 @@ def print_text(d: dict) -> None:
         x = st[c]
         print(f"  {c.capitalize()}: half-open files {fmt_list(x['half_open_files'])}; "
               f"majorities {fmt_list(x['majorities'])}")
-        print(f"    pawns no pawn can ever protect: {fmt_list(x['unprotectable_pawns'])}")
-        print(f"    squares in the opponent's half no enemy pawn can ever attack (c-f files): "
-              f"{fmt_list(x['safe_squares_in_enemy_half'])}")
-        print(f"    pawn breaks: {fmt_list(x['pawn_breaks'])}")
+        print(f"    pawns off their starting rank that no pawn can ever protect: {fmt_list(x['unprotectable_pawns'])}")
+        print(f"    squares on its 4th-6th rank no enemy pawn can ever attack: "
+              f"{fmt_list(x['squares_no_enemy_pawn_can_attack'])}")
+        print(f"    pawn breaks within 2 moves: {fmt_list(x['pawn_breaks'])}")
         for b in x["bishops"]:
             print(f"    {b}")
     print("\nPiece activity (squares a piece can move to, safe/all; safe = no enemy pawn or "
@@ -510,34 +452,28 @@ def print_text(d: dict) -> None:
               f"fewest safe: {fmt_list(a['fewest_safe'])}")
         print(f"    squares attacked in the opponent's half: "
               + ", ".join(f"{k} {v}" for k, v in w.items()))
-    print("\nPieces in danger (if the opponent were to move; 'wins' = pawns won by exchange):")
-    for c, t in d["threatened"].items():
-        ep = [f"{x['piece']} (wins {x['wins']} via {fmt_list(x['by'])})" for x in t["en_prise"]]
-        print(f"  {c.capitalize()}: en prise: {fmt_list(ep)}; loose (undefended): {fmt_list(t['loose'])}")
-    print("\nContested pieces (attackers vs defenders; 'behind' = lined up behind another piece):")
+    print("\nUndefended pieces (kings aside):")
+    for c, t in d["loose"].items():
+        print(f"  {c.capitalize()}: {fmt_list(t)}")
+    print("\nContested pieces (attackers vs defenders; 'behind' = lined up behind another piece;\n"
+          "  'pinned' = pinned to its king, so it can't take part; a king can't take a defended piece):")
     for x in d["contested"] or [{"piece": None}]:
         if x["piece"] is None:
             print("  none")
             break
         print(f"  {x['color'].capitalize()} {x['piece']}: {len(x['attackers'])} attacker(s) "
               f"{fmt_list(x['attackers'])} vs {len(x['defenders'])} defender(s) {fmt_list(x['defenders'], '-')}")
-    print("\nPins and skewers:")
-    for p in d["pins_and_skewers"] or ["none"]:
+    print("\nEnemy pieces lined up (every one, useful or not; lines through a side's own piece aren't listed):")
+    for p in d["lined_up"] or ["none"]:
         print(f"  {p}")
-    o = d["side_to_move_options"]
-    print(f"\n{stm}'s options:")
-    print(f"  Mate in one: {fmt_list(o['mate_in_one'])}")
-    print(f"  Checks: {fmt_list(o['checks'])}")
-    print(f"  Captures (exchange value): "
-          f"{fmt_list([c['move'] + ' ' + format(c['see'], '+d') for c in o['captures']])}")
-    print(f"  Forks: {fmt_list([f['move'] + ' → ' + '+'.join(f['targets']) + ('' if f['piece_safe_on_square'] else ' (piece can be taken)') for f in o['forks']])}")
-    if "opponent_threats" in d:
-        t = d["opponent_threats"]
-        opp = "Black" if stm == "White" else "White"
-        print(f"\n{opp}'s threats (what {opp} could do if it were {opp}'s move):")
-        print(f"  Mate in one: {fmt_list(t['mate_in_one'])}")
-        print(f"  Winning captures: {fmt_list([c['move'] + ' ' + format(c['see'], '+d') for c in t['winning_captures']])}")
-        print(f"  Safe forks: {fmt_list([f['move'] + ' → ' + '+'.join(f['targets']) for f in t['forks']])}")
+    print("\nChecks, captures and mates in one (every legal one, good or bad):")
+    for c, o in d["forcing_moves"].items():
+        note = "" if c == d["side_to_move"] else " (if it were its move)"
+        if o is None:
+            print(f"  {c.capitalize()}: not listed, because {stm} is in check and can't pass the move")
+            continue
+        print(f"  {c.capitalize()}{note}: mates in one {fmt_list(o['mate_in_one'])}; "
+              f"checks {fmt_list(o['checks'])}; captures {fmt_list(o['captures'])}")
 
 
 def main(argv: list[str] | None = None) -> int:
