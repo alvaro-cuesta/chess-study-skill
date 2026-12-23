@@ -34,13 +34,12 @@ import time
 import webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fetch_game import (FetchError, fetch, http_get, my_side, parse_ref,  # noqa: E402
-                        save_into)
+from fetch_game import (FetchError, fetch, lichess_export, my_side,  # noqa: E402
+                        parse_ref, save_into)
 
 
 def status(game_id: str) -> dict:
-    raw = http_get(f"https://lichess.org/game/export/{game_id}?evals=true&moves=false&accuracy=true",
-                   accept="application/json")
+    raw = lichess_export(game_id, "application/json", evals="true", moves="false", accuracy="true")
     return json.loads(raw)
 
 
