@@ -452,6 +452,8 @@ def main(argv: list[str] | None = None) -> int:
 
         out = Path(opts.out)
         ext = out.suffix.lower()
+        if ext in (".html", ".svg", ".png"):
+            out.parent.mkdir(parents=True, exist_ok=True)
         if ext == ".html":
             write_html(diagrams, out, title=opts.title or spec.get("title", ""),
                        intro=spec.get("intro", ""), game=game, orientation=orientation, coords=coords)
@@ -465,7 +467,7 @@ def main(argv: list[str] | None = None) -> int:
                 write_png(svg, out, opts.size)
         else:
             raise RenderError("output must end in .svg, .png or .html")
-    except (RenderError, json.JSONDecodeError) as e:
+    except (RenderError, OSError, ValueError, subprocess.SubprocessError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
 
