@@ -7,7 +7,10 @@ to zeroing (DTZ), and every legal move ranked by its result.
 
 Positions with 5 pieces or fewer are read from the local tables when they are
 installed (install_syzygy.py): offline and instant, but without the distance to mate,
-which Syzygy doesn't store. Everything else, and --online, asks the Lichess tablebase.
+which Syzygy doesn't store. Everything else, and --online, asks the Lichess tablebase. So do
+local tables without the DTZ part (installed without --dtz): they know each move's result,
+but not which of two winning moves makes progress. If Lichess can't be reached, they answer,
+and the output says that moves with the same result aren't ranked.
 
 Examples:
   tablebase.py --fen "8/8/8/8/8/4k3/4p3/4K3 w - - 0 1"
@@ -95,6 +98,7 @@ def local_lookup(board: chess.Board) -> dict | None:
         return (not m["checkmate"], ORDER[m["category"]],
                 -dtz if m["category"] in ("win", "cursed-win") else dtz)
     data["moves"] = sorted(moves, key=key)
+    data["ranked"] = all(m["dtz"] is not None for m in moves)
     data["source"] = f"local Syzygy tables ({path})"
     return data
 
@@ -117,11 +121,16 @@ def main(argv: list[str] | None = None) -> int:
         pieces = chess.popcount(board.occupied)
         if pieces > 7:
             raise ChessError(f"the position has {pieces} pieces; tablebases cover at most 7")
-        data = None if opts.online else local_lookup(board)
-        if data is None:
+        data = local = None if opts.online else local_lookup(board)
+        if not local or not local["ranked"]:
             fen = urllib.parse.quote(board.fen().replace(" ", "_"), safe="/_-")
-            data = http_get_json(f"https://tablebase.lichess.ovh/standard?fen={fen}")
-            data["source"] = "Lichess tablebase"
+            try:
+                data = http_get_json(f"https://tablebase.lichess.ovh/standard?fen={fen}")
+                data["source"] = "Lichess tablebase"
+            except FetchError as e:
+                if not local:
+                    raise
+                print(f"note: {e}", file=sys.stderr)
     except (ChessError, FetchError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -162,7 +171,8 @@ def main(argv: list[str] | None = None) -> int:
         mine = INVERT.get(m.get("category", "unknown"), "unknown")
         tag = " (mate)" if m.get("checkmate") else " (stalemate)" if m.get("stalemate") else ""
         groups.setdefault(mine, []).append(f"{m['san']}{tag}{dist(m)}")
-    print("\nMoves, best first (result for the side to move):")
+    print("\nMoves, best result first" + (":" if data.get("ranked", True) else
+          "; those with the same result are in no particular order (no DTZ tables):"))
     for g, moves in groups.items():
         print(f"  {EXPLAIN.get(g, g)}: {', '.join(moves)}")
     return 0
