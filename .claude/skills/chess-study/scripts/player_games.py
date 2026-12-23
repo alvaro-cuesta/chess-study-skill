@@ -377,9 +377,17 @@ def sync_chesscom(h: History, since: dt.datetime | None) -> int:
 
 # --------------------------------------------------------------------------- filters and stats
 
+def day(text: str) -> str:
+    """A date for argparse. Dates are compared as text, so 2026-1-5 would sort after 2026-01-31."""
+    try:
+        return dt.datetime.strptime(text, "%Y-%m-%d").date().isoformat()
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a date (YYYY-MM-DD)") from None
+
+
 def add_filters(ap: argparse.ArgumentParser) -> None:
-    ap.add_argument("--since", help="from this date (YYYY-MM-DD)")
-    ap.add_argument("--until", help="up to this date (YYYY-MM-DD, inclusive)")
+    ap.add_argument("--since", type=day, help="from this date (YYYY-MM-DD)")
+    ap.add_argument("--until", type=day, help="up to this date (YYYY-MM-DD, inclusive)")
     ap.add_argument("--speed", help="comma separated, e.g. blitz,rapid")
     ap.add_argument("--color", choices=["white", "black"])
     ap.add_argument("--result", choices=["win", "loss", "draw"])
@@ -579,7 +587,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("sync", help="download new games")
     players_args(p)
-    p.add_argument("--since", help="first sync only: start from this date (YYYY-MM-DD); default: everything")
+    p.add_argument("--since", type=day, help="first sync only: start from this date (YYYY-MM-DD); default: everything")
     p = sub.add_parser("stats", help="summarise the history")
     players_args(p)
     add_filters(p)
