@@ -5,16 +5,14 @@ import sys
 import threading
 import time
 import unittest
-from pathlib import Path
 from unittest import mock
 
-from helpers import SCRIPTS, RawServer, TempDirTest, run
+from helpers import FAKE_ENGINE, SCRIPTS, RawServer, TempDirTest, run
 import chess
 import chess.engine
 import chesskit
 import engine_server
 
-FAKE = str(Path(__file__).with_name("fake_engine.py"))
 real_popen = subprocess.Popen
 
 
@@ -24,7 +22,7 @@ class EngineServer(TempDirTest):
 
     def start(self, name="e", idle=60):
         with mock.patch("engine_server.subprocess.Popen",
-                        side_effect=lambda cmd, **kw: real_popen([sys.executable, FAKE], **kw)), \
+                        side_effect=lambda cmd, **kw: real_popen([sys.executable, str(FAKE_ENGINE)], **kw)), \
                 mock.patch("install_stockfish.find_stockfish", return_value="fake"), \
                 mock.patch("chesskit.syzygy_path", return_value=None):
             server = engine_server.Server(name, 1, 16, idle)

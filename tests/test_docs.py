@@ -1,0 +1,86 @@
+"""The documentation against the tools: what it names must exist."""
+
+import importlib
+import re
+import sys
+import unittest
+
+from helpers import SCRIPTS, run
+
+SKILL = SCRIPTS.parent
+MODULES = {"chesskit", "machine", "engine_relay"}  # not run by hand
+TOOLS = sorted(p.stem for p in SCRIPTS.glob("*.py") if p.stem not in MODULES)
+SUBCOMMANDS = {"player_games": ["sync", "stats", "list", "extract"], "lessons": ["list", "add", "new", "recount"],
+               "engine_server": ["start", "stop", "clear", "list"]}
+DOCS = {p.relative_to(SKILL).as_posix(): p.read_text(encoding="utf-8")
+        for p in (SKILL / "SKILL.md", SKILL / "coach" / "COACH.md")}
+OPTION = re.compile(r"(?<![\w-])--[a-z][a-z-]*")
+
+
+def options(tool: str) -> set[str]:
+    """The options a tool really accepts, from the list that argparse writes."""
+    main = importlib.import_module(tool).main
+    listed = []
+    for args in [["--help"]] + [[c, "--help"] for c in SUBCOMMANDS.get(tool, [])]:
+        code, out, err = run(main, *args)
+        assert code == 0, (tool, args, err)
+        listed += re.findall(r"^  (-.*?)(?:  |$)", out.split("\noptions:\n")[1].split("\n\n")[0], re.M)
+    return set(OPTION.findall(" ".join(listed)))
+
+
+class Docs(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.options = {t: options(t) for t in TOOLS}
+        cls.all_options = set().union(*cls.options.values())
+
+    def test_skill_md_lists_every_tool(self):
+        listed = set(re.findall(r"^- \*\*`(\w+)\.py`\*\*", DOCS["SKILL.md"], re.M))
+        self.assertEqual(listed, set(TOOLS))
+
+    def test_scripts_named_in_the_docs_exist(self):
+        texts = {**DOCS, **{t: sys.modules[t].__doc__ for t in TOOLS}}
+        for name, text in texts.items():
+            for script in re.findall(r"(?<!\$)\b(\w+)\.py\b", text):
+                with self.subTest(name, script=script):
+                    self.assertTrue((SCRIPTS / f"{script}.py").exists())
+
+    def test_options_in_a_commands_example_belong_to_that_tool(self):
+        """`tool.py ... --option`, up to the end of the line, code span or clause."""
+        texts = {**DOCS, **{t: sys.modules[t].__doc__.replace("\\\n", " ") for t in TOOLS}}
+        for name, text in texts.items():
+            for tool, rest in re.findall(r"\b(\w+)\.py((?: (?!and )[^`\n#;|]*)?)", text):
+                if tool in self.options:
+                    for option in OPTION.findall(rest):
+                        with self.subTest(name, command=tool + rest):
+                            self.assertIn(option, self.options[tool])
+
+    def test_every_option_mentioned_exists_somewhere(self):
+        for name, text in DOCS.items():
+            for option in set(OPTION.findall(text)) - {"--user"}:  # pip's
+                with self.subTest(name, option=option):
+                    self.assertIn(option, self.all_options)
+        for tool in TOOLS:
+            for option in set(OPTION.findall(sys.modules[tool].__doc__)):
+                with self.subTest(tool, option=option):
+                    self.assertIn(option, self.all_options)
+
+    def test_tools_said_to_share_the_position_options_do(self):
+        sentence = re.search(r"Position-based tools \((.*?)\)", DOCS["SKILL.md"], re.S).group(1)
+        for tool in re.findall(r"`(\w+)`", sentence):
+            with self.subTest(tool):
+                self.assertLessEqual({"--fen", "--at", "--line"}, self.options[tool])
+
+    def test_sections_referred_to_by_name_exist(self):
+        headings = set(re.findall(r"^#+ (.+)$", "\n".join(DOCS.values()), re.M))
+        titles = {h.split(":")[0].strip("` ") for h in headings}
+        titles |= {" ".join(b.split()).rstrip(".") for b in re.findall(r"\*\*([^*]+)\*\*", "\n".join(DOCS.values()))}
+        texts = {**DOCS, **{t: sys.modules[t].__doc__ for t in TOOLS}}
+        for name, text in texts.items():
+            for title in re.findall(r'(?:COACH\.md`?|SKILL\.md`?),\s+"([^"]+)"', text):
+                with self.subTest(name, section=title):
+                    self.assertIn(" ".join(title.split()), titles)
+
+
+if __name__ == "__main__":
+    unittest.main()
