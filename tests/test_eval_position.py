@@ -32,7 +32,8 @@ class Eval(TempDirTest):
         code, out, _ = self.ask(*START, "--compare", "e4,a4", "--then", "1... e5 2. Qh5", "--json")
         rows = json.loads(out)["candidates"]
         self.assertEqual(code, 0)
-        self.assertEqual(rows[0]["then"], "1... e5 2. Qh5")
+        # python-chess 1.x writes "1...e5".
+        self.assertEqual(rows[0]["then"].replace("... ", "..."), "1...e5 2. Qh5")
         self.assertEqual(rows[1]["after_then"], {"error": "Qh5 is not legal here"})
 
     def test_a_finished_game(self):

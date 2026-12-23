@@ -156,6 +156,10 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
 - They don't replace trying the change for real, on the case that failed.
   *Why:* the stand-ins do what we think Stockfish and Lichess do. That Lichess writes
   castling as `e1h1` was only found by asking Lichess.
+- GitHub runs them on every push and pull request (`.github/workflows/test.yml`), on Linux,
+  Windows and macOS, with the oldest Python that `SKILL.md` promises and the newest.
+  *Why:* they had only run on one Windows machine with python-chess 2. Python 3.10 gets
+  python-chess 1.11, which writes `1...e5` where 2 writes `1... e5`, and three tests failed.
 - `test_docs.py` checks the docs against the tools: scripts, options and sections that they
   name must exist.
   *Why:* `SKILL.md` promised a `--line` that `render_board.py` didn't have.
@@ -219,3 +223,6 @@ correct. It settled `motifs.py` after arguing had gone back and forth: both agen
   *Why:* the engine server once opened a window on the user's screen.
 - `scripts/package_skill.py` (top level, not part of the skill) builds the `.skill` file
   into `.dist/` and checks `SKILL.md`'s front matter.
+- To publish it: on GitHub, Actions > Release > Run workflow
+  (`.github/workflows/release.yml`). It runs all the tests first, and refuses a version that
+  is already published, so a release needs a commit that changed the skill's folder.
