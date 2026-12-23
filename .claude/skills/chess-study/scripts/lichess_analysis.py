@@ -116,6 +116,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             gid = game_id_from(raw)
             d = status(gid)
+            saved = refetch(gid, opts.into) if opts.into and analysed(d) else None
         except FetchError as e:
             print(f"error: {raw}: {e}", file=sys.stderr)
             failures += 1
@@ -125,8 +126,8 @@ def main(argv: list[str] | None = None) -> int:
             failures += 1
         elif analysed(d):
             print(f"{gid}: has server analysis\n{summary(d)}")
-            if opts.into:
-                print(f"  saved {refetch(gid, opts.into)}")
+            if saved:
+                print(f"  saved {saved}")
         else:
             pending[gid] = d
 
@@ -148,14 +149,16 @@ def main(argv: list[str] | None = None) -> int:
             for gid in list(pending):
                 try:
                     d = status(gid)
-                except FetchError as e:
+                    if not analysed(d):
+                        continue
+                    saved = refetch(gid, opts.into) if opts.into else None
+                except FetchError as e:  # try again at the next poll
                     print(f"  {gid}: {e}", file=sys.stderr)
                     continue
-                if analysed(d):
-                    print(f"{gid}: analysis ready\n{summary(d)}")
-                    if opts.into:
-                        print(f"  saved {refetch(gid, opts.into)}")
-                    del pending[gid]
+                print(f"{gid}: analysis ready\n{summary(d)}")
+                if saved:
+                    print(f"  saved {saved}")
+                del pending[gid]
         for gid in pending:
             print(f"{gid}: still no analysis after {opts.wait} s (was it requested?)")
     timed_out = bool(pending and opts.wait)

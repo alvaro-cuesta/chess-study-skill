@@ -41,7 +41,8 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fetch_game import USER_AGENT, FetchError, _urlopen, blocked_hint, http_get_json  # noqa: E402
+from fetch_game import (DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint, dropped,  # noqa: E402
+                        http_get_json)
 
 REPO = "official-stockfish/Stockfish"
 DEFAULT_DEST = Path(".engines") / "stockfish"
@@ -111,15 +112,23 @@ def download(url: str, to: Path) -> None:
         # GitHub redirects release downloads to release-assets.githubusercontent.com.
         raise FetchError(f"download failed for {url}: {getattr(e, 'reason', e)}"
                          f"{blocked_hint(url)} (github.com and release-assets.githubusercontent.com)") from None
-    with resp, open(to, "wb") as f:
-        total = int(resp.headers.get("Content-Length") or 0)
-        done = 0
-        while chunk := resp.read(1 << 20):
-            f.write(chunk)
-            done += len(chunk)
-            if total:
-                print(f"\r  {done >> 20} / {total >> 20} MiB", end="", file=sys.stderr)
-    print(file=sys.stderr)
+    except DROPPED as e:
+        raise FetchError(dropped(url, e)) from None
+    total = int(resp.headers.get("Content-Length") or 0)
+    done = 0
+    try:
+        with resp, open(to, "wb") as f:
+            while chunk := resp.read(1 << 20):
+                f.write(chunk)
+                done += len(chunk)
+                if total:
+                    print(f"\r  {done >> 20} / {total >> 20} MiB", end="", file=sys.stderr)
+    except DROPPED as e:
+        raise FetchError(dropped(url, e)) from None
+    finally:
+        print(file=sys.stderr)
+    if total and done != total:  # reading in chunks doesn't notice a connection cut short
+        raise FetchError(f"got {done} of {total} bytes of {url}; try again")
 
 
 def safe_extract(archive: Path, into: Path) -> None:

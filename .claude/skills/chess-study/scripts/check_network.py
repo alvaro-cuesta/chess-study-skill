@@ -25,7 +25,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fetch_game import USER_AGENT, _urlopen, proxy_denied  # noqa: E402
+from fetch_game import DROPPED, USER_AGENT, _urlopen, proxy_denied  # noqa: E402
 
 # Domain -> a small URL on it that normally answers (any HTTP answer from the real
 # server counts as reachable; a 403 from a proxy or a connection failure does not).
@@ -68,8 +68,8 @@ def probe(domain: str) -> tuple[str, str]:
         return "ok", f"HTTP {e.code} (server reached)"
     except urllib.error.URLError as e:
         return "blocked", str(e.reason)
-    except OSError as e:
-        return "blocked", str(e)
+    except DROPPED as e:
+        return "blocked", str(e) or type(e).__name__
 
 
 def main(argv: list[str] | None = None) -> int:
