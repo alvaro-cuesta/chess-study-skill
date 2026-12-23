@@ -20,6 +20,13 @@ Normalised output per user:
   games {total, win, loss, draw},
   ratings {<perf>: {rating, games, provisional, rd, best, best_game, win, loss, draw, last_played}}
   (fields a site doesn't provide are omitted)
+
+Notes:
+- status is active, closed or tos-violation. Chess.com also gives the best rating with its
+  game, win/loss/draw and last played date; Lichess also gives recent rating progress.
+- --set-me also records the accounts as the user's own in knowledge/profile.json.
+- Refresh the user's profile at the start of a study session if its fetched_at is more than
+  a few days old. Also useful to size up an opponent.
 """
 
 from __future__ import annotations
@@ -221,7 +228,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Fetch player info from Lichess or Chess.com.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Examples:" + __doc__.split("Examples:", 1)[1],
+        epilog=__doc__.split("\n", 1)[1].strip(),
     )
     ap.add_argument("users", nargs="*", help="lichess:<name>, chesscom:<name>, or a profile URL")
     ap.add_argument("--me", action="store_true", help="fetch the user's own accounts (knowledge/profile.json)")

@@ -23,6 +23,11 @@ Examples:
   lessons.py new --title "Castle where your rooks join your plan" \\
       --rule "Before castling, ask which files your pawn breaks need..." --training "pin,fork"
   lessons.py recount
+
+Notes:
+- One row per game per lesson. --replace rewrites this game's whole row, "What happened"
+  included, and prints the old text: put what is still true into --what.
+- Every command recounts. Use recount alone after a hand edit.
 """
 
 from __future__ import annotations
@@ -325,7 +330,7 @@ def new_section(title: str, rule: str, training: list[str]) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Keep knowledge/lessons.md consistent.",
                                  formatter_class=argparse.RawDescriptionHelpFormatter,
-                                 epilog="Examples:" + __doc__.split("Examples:", 1)[1])
+                                 epilog=__doc__.split("\n", 1)[1].strip())
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list", help="the lessons and their counts")
     a = sub.add_parser("add", help="add a game under a lesson")
@@ -336,7 +341,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--missed", action="store_true")
     r.add_argument("--applied", action="store_true")
     a.add_argument("--what", required=True, help="what happened, with the better move and its short line")
-    a.add_argument("--replace", action="store_true", help="replace this game's existing row")
+    a.add_argument("--replace", action="store_true", help="replace this game's existing row, its text included")
     n = sub.add_parser("new", help="add a lesson")
     n.add_argument("--title", required=True)
     n.add_argument("--rule", required=True, help="the rule, as a question or habit for the board")
@@ -363,7 +368,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise ChessError(f'"{les.title}" already has a row for {short} (one row per game; '
                                  "--replace to overwrite it)")
             for i in reversed(same):
-                rows.pop(i)
+                print(f"Replaced text: {rows.pop(i)[5]}")
             rows.append(row)
             les.set_rows(rows)
             print(f'Added to "{les.title}": ' + " | ".join(row[:5]))

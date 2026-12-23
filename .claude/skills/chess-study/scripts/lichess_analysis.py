@@ -12,10 +12,11 @@ click on the game page ("Request a computer analysis"). This tool does the rest:
   3. with --wait, polls until the analysis is ready (usually under a minute after
      the click);
   4. re-downloads the analysed game into games/<id>/source.pgn (with --into), so it
-     carries Lichess's [%eval] comments, and prints the per-side summary.
+     carries Lichess's [%eval] comments, and prints the per-side summary (accuracy, ACPL,
+     inaccuracies, mistakes, blunders).
 
-Chess.com games are not handled: importing them into Lichess is a separate step,
-done only when the user asks for it.
+Only single Lichess games: no studies, broadcasts or Chess.com games (import those into
+Lichess only if the user asks).
 
 Examples:
   lichess_analysis.py https://lichess.org/abcd1234                    # status only
@@ -98,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Get Lichess server analysis for Lichess games.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Examples:" + __doc__.split("Examples:", 1)[1],
+        epilog=__doc__.split("\n", 1)[1].strip(),
     )
     ap.add_argument("games", nargs="+", help="Lichess game URLs or ids, or games/lichess-game-<id> folders")
     ap.add_argument("--open", action="store_true", help="open unanalysed games in the browser")

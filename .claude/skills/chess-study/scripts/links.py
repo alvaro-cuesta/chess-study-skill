@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """Links for talking about a position: the game at that move, and a clean analysis board.
 
-  game   the game on its site, at this move (Lichess: with its computer analysis, clocks
-         and the move list, so the annotated context)
-  board  the position on the Lichess analysis board, to explore: a one-move PGN (the move
-         that led to it is highlighted), or the bare FEN when there is no such move
-  line   with --line: the move before the line, then the whole line, on the analysis
-         board, to step through (opens at the end, or at the line's start with --open start)
-         (or after N of its moves with --open N); --alt adds alternative lines to it
-  line_san  the line as text, for the link's anchor: "14... h6 15. Bxa6 Bxa6"
+Prints:
+  game      the game on its site at this move (Lichess games and studies: with its computer
+            analysis and clocks; Chess.com: the game page). With --line, the move before the
+            line.
+  board     the position on the Lichess analysis board, to explore. It opens as the move
+            that led there, played from the position before, so the user knows where they
+            are. A position with no such move (a bare --fen, the start, right after a `pass`)
+            comes alone, so use a PGN and --at, not --fen, for a position from a game. With
+            --line, the line's last position.
+  line      with --line: the move before the line, then the whole line, to step through. It
+            opens at the end of the line; --open changes that.
+  line_san  the line as text, for the link's anchor: "14... h6 15. Bxa6 Bxa6". alt_san is
+            the same for each --alt.
 
 Examples:
   links.py games/lichess-game-abcd1234/source.pgn --at 36b
@@ -20,6 +25,10 @@ Examples:
   links.py game.pgn --at 21b --before            # before 21... e4, to find the move
   links.py --fen "<FEN>" --flip
   links.py game.pgn --at 36b --json
+
+Notes:
+- --full is for when how the game got there matters.
+- Orientation follows the game's meta.json.
 """
 
 from __future__ import annotations
@@ -141,7 +150,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Links to a position: the game at that move, and a clean analysis board.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Examples:" + __doc__.split("Examples:", 1)[1],
+        epilog=__doc__.split("\n", 1)[1].strip(),
     )
     add_position_args(ap)
     ap.add_argument("--before", action="store_true",

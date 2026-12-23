@@ -18,6 +18,18 @@ side to move.
 
 --compare plays each candidate, then the same follow-up (--then), and evaluates both
 points, so candidates are compared like with like rather than each by its own best line.
+
+Notes:
+- Each line gives the eval, the win%, the depth and the moves in SAN.
+- Several lines cost depth: Stockfish measured 3 lines as clearly weaker than 1 in the same
+  time. When the question is only "what's the best move or eval here?", use --multipv 1.
+- --moves takes even bad moves the engine wouldn't list.
+- Also shows Lichess's cloud eval when it has one for the position: a cached deep
+  evaluation (often depth 40-70) that exists mostly for opening and other popular
+  positions; nothing once a game leaves well-trodden lines. It needs lichess.org, and it
+  isn't asked with --moves.
+- Names the opening (see inspect_position.py --help).
+- With --compare, it says where the follow-up stops being legal for a candidate.
 """
 
 from __future__ import annotations
@@ -108,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Evaluate a position with Stockfish.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Examples:" + __doc__.split("Examples:", 1)[1],
+        epilog=__doc__.split("\n", 1)[1].strip(),
     )
     add_position_args(ap)
     add_engine_args(ap, movetime=5)

@@ -76,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Check the web domains the chess-study skill needs.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Examples:" + __doc__.split("Examples:", 1)[1],
+        epilog=__doc__.split("\n", 1)[1].strip(),
     )
     ap.add_argument("--only", help=f"comma separated features: {', '.join(FEATURES)}")
     ap.add_argument("--json", action="store_true")

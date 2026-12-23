@@ -13,6 +13,11 @@ Examples:
   tablebase.py --fen "8/8/8/8/8/4k3/4p3/4K3 w - - 0 1"
   tablebase.py games/<id>/source.pgn --at 54b
   tablebase.py games/<id>/source.pgn --at 54b --online    # Lichess, with distance to mate
+
+Notes:
+- With local tables, DTZ is sometimes one ply off (Syzygy stores it rounded in some
+  positions; results are exact), and moves are ranked by DTZ.
+- Positions with castling rights always go to Lichess. The output says which source answered.
 """
 
 from __future__ import annotations
@@ -98,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Look up a position in the Lichess endgame tablebase.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Examples:" + __doc__.split("Examples:", 1)[1],
+        epilog=__doc__.split("\n", 1)[1].strip(),
     )
     add_position_args(ap)
     ap.add_argument("--json", action="store_true", help="print the raw tablebase answer")

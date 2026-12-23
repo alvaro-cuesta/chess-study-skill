@@ -3,7 +3,7 @@
 
 Positions come from a FEN, or from a PGN at chosen moves. Arrows and marked
 squares can be added on the command line, or per diagram via a JSON spec.
-Arrows and circles already in the PGN ([%cal] / [%csl], e.g. from Lichess
+The last move and checks are highlighted. Arrows and circles already in the PGN ([%cal] / [%csl], e.g. from Lichess
 studies) are drawn automatically.
 
 Move selectors (--at):
@@ -35,6 +35,18 @@ JSON spec (all keys optional except diagrams; "pgn" is a path relative to the sp
      {"at": "23b", "title": "The critical moment", "note": "Black misses ...",
       "arrows": ["d1h5:red", "e4e5"], "marks": ["f7"], "lastmove": true},
      {"fen": "8/8/...", "note": "A position not from the game"}]}
+
+Notes:
+- An HTML card shows the move, Lichess eval and clock from the PGN, any PGN comment, your
+  note, the FEN with a copy button, a link to the game at that move, and one that opens the
+  position in the Lichess analysis board, with the last move played.
+- Per-diagram keys in a spec: at or fen, title,
+  note, arrows, marks, lastmove (false to disable), pgn_arrows (false to skip PGN arrows).
+- Orientation follows the game's meta.json by default.
+- To look at a position yourself, render a .png and Read it: easier to check than ASCII. To
+  show the user positions, prefer an .html sheet, and tell them the file path.
+- Only write notes you have checked. Verify tactics with python-chess (attackers, legal
+  moves) and take evaluations from the PGN or an engine, not from intuition.
 """
 
 from __future__ import annotations
@@ -380,7 +392,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Render chess positions as SVG, PNG, or an HTML sheet.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Move selectors" + __doc__.split("Move selectors", 1)[1],
+        epilog=__doc__.split("\n", 1)[1].strip(),
     )
     ap.add_argument("pgn", nargs="?", help="PGN file ('-' for stdin)")
     ap.add_argument("--fen", help="render this FEN instead of a PGN position")

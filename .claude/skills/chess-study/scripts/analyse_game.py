@@ -18,15 +18,40 @@ Examples:
   analyse_game.py game.pgn --all            # list every move, not only flagged ones
   analyse_game.py game.pgn --side me --verify   # re-search flagged moves deeper
 
---verify re-searches the positions before and after every flagged move (and every move
-within VERIFY_MIN_LOSS win% points of being flagged) with one engine on all threads,
-deeper than the first pass: to --verify-depth, stopping at --verify-time per position,
-with a second try if that visited fewer positions than the first pass did and got no
-deeper. A result that still did neither is dropped. (Reported depth alone is no guide:
-it isn't comparable between one thread and many, or a cold and a warm hash.) Latest
-positions go first, so refutations carry back through the hash. Judgments that change
-are reported. Moves next to a verified one whose judgment changes because of it get
-their other position re-searched too.
+--verify:
+- Re-searches the positions before and after every flagged move, and every move within 3 win%
+  points of being flagged, with one engine on all threads: to --verify-depth, at most
+  --verify-time per search. Positions with a deeper Lichess cloud eval (the opening, usually)
+  take that instead. Latest positions go first, so refutations carry back through the hash.
+- A search that visited fewer positions than the first pass and got no deeper is tried once
+  more, then dropped if still smaller; the report says how many. (Reported depth alone is no
+  guide: it isn't comparable between one thread and many, or a cold and a warm hash.)
+- When a judgment changes, the moves next to it are re-searched too. The report ends with
+  the judgments that changed, and the JSON marks each move `verified` (with
+  `first_pass_judgment` when it changed).
+- About 8 minutes for a 40-move game on a 6-core CPU: run it in the background. Not exactly
+  reproducible, because its searches are limited by time and use several threads.
+- It takes the whole game, not one move. To look deeper at a single move, or when a verified
+  mark is still in doubt, give the move played and the best one a long search:
+  eval_position.py ... --moves "O-O-O,O-O" --movetime 60 (from the position before the move).
+
+Notes:
+- The report lists the flagged moves with an --at selector for each, evals and win% before
+  and after, time spent on the move and clock left (from [%clk]), and the best line.
+- The first pass runs several engines in parallel (benchmark_engine.py --help says how
+  many): about 35 s for a 75-ply game at depth 20 on a 6-core CPU.
+- The same game at the same depth and hash gives the same report. The hash size (shown in
+  the report) can tip a borderline judgment, so don't read much into a mark near a
+  threshold.
+- Depth matters: at depth 18, a refutation 3 moves deep (15... f5 after 15. Qg4 in the test
+  game) went unseen. Only lower the depth for a rough first pass.
+- eval_position.py's default 5 s reaches about the same depth as the first pass, so it is
+  not a deeper second opinion. Use it for the candidate moves and lines you are going to
+  talk about.
+- What it doesn't flag: moves in already-won or already-lost positions, where win% hardly
+  moves; blunders the first pass didn't see, because --verify only re-searches moves that
+  were flagged or close to it; and moments that cost nothing but teach something. No mark
+  means no big drop at this depth, not that nothing happened.
 """
 
 from __future__ import annotations
@@ -60,7 +85,7 @@ def terminal_info(board: chess.Board) -> dict | None:
     return None
 
 
-VERIFY_MIN_LOSS = 3.0  # --verify also re-searches moves this close to an inaccuracy (win% points)
+VERIFY_MIN_LOSS = 3.0  # --verify also re-searches moves this close to an inaccuracy (win% points; quoted in --help)
 VERIFY_ROUNDS = 3      # rounds of "re-search the neighbours whose judgment changed"
 CHUNK = 8    # positions per work unit
 WARMUP = 2   # extra later positions searched first (results discarded) to seed the hash
@@ -374,7 +399,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Analyse a game with Stockfish, Lichess-style.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Examples:" + __doc__.split("Examples:", 1)[1],
+        epilog=__doc__.split("\n", 1)[1].strip(),
     )
     ap.add_argument("pgn", help="PGN file ('-' for stdin)")
     ap.add_argument("--game", type=int, default=1, help="which game in a multi-game PGN (1-based)")
