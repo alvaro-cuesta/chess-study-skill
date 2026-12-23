@@ -120,6 +120,19 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
   *Why:* plausible ideas often fail. Showing Stockfish's win/draw/loss chances only
   repeated the eval, and keeping an engine running helped far less than the first, unfair
   test suggested. Every feature kept has to be read and maintained.
+- **Look in python-chess before writing chess code by hand.** It already reads PGNs, plays
+  the moves, draws boards, runs engines and reads endgame tables.
+  *Why:* `player_games.py stats` got its own PGN reader, which was no faster than
+  `chess.pgn` with a visitor and was one more thing to maintain. It was replaced the same day.
+- **Libraries looked at and turned down** (2026-12-23). Look again only if the reason has
+  changed:
+  - `berserk` (Lichess) and `chess.com`, for downloads: they add dependencies to tools that
+    need only the standard library, and the sync, the error messages and the files would
+    still be ours.
+  - `stockfish` on PyPI: it controls an engine that is already installed, but doesn't
+    install one.
+  - `psutil`, for CPUs and memory: in a container it reports the host's, which is the case
+    `machine.py` was written for.
 - **Not every question needs a test.**
   *Why:* whether something belongs in the skill is often settled by thinking about how it
   will be used. The user stopped a round of measurements for this reason.
