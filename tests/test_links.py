@@ -49,7 +49,9 @@ class Links(TempDirTest):
     def test_line_with_alternatives(self):
         out = self.links("game.pgn", "--at", "2b", "--line", "Bc4 Bc5 O-O", "--alt", "d4 exd4", "--alt", "1: Nf6",
                          "--open", "1")
-        self.assertEqual((out["line_san"], out["alt_san"]), ("3. Bc4 Bc5 4. O-O", "3. d4 exd4 | 3... Nf6"))
+        # python-chess 1.x writes "3...Nf6".
+        self.assertEqual((out["line_san"], out["alt_san"].replace("... ", "...")),
+                         ("3. Bc4 Bc5 4. O-O", "3. d4 exd4 | 3...Nf6"))
         game = opened(out["line"])
         self.assertEqual(game.end().board().fen(), out["fen"])
         before = game.next()  # 2... Nc6, the move before the line
