@@ -12,7 +12,7 @@ import sys
 import threading
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from engine_server import connect  # noqa: E402
+from engine_server import WAITING, connect  # noqa: E402
 
 
 def main() -> int:
@@ -40,6 +40,8 @@ def main() -> int:
         data = sock.recv(65536)
         if not data:
             break
+        if data.startswith(WAITING.encode()):
+            print(f"note: {WAITING.removeprefix('info string ')}", file=sys.stderr, flush=True)
         out.write(data)
         out.flush()
     return 0
