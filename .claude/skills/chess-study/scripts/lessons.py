@@ -11,7 +11,7 @@ hand means recounting by hand; this tool fills in the row from the game and reco
   add       a game under a lesson: the row is built from the PGN and engine/analysis.json
             (date, opening and opponent, colour, speed, the move with its judgment, the
             clock, both links); you give the lesson, the result and what happened
-  new       a new lesson section
+  new       a new lesson section (the first one creates the file)
   recount   rewrite every summary line and the "Not learnt yet" table from the rows, and
             how each game is named, from its PGN
 
@@ -52,6 +52,13 @@ HEADER = "| Date | | Game | Move | Clock | What happened | Links |"
 SEPARATOR = "|---|---|---|---|---|---|---|"
 NOT_LEARNT = "## Not learnt yet"
 DATE = re.compile(r"(\d{4}-\d{2}-\d{2})")
+PREAMBLE = """# Lessons
+
+Rules for the board drawn from reviewed games. Each lesson has a table of every game
+where it came up, newest first. Missed in two or more games = not learnt yet. Format and
+rules: the skill's `coach/COACH.md`, "Remembering lessons".
+
+"""
 GAME_DIR = re.compile(r"\]\(\.\./games/([^/)]+)/")
 
 
@@ -162,8 +169,8 @@ def parse(text: str) -> tuple[list[str], list[tuple[str, list[str]]]]:
 
 
 def load() -> tuple[list[str], list[tuple[str, list[str]]]]:
-    if not LESSONS.exists():
-        raise ChessError(f"{LESSONS} not found (run from the study folder)")
+    if not LESSONS.exists():  # no lessons yet: `new` creates the file
+        return PREAMBLE.splitlines(), []
     return parse(LESSONS.read_text(encoding="utf-8"))
 
 
@@ -175,8 +182,11 @@ def lessons_of(sections) -> list[Lesson]:
 def save(pre, sections) -> None:
     out = list(pre)
     for title, lines in sections:
+        if out and out[-1].strip():
+            out.append("")
         out.append(f"## {title}")
         out.extend(lines)
+    LESSONS.parent.mkdir(parents=True, exist_ok=True)
     LESSONS.write_text("\n".join(out).rstrip("\n") + "\n", encoding="utf-8", newline="\n")
 
 
@@ -373,6 +383,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         pre, sections = load()
         lessons = lessons_of(sections)
+        if not lessons and opts.cmd != "new":
+            raise ChessError(f"no lessons in {LESSONS}: add the first with `lessons.py new` "
+                             "(from the folder that has games/ and knowledge/)")
         if opts.cmd == "list":
             for les in lessons:
                 c = les.counts()
