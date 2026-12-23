@@ -14,18 +14,6 @@ Add a top-level CLAUDE.md where you annotate learnings about developing the skil
 
 ---
 
-How much of what we've done recently (and even non-recently) is adding heuristics into tools that might confuse you instead of help?
-
-When you did the analysis that prompted all the tools in the recent non-Stockfish commits... did you write a tool like what you've built, or did you figure them out from first principles?
-
-I am worried that adding too many heuristics is going to skew your analysis for the worse -- my take is that tools should be supportive, not dictating the analysis (unless you've been writing these ad-hoc analyzers already, in which case maybe they make sense to stay)
-
-I am NOT against having such heuristic tools, but let's rethink from first principles if they are the way to go -- maybe they should stay but we need to clarify their usage (they are supporting, not the main way to go) or they are just shortcuts to find obvious stuff but you still need to rationalize... I don't know
-
-Or e.g. strategy.md -- if you had the knowledge to generate it... do you even need it?
-
----
-
 So far the skill allows four things:
 
 - Connecting with chess platforms
