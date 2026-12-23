@@ -34,6 +34,14 @@ class Docs(unittest.TestCase):
         cls.options = {t: options(t) for t in TOOLS}
         cls.all_options = set().union(*cls.options.values())
 
+    def test_help_prints_on_a_windows_pipe(self):
+        """There stdout is cp1252, and one character outside it stops the whole help."""
+        for tool in TOOLS:
+            for args in [["--help"]] + [[c, "--help"] for c in SUBCOMMANDS.get(tool, [])]:
+                with self.subTest(tool, args=args):
+                    code, _, err = run(sys.modules[tool].main, *args, encoding="cp1252")
+                    self.assertEqual(code, 0, err)
+
     def test_skill_md_lists_every_tool(self):
         listed = set(re.findall(r"^- \*\*`(\w+)\.py`\*\*", DOCS["SKILL.md"], re.M))
         self.assertEqual(listed, set(TOOLS))
