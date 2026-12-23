@@ -110,7 +110,8 @@ def deviation(game, opts) -> None:
             return
         board = node.board()
         d = query(board, opts, ALL_MOVES)
-        played = next((m for m in d.get("moves", []) if m["uci"] == nxt.move.uci()), None)
+        # The explorer writes castling as king takes rook (e8a8); parse_uci turns it into e8c8.
+        played = next((m for m in d.get("moves", []) if board.parse_uci(m["uci"]) == nxt.move), None)
         n_played = total(played) if played else 0
         unlisted = 0 if played else total(d) - sum(total(m) for m in d.get("moves", []))
         if n_played < opts.min_games:
