@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exact endgame results from the Syzygy tablebases (positions with up to 7 pieces).
+"""Exact endgame results from the tablebases (up to 7 pieces, and many positions with 8).
 
 Reports the result with perfect play for the side to move (win / draw / loss,
 including 50-move-rule "cursed win" / "blessed loss"), distance to mate (DTM) and
@@ -18,6 +18,10 @@ Examples:
   tablebase.py games/<id>/source.pgn --at 54b --online    # Lichess, with distance to mate
 
 Notes:
+- With 8 pieces, Lichess only has positions with a pair of opposing pawns and more than one
+  pawn of material for each side; the output says so when it doesn't have one. It gives the
+  distance to conversion (DTC: moves to the next capture, promotion or mate) instead of DTM
+  and DTZ, so its wins don't take the 50-move rule into account.
 - With local tables, DTZ is sometimes one ply off (Syzygy stores it rounded in some
   positions; results are exact), and moves are ranked by DTZ.
 - Positions with castling rights always go to Lichess. The output says which source answered.
@@ -45,9 +49,12 @@ EXPLAIN = {
     "win": "win", "loss": "loss", "draw": "draw", "unknown": "unknown",
     "cursed-win": "win, but drawn by the 50-move rule",
     "blessed-loss": "loss, but saved by the 50-move rule",
-    "maybe-win": "win or 50-move-rule draw (DTZ rounding)",
-    "maybe-loss": "loss or 50-move-rule draw (DTZ rounding)",
-    "syzygy-win": "win (DTM unknown)", "syzygy-loss": "loss (DTM unknown)",
+    # Both can turn out a draw. "syzygy": only if earlier moves since the last capture or pawn move
+    # weren't the tablebase's (its DTZ is rounded). "maybe": the DTZ isn't known at all.
+    "syzygy-win": "win, unless the 50-move rule saves the opponent (rounded DTZ)",
+    "syzygy-loss": "loss, unless the 50-move rule saves it (rounded DTZ)",
+    "maybe-win": "win, or a draw by the 50-move rule (DTZ unknown)",
+    "maybe-loss": "loss, or a draw by the 50-move rule (DTZ unknown)",
 }
 
 
@@ -119,13 +126,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         board, _, _ = resolve_position(opts)
         pieces = chess.popcount(board.occupied)
-        if pieces > 7:
-            raise ChessError(f"the position has {pieces} pieces; tablebases cover at most 7")
+        if pieces > 8:
+            raise ChessError(f"the position has {pieces} pieces; tablebases cover at most 8")
         data = local = None if opts.online else local_lookup(board)
         if not local or not local["ranked"]:
             fen = urllib.parse.quote(board.fen().replace(" ", "_"), safe="/_-")
             try:
-                data = http_get_json(f"https://tablebase.lichess.ovh/standard?fen={fen}")
+                data = http_get_json(f"https://tablebase.lichess.org/standard?fen={fen}")
                 data["source"] = "Lichess tablebase"
             except FetchError as e:
                 if not local:
@@ -162,10 +169,16 @@ def main(argv: list[str] | None = None) -> int:
             bits.append(f"mate in {(plies + 1) // 2} moves / {plies} plies")
         if d.get("dtz"):
             bits.append(f"DTZ {abs(d['dtz'])} plies")
+        if d.get("dtc"):
+            bits.append(f"DTC {abs(d['dtc'])} moves")
         return f" ({', '.join(bits)})" if bits else ""
 
     cat = data.get("category", "unknown")
-    print(f"{side} to move: {EXPLAIN.get(cat, cat).upper()}{dist(data)} with perfect play.")
+    if cat == "unknown":
+        print(f"{side} to move: this position is not in the tablebase; judge it with the engine. "
+              "Moves listed with a result lead to one that is.")
+    else:
+        print(f"{side} to move: {EXPLAIN.get(cat, cat).upper()}{dist(data)} with perfect play.")
     groups: dict[str, list[str]] = {}
     for m in data.get("moves", []):
         mine = INVERT.get(m.get("category", "unknown"), "unknown")

@@ -23,10 +23,10 @@ class Probe(unittest.TestCase):
             code, out, _ = run(check_network.main)
             self.assertEqual(code, 1)
             self.assertIn("BLOCKED Opening explorer", out)
-            self.assertIn("try again:\n  explorer.lichess.ovh\n", out)
+            self.assertIn("try again:\n  explorer.lichess.org\n", out)
             self.assertEqual(run(check_network.main, "--only", "lichess")[0], 0)
             data = json.loads(run(check_network.main, "--json")[1])
-        self.assertEqual(data["blocked"], ["explorer.lichess.ovh"])
+        self.assertEqual(data["blocked"], ["explorer.lichess.org"])
 
     def test_every_feature_has_a_probe(self):
         domains = {d for _, ds in check_network.FEATURES.values() for d in ds}

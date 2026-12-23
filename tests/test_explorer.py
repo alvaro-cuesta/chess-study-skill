@@ -3,8 +3,10 @@ import json
 import unittest
 from pathlib import Path
 from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 
 from helpers import TempDirTest, run
+import chess
 import explorer
 
 
@@ -54,6 +56,24 @@ class Explorer(TempDirTest):
         _, out, _ = self.run_with([answer], "--fen", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
         self.assertIn("Masters database: 10 games, White 50% / draw 30% / Black 20%", out)
         self.assertIn("A (1) - B (2), 2020, draw  https://lichess.org/abcd1234", out)
+
+    def test_the_position_is_asked_for_by_its_moves(self):
+        """Lichess only names the opening of an unnamed position when it knows the moves."""
+        def asked(*args):
+            self.run_with([{}], *args)
+            q = parse_qs(urlsplit(self.asked[-1][0]).query)
+            return q["fen"][0], q.get("play", [""])[0]
+        Path("g.pgn").write_text("1. e4 e5 *")
+        self.assertEqual(asked("g.pgn", "--at", "1b", "--line", "Nf3"), (chess.STARTING_FEN, "e2e4,e7e5,g1f3"))
+        after_e4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 1 2"
+        self.assertEqual(asked("g.pgn", "--at", "1w", "--line", "pass"), (after_e4, ""))
+
+    def test_a_rating_that_is_not_a_group_is_refused(self):
+        """Lichess would answer with the group below, without saying so."""
+        Path("g.pgn").write_text("1. e4 *")
+        code, _, err = self.run_with([{}], "g.pgn", "--db", "lichess", "--ratings", "1400,1500", LICHESS_TOKEN="x")
+        self.assertEqual((code, self.asked), (1, []))
+        self.assertIn("1500", err)
 
     def test_the_lichess_database_needs_a_token(self):
         fen = ("--fen", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "--db", "lichess")

@@ -33,6 +33,8 @@ Notes:
   one multi-game PGN.
 - Lichess games include clocks ([%clk]), evals ([%eval], when the game was analysed) and an
   Opening tag. A study export includes every chapter, with comments and variations.
+- Unlisted and private studies need a Lichess token with the study:read scope, in
+  $LICHESS_TOKEN or .secrets/lichess_token. Public ones don't need any.
 - Chess.com has no public "game by id" endpoint: the script reads the players and date from
   the site, then finds the PGN in either player's monthly archive. That needs at least one
   player's account to still be open, and the game to be finished.
@@ -113,7 +115,7 @@ def _fallback_ca_bundles() -> list[str]:
 
     Python on Windows only sees root certificates already in the Windows store,
     which fetches missing roots lazily, so newer roots (e.g. Let's Encrypt's
-    ISRG Root X2, used by *.lichess.ovh) may be absent. Mozilla's bundle from
+    ISRG Root X2, used by *.lichess.org) may be absent. Mozilla's bundle from
     certifi (installed, or the copy vendored inside pip) fills the gap.
     """
     bundles = []
@@ -174,7 +176,10 @@ def http_get(url: str, accept: str | None = None, retries: int = 2,
                 raise FetchError(f"not found (404): {url}") from None
             if proxy_denied(e):
                 raise FetchError(f"blocked (HTTP 403 from a proxy) for {url}{blocked_hint(url)}") from None
-            raise FetchError(f"HTTP {e.code} for {url}") from None
+            why = ""
+            if e.code == 400 and e.headers.get_content_type() == "text/plain":
+                why = ": " + e.read(300).decode("utf-8", "replace").strip()
+            raise FetchError(f"HTTP {e.code} for {url}{why}") from None
         except urllib.error.URLError as e:
             raise FetchError(f"network error for {url}: {e.reason}{blocked_hint(url)}") from None
         except DROPPED as e:
@@ -299,8 +304,22 @@ def fetch_lichess_study(study_id: str, chapter_id: str | None, opts) -> str:
         "variations": "true",
     })
     path = f"{study_id}/{chapter_id}" if chapter_id else study_id
-    return http_get(f"https://lichess.org/api/study/{path}.pgn?{q}",
-                    accept="application/x-chess-pgn")
+    # Also for broadcasts, whose rounds are studies: unlike /api/broadcast/round/<id>.pgn, it has
+    # one-game downloads and the comments of Lichess's analysis.
+    url, accept = f"https://lichess.org/api/study/{path}.pgn?{q}", "application/x-chess-pgn"
+    try:
+        return http_get(url, accept=accept)
+    except FetchError as e:
+        if not re.search(r"\(40[14]\)|HTTP 403 for", str(e)):
+            raise
+        # Only now the token: Lichess refuses one without study:read, even for a public study.
+        if token := lichess_token():
+            try:
+                return http_get(url, accept=accept, token=token)
+            except FetchError:
+                pass
+        raise FetchError(f"{e}; if it is an unlisted or private study, it needs a Lichess token with "
+                         "the study:read scope, in $LICHESS_TOKEN or .secrets/lichess_token") from None
 
 
 # --------------------------------------------------------------------------- Chess.com

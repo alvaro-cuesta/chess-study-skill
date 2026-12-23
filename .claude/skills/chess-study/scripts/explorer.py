@@ -2,7 +2,7 @@
 """Opening explorer: what masters (or Lichess players) play in a position, and where a game left theory.
 
 Databases:
-  masters  OTB games of 2200+ players (no account needed)
+  masters  OTB games of 2200+ players (works without a token)
   lichess  all rated Lichess games, filterable by rating and speed
            (needs a Lichess API token in $LICHESS_TOKEN or .secrets/lichess_token;
             create one at https://lichess.org/account/oauth/token, no scopes needed)
@@ -14,7 +14,8 @@ Examples:
   explorer.py game.pgn --deviation --db lichess --ratings 1400,1600 --speeds blitz,rapid   # 1400-1799
 
 Rating groups (--ratings): 0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500. Each runs up to
-the next one, so 1400 alone is 1400-1599.
+the next one, so 1400 alone is 1400-1599. Any other number is refused: Lichess would quietly
+use the group below it.
 
 Notes:
 - Lists the moves played with game counts, results and average rating, the opening name, and
@@ -41,22 +42,28 @@ from fetch_game import FetchError, http_get_json  # noqa: E402
 
 import chess  # noqa: E402
 
-BASE = "https://explorer.lichess.ovh"
+BASE = "https://explorer.lichess.org"
 
 
+RATING_GROUPS = ("0", "1000", "1200", "1400", "1600", "1800", "2000", "2200", "2500")
 ALL_MOVES = 100  # more than a position has in practice: --deviation must not miss a rare move
 
 
 def query(board: chess.Board, opts, moves: int | None = None) -> dict:
-    params = {"fen": board.fen(), "moves": moves or opts.moves, "topGames": opts.top_games}
-    token = None
+    # With the moves, not only the position: without them Lichess names the opening only in the
+    # positions that have a name of their own.
+    params = {"fen": board.root().fen(), "play": ",".join(m.uci() for m in board.move_stack),
+              "moves": moves or opts.moves, "topGames": opts.top_games}
+    token = lichess_token()  # Lichess's docs ask for one for masters too, but it answers without
     if opts.db == "lichess":
-        token = lichess_token()
         if not token:
             raise ChessError("the Lichess database needs an API token: put it in $LICHESS_TOKEN or "
                              ".secrets/lichess_token (create one at "
                              "https://lichess.org/account/oauth/token, no scopes needed)")
         if opts.ratings:
+            wrong = [r for r in opts.ratings.split(",") if r.strip() not in RATING_GROUPS]
+            if wrong:
+                raise ChessError(f"not a rating group: {', '.join(wrong)} (they are {', '.join(RATING_GROUPS)})")
             params["ratings"] = opts.ratings
         if opts.speeds:
             params["speeds"] = opts.speeds

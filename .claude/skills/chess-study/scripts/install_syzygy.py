@@ -4,10 +4,10 @@
 With them, Stockfish knows the exact result of every position with 5 pieces or fewer
 that its search reaches, so it judges simplifications into such endgames correctly.
 tablebase.py reads them too, for positions with 5 pieces or fewer, offline (it asks
-Lichess for 6-7 pieces).
+Lichess for more).
 
 Downloads the 3-4-5 piece WDL tables (win/draw/loss, 145 files, about 400 MB) from
-tablebase.lichess.ovh into .engines/syzygy/ under the current directory; --dtz adds the
+tablebase.lichess.org into .engines/syzygy/ under the current directory; --dtz adds the
 DTZ tables (about 590 MB more), which Stockfish only uses for the position it is
 asked about. The engine tools find them through .engines/syzygy/syzygy.json.
 Interrupted downloads resume: files already complete are skipped. Standard library only.
@@ -42,20 +42,17 @@ import os
 import re
 import shutil
 import sys
-import threading
 import urllib.error
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fetch_game import DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint, dropped  # noqa: E402
 
-BASE = "https://tablebase.lichess.ovh/tables/standard"
+BASE = "https://tablebase.lichess.org/tables/standard"
 SETS = {"wdl": "3-4-5-wdl", "dtz": "3-4-5-dtz"}
 DEFAULT_DEST = Path(".engines") / "syzygy"
 TABLES = "3-4-5"  # folder under DEFAULT_DEST holding the table files
-DOWNLOADS = 4     # files downloaded at once
 
 
 # --------------------------------------------------------------------------- state
@@ -133,25 +130,19 @@ def install(dest: Path, dtz: bool) -> dict:
             if not ((folder / f).exists() and (folder / f).stat().st_size == size)]
     total = sum(size for *_, size in todo)
     print(f"{len(wanted)} files, {len(todo)} to download ({total / 1e6:.0f} MB)", file=sys.stderr)
-    done, lock, errors = [0], threading.Lock(), []
-
-    def one(item):
-        s, f, size = item
+    done = 0
+    # Lichess allows one request at a time, and asks clients that it refuses (HTTP 429) to wait
+    # a minute: so no parallel downloads, and none after a failure.
+    for i, (s, f, size) in enumerate(todo):
         try:
             fetch(f"{BASE}/{s}/{f}", folder / f, size)
         except FetchError as e:
-            errors.append(str(e))
-            return
-        with lock:
-            done[0] += size
-            print(f"\r  {done[0] / 1e6:.0f} / {total / 1e6:.0f} MB", end="", file=sys.stderr)
-
-    with ThreadPoolExecutor(DOWNLOADS) as pool:
-        list(pool.map(one, todo))
+            raise FetchError(f"stopped after {i} of {len(todo)} files (wait a minute, then run again "
+                             f"to resume): {e}") from None
+        done += size
+        print(f"\r  {done / 1e6:.0f} / {total / 1e6:.0f} MB", end="", file=sys.stderr)
     if todo:
         print(file=sys.stderr)
-    if errors:
-        raise FetchError(f"{len(errors)} file(s) failed (run again to resume): {errors[0]}")
     info = {"path": TABLES, "pieces": 5, "dtz": dtz or _manifest(dest).get("dtz", False),
             "files": len(list(folder.glob("*.rtb?"))),
             "bytes": sum(p.stat().st_size for p in folder.glob("*.rtb?")),
