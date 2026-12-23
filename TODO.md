@@ -10,10 +10,6 @@
 
 ---
 
-Add a top-level CLAUDE.md where you annotate learnings about developing the skill itself
-
----
-
 So far the skill allows four things:
 
 - Connecting with chess platforms
