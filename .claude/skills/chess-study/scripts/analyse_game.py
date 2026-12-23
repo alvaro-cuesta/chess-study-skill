@@ -67,7 +67,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from chesskit import (ChessError, add_engine_args, cloud_eval, cp_of, engine_limit, engine_name,  # noqa: E402
+from chesskit import (ChessError, add_engine_args, check_server, cloud_eval, cp_of, engine_limit, engine_name,  # noqa: E402
                       fmt_pov, game_accuracy, limit_desc, judge, line_san, load_game, move_accuracy,
                       move_label, open_engine, open_engines, engine_settings, hash_size, parse_side, selector, win_percent)
 
@@ -429,6 +429,8 @@ def main(argv: list[str] | None = None) -> int:
         if not list(game.mainline_moves()):
             raise ChessError("the game has no moves")
         limit = engine_limit(opts)
+        if opts.verify and opts.engine:
+            check_server(opts.engine)  # now, not after the first pass
         probe = open_engine(1, 16)
         name = engine_name(probe)
         probe.quit()
@@ -463,7 +465,7 @@ def main(argv: list[str] | None = None) -> int:
             Path(opts.json).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
                                        encoding="utf-8", newline="\n")
             print(f"wrote {opts.json}", file=sys.stderr)
-    except ChessError as e:
+    except (ChessError, chess.engine.EngineError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     return 0
