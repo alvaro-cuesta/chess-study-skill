@@ -9,10 +9,11 @@ hand means recounting by hand; this tool fills in the row from the game and reco
 
   list      the lessons, with their counts
   add       a game under a lesson: the row is built from the PGN and engine/analysis.json
-            (date, colour, speed, the move with its judgment, the clock, both links);
-            you give the lesson, the result and what happened
+            (date, opening and opponent, colour, speed, the move with its judgment, the
+            clock, both links); you give the lesson, the result and what happened
   new       a new lesson section
-  recount   rewrite every summary line and the "Not learnt yet" table from the rows
+  recount   rewrite every summary line and the "Not learnt yet" table from the rows, and
+            how each game is named, from its PGN
 
 Examples:
   lessons.py list
@@ -41,7 +42,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from chesskit import ChessError, find_node, load_game, move_label, user_color  # noqa: E402
+from chesskit import ChessError, find_node, load_game, move_label, opening_name, user_color  # noqa: E402
 from links import analysis_link, game_link, game_meta  # noqa: E402
 
 import chess  # noqa: E402
@@ -51,6 +52,7 @@ HEADER = "| Date | | Game | Move | Clock | What happened | Links |"
 SEPARATOR = "|---|---|---|---|---|---|---|"
 NOT_LEARNT = "## Not learnt yet"
 DATE = re.compile(r"(\d{4}-\d{2}-\d{2})")
+GAME_DIR = re.compile(r"\]\(\.\./games/([^/)]+)/")
 
 
 # --------------------------------------------------------------------------- parsing
@@ -132,6 +134,12 @@ def row_date(row: list[str]) -> str | None:
     return m.group(1) if m else None
 
 
+def row_game(row: list[str]) -> str | None:
+    """The row's game folder name, which identifies the game."""
+    m = GAME_DIR.search(row[2])
+    return m.group(1) if m else None
+
+
 def gap_text(a: str, b: str) -> str:
     days = (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days
     if days < 45:
@@ -180,7 +188,11 @@ def recount(pre, sections) -> list[str]:
     lessons = lessons_of(sections)
     for les in lessons:
         rows = les.rows()
-        games = [re.search(r"\[([^\]]+)\]", r[2]).group(1) for r in rows if re.search(r"\[([^\]]+)\]", r[2])]
+        for r in rows:
+            folder = Path("games") / (row_game(r) or "")
+            if row_game(r) and (folder / "source.pgn").exists():
+                r[2] = game_cell(load_game(str(folder / "source.pgn")), folder)
+        games = [g for r in rows if (g := row_game(r))]
         dupes = {g for g in games if games.count(g) > 1}
         if dupes:
             warnings.append(f"{les.title}: more than one row for {', '.join(sorted(dupes))} (one row per game)")
@@ -266,7 +278,21 @@ def fmt_clock(seconds: float | None) -> str:
     return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
 
 
-def build_row(game_dir: Path, at: str, result: str, what: str) -> tuple[list[str], str]:
+def game_cell(game, game_dir: Path) -> str:
+    """The Game column: "[Scotch Game vs <opponent>](review) (<id>), White, rapid"."""
+    h = game.headers
+    opening = h.get("Opening") or (opening_name(game.end().board()) or {}).get("name") or "Unnamed opening"
+    me = user_color(game)
+    white, black = h.get("White", "?"), h.get("Black", "?")
+    players = {chess.WHITE: f"vs {black}", chess.BLACK: f"vs {white}", None: f"{white} vs {black}"}[me]
+    gid = game_meta(str(game_dir / "source.pgn")).get("id") or game_dir.name
+    short = re.sub(r"^(lichess|chesscom)-(game|live|daily)-", "", gid)
+    colour = {chess.WHITE: "White", chess.BLACK: "Black", None: "?"}[me]
+    name = f"{opening.split(':')[0]} {players}".replace("|", "/")
+    return f"[{name}](../games/{game_dir.name}/review/review.md) ({short}), {colour}, {speed_of(h)}"
+
+
+def build_row(game_dir: Path, at: str, result: str, what: str) -> list[str]:
     pgn = game_dir / "source.pgn"
     game = load_game(str(pgn))
     node = find_node(game, at)
@@ -291,18 +317,12 @@ def build_row(game_dir: Path, at: str, result: str, what: str) -> tuple[list[str
                 timing = f"{int(round(spent))} s, {fmt_clock(left)} left" if spent is not None \
                     else f"{fmt_clock(left)} left"
     meta = game_meta(str(pgn))
-    me = user_color(game)
-    colour = {chess.WHITE: "White", chess.BLACK: "Black", None: "?"}[me]
     white_bottom = meta.get("orientation") != "black"
-    gid = meta.get("id") or game_dir.name
-    short = re.sub(r"^(lichess|chesscom)-(game|live|daily)-", "", gid)
-    review = f"../games/{game_dir.name}/review/review.md"
     glink = game_link(game, node.parent.ply(), white_bottom, meta.get("url"))
     blink = analysis_link(before, white_bottom)
     links = " · ".join(x for x in (f"[game]({glink})" if glink else "", f"[explore]({blink})") if x)
-    row = [date, result.capitalize(), f"[{short}]({review}), {colour}, {speed_of(h)}",
-           label, timing, what.replace("|", "/"), links]
-    return row, short
+    return [date, result.capitalize(), game_cell(game, game_dir),
+            label, timing, what.replace("|", "/"), links]
 
 
 def find_lesson(lessons: list[Lesson], key: str) -> Lesson:
@@ -361,11 +381,11 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if opts.cmd == "add":
             les = find_lesson(lessons, opts.lesson)
-            row, short = build_row(Path(opts.game), opts.at, "missed" if opts.missed else "applied", opts.what)
+            row = build_row(Path(opts.game), opts.at, "missed" if opts.missed else "applied", opts.what)
             rows = les.rows()
-            same = [i for i, x in enumerate(rows) if f"[{short}]" in x[2]]
+            same = [i for i, x in enumerate(rows) if row_game(x) == row_game(row)]
             if same and not opts.replace:
-                raise ChessError(f'"{les.title}" already has a row for {short} (one row per game; '
+                raise ChessError(f'"{les.title}" already has a row for {Path(opts.game).name} (one row per game; '
                                  "--replace to overwrite it)")
             for i in reversed(same):
                 print(f"Replaced text: {rows.pop(i)[5]}")

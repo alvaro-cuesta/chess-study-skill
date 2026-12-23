@@ -128,8 +128,8 @@ notice a pattern across games.
   `--me`) and to show the user's games from their side.
 - **`knowledge/machine.json`** (optional) holds the engine settings measured on this
   computer by `benchmark_engine.py`. The engine tools read it; don't edit it by hand.
-- **Markdown files for everything else**, one topic per file, e.g. `repertoire.md`
-  (openings they play), `lessons.md` (rules for the board drawn from reviewed games,
+- **Markdown files for everything else**, one topic per file:
+  `lessons.md` (rules for the board drawn from reviewed games,
   each with the games where it was missed or applied; a lesson missed in several games is
   a weakness; format in `coach/COACH.md`; edit it with `lessons.py`), `strengths.md`,
   `preferences.md` (how they like to be coached and to work: style, format, language;
