@@ -428,7 +428,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if opts.out:
             Path(opts.out).parent.mkdir(parents=True, exist_ok=True)
-            Path(opts.out).write_text(str(annotate(game, infos, report)) + "\n", encoding="utf-8")
+            Path(opts.out).write_text(str(annotate(game, infos, report)) + "\n", encoding="utf-8", newline="\n")
             print(f"wrote {opts.out}", file=sys.stderr)
         if opts.json:
             Path(opts.json).parent.mkdir(parents=True, exist_ok=True)
@@ -436,7 +436,7 @@ def main(argv: list[str] | None = None) -> int:
             if verification:
                 data["verification"] = verification
             Path(opts.json).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
-                                       encoding="utf-8")
+                                       encoding="utf-8", newline="\n")
             print(f"wrote {opts.json}", file=sys.stderr)
     except ChessError as e:
         print(f"error: {e}", file=sys.stderr)

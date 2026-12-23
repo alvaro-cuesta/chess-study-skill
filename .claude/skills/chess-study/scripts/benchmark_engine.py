@@ -246,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     out = Path(opts.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    out.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"\nBest for game analysis: {best_a['workers']} engines x {best_a['threads']} threads. "
           f"Best for single positions: {best_s['threads']} threads. Saved to {out}.", file=sys.stderr)
     return 0

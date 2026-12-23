@@ -142,7 +142,7 @@ def install(dest: Path, dtz: bool) -> dict:
             "files": len(list(folder.glob("*.rtb?"))),
             "bytes": sum(p.stat().st_size for p in folder.glob("*.rtb?")),
             "source": BASE, "installed": dt.date.today().isoformat()}
-    (dest / "syzygy.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+    (dest / "syzygy.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8", newline="\n")
     return info
 
 
@@ -173,7 +173,8 @@ def main(argv: list[str] | None = None) -> int:
         elif opts.decline:
             dest.mkdir(parents=True, exist_ok=True)
             (dest / "syzygy.json").write_text(
-                json.dumps({"declined": dt.date.today().isoformat()}, indent=2) + "\n", encoding="utf-8")
+                json.dumps({"declined": dt.date.today().isoformat()}, indent=2) + "\n",
+                encoding="utf-8", newline="\n")
             print("recorded: no tablebases on this machine")
         elif opts.remove:
             shutil.rmtree(dest, ignore_errors=True)

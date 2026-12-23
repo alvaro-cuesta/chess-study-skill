@@ -242,7 +242,7 @@ def write_png(svg: str, out: Path, size: int) -> None:
             f'svg{{display:block;width:{size}px;height:{size}px}}</style></head><body>{svg}</body></html>')
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp, "board.html")
-        src.write_text(page, encoding="utf-8")
+        src.write_text(page, encoding="utf-8", newline="\n")
         dst = Path(tmp, "board.png")
         cmd = [browser, "--headless=new", "--disable-gpu", "--hide-scrollbars",
                f"--user-data-dir={Path(tmp, 'profile')}",

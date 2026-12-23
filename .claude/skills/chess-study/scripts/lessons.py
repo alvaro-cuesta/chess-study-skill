@@ -164,7 +164,7 @@ def save(pre, sections) -> None:
     for title, lines in sections:
         out.append(f"## {title}")
         out.extend(lines)
-    LESSONS.write_text("\n".join(out).rstrip("\n") + "\n", encoding="utf-8")
+    LESSONS.write_text("\n".join(out).rstrip("\n") + "\n", encoding="utf-8", newline="\n")
 
 
 # --------------------------------------------------------------------------- recount
