@@ -4,7 +4,6 @@ How to turn the toolkit's facts into coaching: reviewing the user's games, answe
 questions about positions, finding patterns across games, and suggesting training.
 Read this whenever the user wants to *learn* from a game or a position, not only see it
 ("review my game", "what did I do wrong", "why is this bad", "how do I improve").
-`themes.md` next to this file lists the themes to name and how to detect each one.
 
 The tools say *what* (evals, best lines, facts). Coaching is saying *why*, at the
 user's level, in a way they will remember next game. The goal is better thinking at the
@@ -190,18 +189,20 @@ can get lost in or focus on instead of the point you are making.
    made when the game was already lost. Candidates: big win% drops on the focused
    player's moves, the opponent's mistakes they didn't punish (a missed chance teaches as
    much as a blunder), and the opening deviation (`explorer.py --deviation`) if it cost
-   something. In a long bad stretch, the first move of it usually matters more than the
+   something. The flagged moves are only a start: go through the whole game yourself for
+   chances, plans and habits that no mark shows. In a long bad stretch, the first move of it usually matters more than the
    worst. If two moments show the same idea, keep one and say it happened twice.
 3. **Find the why for each moment** before writing anything:
-   - `inspect_position.py` *before* the move: what was hanging, what did the opponent
-     threaten (`opponent_threats`), what tactics were there for the user, and the
-     attacker/defender count of contested pieces (batteries included). Its Structure
-     section gives the pawn facts for a positional moment: files, weaknesses, breaks,
-     majorities, bishops.
+   - **Think first, then check.** No tool here looks for tactics or plans: if you haven't
+     looked, nobody has. Look at the position (render it if that helps) and work out your
+     own explanation: each side's checks, captures and threats, what is undefended or
+     doing two jobs, what each side wants. Then use the tools to test it. When a tool
+     contradicts you, find out which of you is wrong.
+   - `inspect_position.py` *before* the move, to catch what you overlooked: undefended and
+     lined-up pieces, attackers and defenders, checks and captures for both sides, and in
+     its Structure section the pawn facts for a positional moment.
    - `eval_position.py --line pass` on the position before the move: what the opponent
      threatened, by engine (a null move hands them the turn).
-   - `motifs.py --best` on the position before the move: the themes in the right line.
-     `motifs.py --played` from there: what went wrong in the game.
    - `eval_position.py --moves "<played>,<best>"` if the difference needs showing, and
      `--line` to check any line you intend to give.
    - **Read every line as the user will, not as the engine does.** The engine shows the
@@ -223,9 +224,9 @@ can get lost in or focus on instead of the point you are making.
 
    | Cause | Evidence |
    |---|---|
-   | Missed threat | `opponent_threats` before the move showed it, and the move ignored it |
-   | Hung material | `motifs.py --played` says the move left something en prise |
-   | Missed tactic | `motifs.py --best` names a motif the user didn't play |
+   | Missed threat | The opponent's threat before the move (`eval_position.py --line pass`) was real, and the move ignored it |
+   | Hung material | The move left something the opponent could simply take, and the engine's reply takes it |
+   | Missed tactic | The best line wins material or mates by a tactic you can name on the board, and the user played something else |
    | Miscalculation | The move starts the right idea but the line fails at a later move |
    | Wrong plan | No tactic either way; the best moves share an idea (a pawn break, a piece route, a target, where to castle). See "Positional moments" |
    | Engine-deep | The gap comes from one long forcing line that only a few moves keep; no human-sized reason. See "Positional moments" |
@@ -256,8 +257,8 @@ can get lost in or focus on instead of the point you are making.
 6. **Wrap up** with what applies: the pattern across the moments (including chances the
    opponent missed, which show dangers the user didn't notice), the main takeaways, things
    the user did well if they are real, the game in context (it was lost at move N, not at
-   the blunder at move M), and training: the Lichess puzzle themes for the motifs that came
-   up, from `motifs.py` (`https://lichess.org/training/<theme>`). End with one question
+   the blunder at move M), and training: the Lichess puzzle themes for the tactics that came
+   up ("Naming themes" below). End with one question
    to ask at the board, or a position to try, and offer to go through the user's own
    reasoning.
 7. **Save** a record for later sessions:
@@ -315,7 +316,7 @@ over (see above):
 
 - When the user suggests a move or line ("can't they just play Y?", "why not Nxe5?"), run
   it (`eval_position.py --line` / `--moves`), give the concrete line with the material
-  count, and name the idea with `motifs.py --line`.
+  count, and name the idea.
 - When the user asks what else they should have considered, compare the candidates with
   `eval_position.py --moves`, including the move they played, and say where it fails.
 - Take the user's own idea seriously: test it before judging it. Often the idea is right
@@ -365,15 +366,14 @@ and squares:
 
 Use this when no short tactic explains why the best move is better (the engine prefers a
 quiet move, or the gap only shows in a long line). It is the answer to "it's a long engine
-line", which is a description, not a reason. `coach/strategy.md` says what the pawn
-facts mean and the usual plans for common structures, kings and pieces.
+line", which is a description, not a reason.
 
 ### Positional or engine-deep?
 
 Not every long line is positional, and not every positional point needs a long line.
-Decide which it is before explaining. `eval_position.py --character` on the position
-before the move gathers the evidence below (short-tactic, positional and engine-deep
-signs, and the moves that recur across the lines); weigh it, don't copy its labels:
+Decide which it is before explaining. The judgement is yours, from the position. First
+make sure there really is no short tactic, such as a pin or an overloaded piece.
+Then test it with `eval_position.py --multipv 5`, before the move and after it.
 
 - **Positional**: several moves keep most of the eval and share an idea (the same pawn
   break, the same rook file, the same target); the engine's lines are made of quiet moves
@@ -407,8 +407,8 @@ Work in this order, and check every fact with the tools (`inspect_position.py`, 
    rooks belong on. The "Piece activity" section gives the safe squares per piece and
    where each side's pieces are aimed, by wing: evidence for the judgement, not the
    judgement (a piece with few squares may be doing a job, like guarding a weakness).
-5. **The plan**, then the candidate moves that serve it (`coach/strategy.md` for the
-   usual plans in this structure). Only now use the engine, to check
+5. **The plan**, from this position and not from the name of its structure, then the
+   candidate moves that serve it. Only now use the engine, to check
    the plan, and read its line for the plan's signs: which breaks and rook files appear.
 
 Two rules for the checking:
@@ -423,6 +423,24 @@ Two rules for the checking:
 
 When the user's own idea is positional, test its claims the same way: a weakness, a
 majority, an attack. Say which parts hold, which don't, and why.
+
+## Naming themes
+
+Work out the theme from the position, and name it only when you can point to the pieces
+that make it true. To train it, link the Lichess puzzle theme
+(`https://lichess.org/training/<slug>`). These exist; don't guess others:
+
+- Tactics: `fork`, `pin`, `skewer`, `discoveredAttack`, `discoveredCheck`, `doubleCheck`,
+  `hangingPiece`, `capturingDefender`, `trappedPiece`, `deflection`, `attraction`,
+  `clearance`, `interference`, `intermezzo`, `xRayAttack`, `sacrifice`, `quietMove`,
+  `defensiveMove`, `zugzwang`, `attackingF2F7`, `enPassant`, `promotion`,
+  `underPromotion`.
+- Mates: `mate`, `mateIn1`, `mateIn2`, `backRankMate`, `smotheredMate`.
+- Kings and pawns: `exposedKing`, `kingsideAttack`, `advancedPawn`.
+- Phases: `opening`, `middlegame`, `endgame`, `pawnEndgame`, `rookEndgame`.
+
+Most positional ideas have no puzzle theme: train them on model games (`explorer.py
+--top-games`) and the user's own games.
 
 ## How to write
 
@@ -503,8 +521,7 @@ Training: [<theme>](https://lichess.org/training/<theme>)
 ## Other kinds of coaching
 
 - **A question about a position** ("what should I play?", "why not Nxe5?"): inspect,
-  evaluate the candidate moves the user mentions with `--moves`, run `motifs.py` on the
-  lines, and answer at their level, with links. In the pointers style, ask what they
+  evaluate the candidate moves the user mentions with `--moves`, and answer at their level, with links. In the pointers style, ask what they
   were considering first if they haven't said.
 - **Patterns across games**: `player_games.py stats --me` and `list` filters (losses,
   short losses, time losses, an opening). Analyse a sample with
