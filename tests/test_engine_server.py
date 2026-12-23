@@ -1,3 +1,4 @@
+import contextlib
 import json
 import subprocess
 import sys
@@ -47,9 +48,16 @@ class EngineServer(TempDirTest):
     def busy(self, name="e"):
         """A tool in the middle of an endless search."""
         engine = chesskit.open_engine(server=name)
-        self.addCleanup(engine.close)
         search = engine.analysis(chess.Board())
         search.get()
+
+        def end():
+            with contextlib.suppress(chess.engine.EngineError):
+                search.stop()
+                search.wait()
+            engine.close()
+
+        self.addCleanup(end)
         return engine, search
 
     def test_options_go_back_to_their_defaults_for_the_next_tool(self):
@@ -96,7 +104,7 @@ class EngineServer(TempDirTest):
 
     def test_stop_works_in_the_middle_of_a_search(self):
         _, thread = self.start()
-        self.busy()
+        _, search = self.busy()
         t0 = time.time()
         code, out, _ = run(engine_server.main, "stop", "e")
         self.assertEqual((code, out.strip()), (0, "stopped e"))
@@ -104,6 +112,10 @@ class EngineServer(TempDirTest):
         thread.join(5)
         self.assertFalse(thread.is_alive())
         self.assertIsNone(engine_server.read_state("e"))
+        try:
+            search.wait()  # the engine may still give its best move
+        except chess.engine.EngineTerminatedError as e:
+            self.assertIn("exit code: 0", str(e))  # the relay ended without a traceback
 
     def test_clear_says_when_the_engine_is_busy(self):
         self.start()
