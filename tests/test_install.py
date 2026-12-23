@@ -56,7 +56,7 @@ class Tables(TempDirTest):
         return run(install_syzygy.main, "--status")[1].strip()
 
     def test_missing_declined_installed_removed(self):
-        self.assertEqual(self.status(), "missing")
+        self.assertEqual(self.status(), f"missing: none in {Path('.engines/syzygy').resolve()}")
         run(install_syzygy.main, "--decline")
         self.assertTrue(self.status().startswith("declined (on "), self.status())
         with mock.patch("install_syzygy.listing", return_value={"KQvK.rtbw": 4}), \
@@ -67,7 +67,7 @@ class Tables(TempDirTest):
             run(install_syzygy.main)
             self.assertEqual(got.call_count, 1)  # already there
         run(install_syzygy.main, "--remove")
-        self.assertEqual(self.status(), "missing")
+        self.assertEqual(self.status(), f"missing: none in {Path('.engines/syzygy').resolve()}")
 
     def test_one_download_at_a_time_and_none_after_a_failure(self):
         # Lichess allows one request at a time, and asks clients that it refuses to wait.
