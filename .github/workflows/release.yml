@@ -43,5 +43,6 @@ jobs:
             echo "::error::$version is already published: the skill hasn't changed since."
             exit 1
           fi
+          title="${version:0:10} ${version:11:2}:${version:13:2}" # 2026-12-23 15:39
           gh release create "$version" "$file" --target "$GITHUB_SHA" \
-            --title "chess-study $version" --generate-notes
+            --title "$title" --generate-notes
