@@ -143,7 +143,7 @@ class Server:
         state = {"name": self.name, "port": listener.getsockname()[1], "token": token,
                  "pid": os.getpid(), "engine": self.engine_name, **self.setup, "idle": self.idle,
                  "started": dt.datetime.now().isoformat(timespec="seconds")}
-        state_file(self.name).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+        state_file(self.name).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8", newline="\n")
         try:
             while True:
                 try:

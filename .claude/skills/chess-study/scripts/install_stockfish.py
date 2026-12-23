@@ -184,7 +184,7 @@ def install(dest: Path, tag: str | None, force: bool) -> dict:
         "path": exe.relative_to(dest).as_posix(),
         "installed": dt.date.today().isoformat(),
     }
-    (dest / "engine.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+    (dest / "engine.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8", newline="\n")
     # Remove other versions only after the new one works.
     for old in dest.iterdir():
         if old.is_dir() and old.name != tag:
