@@ -95,6 +95,22 @@ tools. Engine output says *what*; working out *why* is your job, and the tools c
 Run them with the path relative to this skill's directory, e.g.
 `python <skill-dir>/scripts/fetch_game.py ...`.
 
+## Save as you go
+
+A session can stop at any message, and the next one starts without this conversation. So
+don't keep things for the end: write each one down in the same turn you learn it, in the
+folder it belongs to (the next three sections):
+
+- `games/<id>/`: conclusions about the game, checked lines and evals worth keeping, what
+  the user was thinking, and what is still open (a moment half discussed, a topic they
+  want to come back to). `review/review.md` for a review, `notes.md` for anything else.
+- `knowledge/`: anything lasting about the user.
+- `players/<site>-<username>/notes.md`: what a game shows about a player.
+
+Correct a note when the discussion changes it. Leave out the answer to an exercise the user
+hasn't solved yet: they may read the file. When you pick up a game again, read its notes
+first and carry on from what is open.
+
 ## Global knowledge: `knowledge/`
 
 `knowledge/`, under the current working directory, holds what you learn about the user
