@@ -13,8 +13,12 @@ asked about. The engine tools find them through .engines/syzygy/syzygy.json.
 Interrupted downloads resume: files already complete are skipped. Standard library only.
 
 Never download without asking the user: it is a large download, and pointless on a
-short-lived machine. --decline records their "no" for this machine, so the tools stop
-mentioning it.
+short-lived machine. Before the first engine use in a session, run --status:
+  missing                 ask the user whether to download them, saying what they are for
+                          and the size. Yes: run it in the background and carry on
+                          meanwhile (the tools work without them). No: run --decline, which
+                          records it for this machine so nobody asks again.
+  installed or declined   don't ask.
 
 Examples:
   install_syzygy.py --status       # installed, declined, or not installed
@@ -22,6 +26,11 @@ Examples:
   install_syzygy.py --dtz          # WDL and DTZ (~1 GB)
   install_syzygy.py --decline      # the user said no: don't ask again on this machine
   install_syzygy.py --remove       # delete the tables (and any recorded "no")
+
+Notes:
+- The engine tools print a note while the status is missing, as a reminder.
+- A proved win or loss shows as +TB / -TB in the tools' evals.
+- .engines/syzygy/ is gitignored.
 """
 
 from __future__ import annotations
@@ -152,7 +161,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Download Syzygy endgame tablebases for the local Stockfish (optional).",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Examples:" + __doc__.split("Examples:", 1)[1],
+        epilog=__doc__.split("\n", 1)[1].strip(),
     )
     ap.add_argument("--dest", default=str(DEFAULT_DEST), help=f"folder (default {DEFAULT_DEST})")
     g = ap.add_mutually_exclusive_group()

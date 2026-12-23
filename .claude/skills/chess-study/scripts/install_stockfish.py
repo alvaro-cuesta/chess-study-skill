@@ -13,6 +13,13 @@ Examples:
 
 Other scripts locate the engine with find_stockfish(): $STOCKFISH, then
 .engines/stockfish/engine.json under the current directory, then `stockfish` on PATH.
+
+Notes:
+- Uses the "universal" build, which picks the best CPU code path itself. Nothing is
+  installed system-wide, and .engines/ is gitignored. Old versions are removed once the new
+  one works.
+- With python-chess: chess.engine.SimpleEngine.popen_uci(find_stockfish()).
+- No benchmark is needed afterwards (see benchmark_engine.py).
 """
 
 from __future__ import annotations
@@ -196,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Download Stockfish into a local folder.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Examples:" + __doc__.split("Examples:", 1)[1],
+        epilog=__doc__.split("\n", 1)[1].strip(),
     )
     ap.add_argument("--dest", type=Path, default=DEFAULT_DEST,
                     help="install folder (default: .engines/stockfish)")

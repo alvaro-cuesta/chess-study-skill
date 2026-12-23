@@ -11,12 +11,18 @@ Everything lives in players/<site>-<username>/ (shared with fetch_user.py):
 
 Standard library only.
 
-Subcommands:
-  sync    download new games (all history the first time, then only what's new)
-  stats   summary: results by colour and speed, rating trend, openings, how games end,
-          time trouble, results against stronger / weaker opponents
-  list    matching games, newest first, with links and study ids
-  extract copy games from the history into games/<id>/ for studying
+Subcommands (each has its own --help):
+  sync     download new games: everything the first time (--since to limit), then only
+           what's new. Lichess games come with clocks, evals (where analysed), opening and
+           accuracy. A Lichess token makes it faster, especially for the user's own games
+           (about a minute for 5,500). Re-sync before stats if the last sync is old.
+  stats    score overall and by colour, per speed with the rating trend, openings by family
+           per colour, how wins and losses ended, how often the player's or the opponent's
+           clock was low at the end and the score in those games, score against stronger /
+           similar / weaker opponents, median length, the sites' average accuracy
+  list     matching games, newest first, with links and study ids
+  extract  copy games from the history into games/<id>/, without a download, oriented to
+           that player's side. To study a game, extract it, then analyse it there.
 
 Players are lichess:<name>, chesscom:<name>, a profile URL, or --me (the user's
 own accounts from knowledge/profile.json).
@@ -35,6 +41,11 @@ win|loss|draw, --how (mate, resign, outoftime, abandoned, agreed, repetition,
 stalemate, insufficient, 50move, timevsinsufficient, draw), --opening (substring),
 --opponent, --rated-only, --last N, --variant (default standard; 'all' for every
 variant).
+
+Notes:
+- Use stats and list to find patterns and pick games worth studying, e.g. losses on time,
+  the worst-scoring opening, or losses to lower-rated players. Back any pattern you report
+  with the numbers, and note the sample size.
 """
 
 from __future__ import annotations
@@ -519,7 +530,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Download and study a player's game history.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Examples:" + __doc__.split("Examples:", 1)[1],
+        epilog=__doc__.split("\n", 1)[1].strip(),
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
 

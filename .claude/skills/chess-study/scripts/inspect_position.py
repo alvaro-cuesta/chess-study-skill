@@ -14,6 +14,35 @@ Examples:
   inspect_position.py game.pgn --at 36b
   inspect_position.py game.pgn --at 36w --line "Ne7"      # after a hypothetical move
   inspect_position.py game.pgn --at 36b --json
+
+What each section lists:
+- opening: name and ECO code, offline, from Lichess's list of named openings
+  (data/openings.tsv): the position itself, so transpositions count, or else the last named
+  position on the way there ("named after 1... b6"). A bare FEN only gets a name when it is
+  a named position itself.
+- material and bishop pair.
+- king safety: attacked squares around each king, enemy pieces hitting that zone, pawn
+  shield.
+- pawns: passed, isolated, doubled, islands.
+- structure: open and half-open files; pawns no pawn can ever protect (and whether they sit
+  on a file the opponent can use); squares on the 4th to 6th rank that no enemy pawn can
+  ever attack; pawn breaks within 2 moves (a pawn that would hit an enemy pawn; a piece in
+  its way is named); majorities by wing; each bishop's own pawns on its colour and own pawns
+  blocking it. "Never" means by pawn advances; a pawn capture can change it.
+- piece activity, for each piece but pawns and the king: the squares it can move to and how
+  many are safe (no enemy pawn or cheaper piece attacks it, and it isn't attacked while
+  undefended), pins respected and checks ignored; and the squares each side's pieces attack
+  in the opponent's half, by wing. A piece with few squares can still be doing an important
+  job.
+- undefended pieces, including those whose only defenders are pinned to their king.
+- contested pieces: every attacked piece with its attackers and defenders, counting pieces
+  lined up behind others, and marking the ones pinned to their king.
+- enemy pieces lined up: every queen, rook or bishop line that hits one enemy piece with
+  another behind it, useful or not. Lines through a side's own piece (discovered attacks)
+  aren't listed.
+- every legal check, capture and mate in one, for both sides (the other side's as if it were
+  its move). Nothing says which are good. When the side to move is in check, the other
+  side's can't be listed, and the output says so.
 """
 
 from __future__ import annotations
@@ -480,7 +509,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="List the concrete facts of a chess position.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Examples:" + __doc__.split("Examples:", 1)[1],
+        epilog=__doc__.split("\n", 1)[1].strip(),
     )
     add_position_args(ap)
     ap.add_argument("--json", action="store_true", help="print JSON instead of text")

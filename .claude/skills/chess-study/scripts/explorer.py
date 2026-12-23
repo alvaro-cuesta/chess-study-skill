@@ -11,7 +11,18 @@ Examples:
   explorer.py --fen "<FEN>"
   explorer.py games/<id>/source.pgn --at 6b                     # position after 6... b5
   explorer.py games/<id>/source.pgn --deviation                 # where did the game leave the book?
-  explorer.py game.pgn --deviation --db lichess --ratings 1400,1600 --speeds blitz,rapid
+  explorer.py game.pgn --deviation --db lichess --ratings 1400,1600 --speeds blitz,rapid   # 1400-1799
+
+Rating groups (--ratings): 0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500. Each runs up to
+the next one, so 1400 alone is 1400-1599.
+
+Notes:
+- Lists the moves played with game counts, results and average rating, the opening name, and
+  notable games with Lichess links.
+- --deviation walks the game until the played move is out of book, and shows the last book
+  move and the popular alternatives at that point.
+- If there is no token for the lichess database, tell the user how to create one (see above)
+  instead of skipping it. .secrets/ is gitignored.
 """
 
 from __future__ import annotations
@@ -129,11 +140,11 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Query the Lichess opening explorer.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Examples:" + __doc__.split("Examples:", 1)[1],
+        epilog=__doc__.split("\n", 1)[1].strip(),
     )
     add_position_args(ap, default_at="start")
     ap.add_argument("--db", choices=["masters", "lichess"], default="masters")
-    ap.add_argument("--ratings", help="lichess db: rating buckets, e.g. 1400,1600,1800")
+    ap.add_argument("--ratings", help="lichess db: rating groups, each up to the next (1400 = 1400-1599)")
     ap.add_argument("--speeds", help="lichess db: e.g. blitz,rapid,classical")
     ap.add_argument("--moves", type=int, default=10, help="moves to list (default 10)")
     ap.add_argument("--top-games", type=int, default=4, help="example games to list (default 4)")

@@ -29,6 +29,23 @@ Examples:
   benchmark_engine.py
   benchmark_engine.py --quick              # fewer configurations, shallower
   benchmark_engine.py --show               # print the saved settings
+
+Notes:
+- Not needed. Without it, the engine tools choose their settings from the CPUs and free
+  memory this process may use, container limits included:
+    threads  all but one. The whole-game pass uses that many one-thread engines, or fewer if
+             memory is short.
+    hash     sized so a search ends at most half full, from its length and thread count (a
+             5 s search on 12 threads gets 256 or 512 MB, a 15 s one 1 GB). The whole-game
+             pass gets 64 MB per engine, whatever the computer. All together, at most half
+             of the memory left free after the engines themselves; a note says when that
+             made it smaller.
+  --threads, --workers, --hash and --verify-hash override all this.
+- Worth it on a computer used again and again: offer it to the user once. Never run it on a
+  temporary machine. Run nothing else meanwhile.
+- Sources for the defaults: Stockfish's FAQ
+  (https://github.com/official-stockfish/Stockfish/wiki/Stockfish-FAQ#optimal-settings) and
+  `speedtest` (src/benchmark.cpp: all threads, hash about half full).
 """
 
 from __future__ import annotations
@@ -182,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Benchmark Stockfish on this computer and save the best settings.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Examples:" + __doc__.split("Examples:", 1)[1],
+        epilog=__doc__.split("\n", 1)[1].strip(),
     )
     ap.add_argument("--quick", action="store_true", help="fewer configurations, shallower search")
     ap.add_argument("--show", action="store_true", help="print the saved settings and exit")

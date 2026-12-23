@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Keep a Stockfish running between tool calls, so related searches share its memory.
 
-Every engine tool normally starts its own Stockfish (about 2 s) with an empty hash. A
-named engine started here stays up, keeps its hash, and is used by any tool given
-`--engine NAME`. Searches on related positions (one game, one line) then start from what
+Every engine tool normally starts its own Stockfish (about 2 s) with an empty hash, and
+that is the normal way to work. A named engine started here stays up, keeps its hash, and is
+used by eval_position.py and analyse_game.py --verify when given `--engine NAME`. Searches on related positions (one game, one line) then start from what
 earlier searches found. Use one engine per job: mixing games only fills the hash with
 positions that don't help each other.
 
@@ -23,6 +23,19 @@ Examples:
   engine_server.py list
   engine_server.py clear game1                  # empty its hash
   engine_server.py stop game1                   # or: stop --all
+
+Notes:
+- Worth it for a burst of calls on related positions (checking all the key moments of one
+  game, or one line in depth). Not for a few calls, and not for --verify on its own, which
+  already uses one engine throughout.
+- The gain is small: about 2 s per call, and slightly better evals (1 s searches on 12
+  positions were off by 0.75 win% points on average, against 1.42 with a fresh engine, but
+  no better at finding the best move).
+- Repeating a search to a fixed depth is not faster, whatever the hash size (so it isn't
+  eviction): use --movetime with it, not --depth. Reported depth isn't comparable between
+  one thread and many, or a cold and a warm hash; compare nodes too.
+- Stop it when done. If a tool says it isn't running (it stopped itself), start it again.
+- By default it gets enough hash for 5 s searches. State and logs: .engines/servers/.
 """
 
 from __future__ import annotations
@@ -248,11 +261,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Keep a named Stockfish running between tool calls.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Examples:" + __doc__.split("Examples:", 1)[1],
+        epilog=__doc__.split("\n", 1)[1].strip(),
     )
-    sub = ap.add_subparsers(dest="cmd", required=True)
+    # "serve" is the background process itself, started by "start": left out of the help.
+    sub = ap.add_subparsers(dest="cmd", required=True, metavar="{start,stop,clear,list}")
     for cmd in ("start", "serve"):
-        p = sub.add_parser(cmd, help="start an engine" if cmd == "start" else argparse.SUPPRESS)
+        p = sub.add_parser(cmd, **({"help": "start an engine"} if cmd == "start" else {}))
         p.add_argument("name")
         p.add_argument("--threads", type=int, help="engine threads (default: chosen for this computer)")
         p.add_argument("--hash", type=int, metavar="MB",

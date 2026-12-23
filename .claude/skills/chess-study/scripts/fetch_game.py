@@ -18,6 +18,26 @@ Examples:
 Canonical ids (used as folder names with --into):
   lichess-game-<id>                     lichess-study-<study>[-<chapter>]
   lichess-broadcast-<round>[-<game>]    chesscom-live-<id>   chesscom-daily-<id>
+
+Accepted inputs:
+  Lichess game URL, any form (8- or 12-character id, /black, #ply, /embed/, /game/export/)
+  Lichess study, or one chapter         https://lichess.org/study/1wzY0YmD/oOEEUJjV
+  Lichess broadcast round or game       https://lichess.org/broadcast/<tour>/<round>/<roundId>/<gameId>
+  Chess.com live or daily URL (/game/live/, /game/daily/, /game/<id>, /analysis/game/...)
+  bare id: letters and digits means Lichess, digits only means a Chess.com live game
+  explicit prefix: lichess:abcd1234, chesscom:123, chesscom:daily:123
+
+Notes:
+- With --into DIR, the folder path of each input is printed on stdout, one per line.
+  Without it, the PGN goes to stdout, or to a file with -o; several inputs are joined into
+  one multi-game PGN.
+- Lichess games include clocks ([%clk]), evals ([%eval], when the game was analysed) and an
+  Opening tag. A study export includes every chapter, with comments and variations.
+- Chess.com has no public "game by id" endpoint: the script reads the players and date from
+  the site, then finds the PGN in either player's monthly archive. That needs at least one
+  player's account to still be open, and the game to be finished.
+- Errors go to stderr, one line per failed input; the exit code is 1 if any failed, but the
+  games that did download are still written.
 """
 
 from __future__ import annotations
@@ -426,7 +446,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Download chess games as PGN from Lichess or Chess.com.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("Examples:", 1)[1] if __doc__ else None,
+        epilog=__doc__.split("\n", 1)[1].strip(),
     )
     ap.add_argument("games", nargs="+", help="game URL, id, or prefixed id (lichess:ID, chesscom:ID)")
     ap.add_argument("-o", "--out", help="write PGN to this file instead of stdout")

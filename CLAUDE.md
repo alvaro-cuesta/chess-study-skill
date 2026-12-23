@@ -1,8 +1,8 @@
 # Developing the chess-study skill
 
-This repo is the `chess-study` skill (`.claude/skills/chess-study/`): `SKILL.md` documents
-the tools, `coach/COACH.md` says how to coach, `scripts/` holds the tools. This file is
-for changing the skill. To use it, read `SKILL.md`; "Self-healing" below applies then too.
+This repo is the `chess-study` skill (`.claude/skills/chess-study/`): `SKILL.md` is the
+guide and the index of the tools, `coach/COACH.md` says how to coach, `scripts/` holds the
+tools, each documented by its `--help`. This file is for changing the skill. To use it, read `SKILL.md`; "Self-healing" below applies then too.
 
 Add a learning here when a change teaches something that applies to the next one, and
 always say **why**: what happened, or what it would cost to do otherwise. Without the
@@ -78,7 +78,13 @@ How:
 
 ## Where things go
 
-- How a tool works and its limits: `SKILL.md`, in that tool's section.
+- How a tool works and its limits: the docstring at the top of its script, which `--help`
+  prints whole. `SKILL.md` only has the index: what each tool is for, and what must be known
+  before running it (a limit that could mislead, "ask before downloading").
+  *Why:* it used to be written in both, and Claude read both. In an A/B test (2026-12-23, 15
+  jobs, one run each) the index did as well: 15 of 15 right, and every `--help` was opened
+  before use. It saves tokens only when few tools are needed; with 12 it cost slightly more,
+  so keep the help texts short.
 - How to coach anyone: `COACH.md`.
 - `knowledge/preferences.md`: only how this user likes to be coached.
   *Why:* `knowledge/` isn't in git or in the packaged skill, so a general rule put there is
