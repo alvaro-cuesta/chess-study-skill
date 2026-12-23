@@ -56,6 +56,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 
 # Note: chess.com 403s user agents mentioning "python-urllib".
 USER_AGENT = "chess-study-skill/0.1"
@@ -286,15 +287,17 @@ def parse_chesscom_path(parts: list[str], raw: str) -> tuple:
 
 # --------------------------------------------------------------------------- Lichess
 
+def lichess_export(game_id: str, accept: str, **params: str) -> str:
+    # Lichess's cache keeps each URL's answer for a day, and ignores "Cache-Control: no-cache".
+    # Without a different URL each time, a game analysed since the last download comes back
+    # without its analysis.
+    q = urllib.parse.urlencode({**params, "_": uuid.uuid4().hex})
+    return http_get(f"https://lichess.org/game/export/{game_id}?{q}", accept=accept)
+
+
 def fetch_lichess_game(game_id: str, opts) -> str:
-    q = urllib.parse.urlencode({
-        "clocks": str(opts.clocks).lower(),
-        "evals": str(opts.evals).lower(),
-        "opening": "true",
-        "literate": "false",
-    })
-    return http_get(f"https://lichess.org/game/export/{game_id}?{q}",
-                    accept="application/x-chess-pgn")
+    return lichess_export(game_id, "application/x-chess-pgn", clocks=str(opts.clocks).lower(),
+                          evals=str(opts.evals).lower(), opening="true", literate="false")
 
 
 def fetch_lichess_study(study_id: str, chapter_id: str | None, opts) -> str:
