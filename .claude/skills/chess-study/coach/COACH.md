@@ -483,6 +483,12 @@ Whatever the level:
 - If a tool contradicts something you said earlier, correct it openly.
 - Name a game by its opening and opponent, "your King's Gambit vs <opponent>", in the chat
   and in notes; nobody remembers an id. Add the id in brackets where it helps to find it.
+- Link every game you mention, the user's or a famous one, so they can open it: the name is
+  the link. If you mention it for a particular moment, link that moment too (game and board,
+  from `links.py --before`). Take the address from somewhere you looked it up, never from
+  memory: the game's folder, the history, `explorer.py --top-games`, or a search (the web,
+  Lichess, Chess.com). Search only as much as the link is worth: a game the user would want
+  to open, yes; a passing mention can go without.
 
 Jargon and line length depend on the level (see the table above); anything else about
 style is the user's preference, in `knowledge/preferences.md`.
