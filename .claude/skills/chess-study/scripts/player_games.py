@@ -776,9 +776,9 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("extract", help="copy games from the history into games/<id>/")
     p.add_argument("ids", nargs="+", help="study ids (lichess-game-X, chesscom-live-N) or site game ids")
     p.add_argument("--into", default="games")
+    sys.stdout.reconfigure(encoding="utf-8")  # before parsing: --help prints there too
     o = ap.parse_args(argv)
 
-    sys.stdout.reconfigure(encoding="utf-8")
     try:
         if o.cmd == "extract":
             return extract(o.ids, "players", o.into)

@@ -27,16 +27,17 @@ class TempDirTest(unittest.TestCase):
         self.dir = Path(tmp.name)
 
 
-def run(main, *args) -> tuple[int, str, str]:
-    """Call a tool's main() with these arguments: (exit code, stdout, stderr)."""
-    out, err = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", newline="\n"), io.StringIO()
+def run(main, *args, encoding: str = "utf-8") -> tuple[int, str, str]:
+    """Call a tool's main() with these arguments: (exit code, stdout, stderr). `encoding` is
+    what stdout starts with, e.g. cp1252 when Windows pipes it."""
+    out, err = io.TextIOWrapper(io.BytesIO(), encoding=encoding, newline="\n"), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
             code = main([str(a) for a in args])
         except SystemExit as e:
             code = e.code
     out.flush()
-    return code, out.buffer.getvalue().decode("utf-8"), err.getvalue()
+    return code, out.buffer.getvalue().decode(out.encoding), err.getvalue()
 
 
 FAKE_ENGINE = Path(__file__).with_name("fake_engine.py")
