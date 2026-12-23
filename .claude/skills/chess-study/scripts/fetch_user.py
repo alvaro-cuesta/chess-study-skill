@@ -6,7 +6,8 @@ players/<site>-<username>/profile.json (see player_dir()). Standard library only
 
 Users can be given as:
   lichess:<name>   chesscom:<name>
-  https://lichess.org/@/<name>   https://www.chess.com/member/<name>
+  https://lichess.org/@/<name>   https://www.chess.com/member/<name>   (or a page under them)
+  https://www.chess.com/stats/live/rapid/<name>
   --me             the user's own accounts, listed in knowledge/profile.json
 
 Examples:
@@ -72,8 +73,15 @@ def parse_user(raw: str) -> tuple[str, str]:
         parts = [p for p in u.path.split("/") if p]
         if host.endswith("lichess.org") and len(parts) >= 2 and parts[0] == "@":
             return "lichess", parts[1]
-        if host.endswith("chess.com") and len(parts) >= 2 and parts[0] in ("member", "players", "stats"):
-            return "chesscom", parts[-1]
+        if host.endswith("chess.com") and len(parts) >= 2:
+            if parts[0] == "member":
+                return "chesscom", parts[1]
+            if parts[0] == "stats":  # /stats/live/rapid/<name>/..., /stats/overview/<name>
+                name_at = 3 if parts[1] in ("live", "daily") else 2
+                return "chesscom", parts[min(name_at, len(parts) - 1)]
+            if parts[0] == "players":
+                raise FetchError(f"{raw!r} is Chess.com's page about a famous player, not an account: "
+                                 "use chesscom:<username>")
     raise FetchError(f"can't tell which site {raw!r} is on: use lichess:<name> or chesscom:<name>")
 
 
