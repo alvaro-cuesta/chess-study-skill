@@ -156,10 +156,12 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
 - They don't replace trying the change for real, on the case that failed.
   *Why:* the stand-ins do what we think Stockfish and Lichess do. That Lichess writes
   castling as `e1h1` was only found by asking Lichess.
-- GitHub runs them on every push and pull request (`.github/workflows/test.yml`), on Linux,
-  Windows and macOS, with the oldest Python that `SKILL.md` promises and the newest.
+- GitHub runs them on every push and pull request (`.github/workflows/test.yml`), on Linux
+  and Windows, with the oldest Python that `SKILL.md` promises and the newest.
   *Why:* they had only run on one Windows machine with python-chess 2. Python 3.10 gets
   python-chess 1.11, which writes `1...e5` where 2 writes `1... e5`, and three tests failed.
+  macOS is left out for now, so nothing is tested there: its jobs waited over five minutes for
+  a machine (2026-12-23) when the others took about one, and releases wait for every job.
 - `test_docs.py` checks the docs against the tools: scripts, options and sections that they
   name must exist.
   *Why:* `SKILL.md` promised a `--line` that `render_board.py` didn't have.
