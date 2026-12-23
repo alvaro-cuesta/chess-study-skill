@@ -56,6 +56,44 @@ class Lessons(TempDirTest):
             self.assertIn("lessons.py new", err)
         self.assertFalse(Path("knowledge/lessons.md").exists())
 
+    def test_line_breaks_and_bars_do_not_break_the_table(self):
+        self.new("Look first")
+        self.ok("add", "--lesson", "look", "--game", self.game(), "--at", "2b", "--missed",
+                "--what", "Lost e5.\nBetter: 2... Nc6 | d6")
+        rows = [r for r in self.text().splitlines() if r.startswith("| 2026")]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(lessons.split_row(rows[0])[5], "Lost e5. Better: 2... Nc6 / d6")
+
+    def test_counts_and_not_learnt_yet(self):
+        self.new("Look first")
+        self.new("Another one")
+        for gid, date in (("aaaa1111", "2026.01.10"), ("bbbb2222", "2026.01.20")):
+            self.ok("add", "--lesson", "look", "--game", self.game(gid, date), "--at", "2b", "--missed", "--what", "w")
+        text = self.text()
+        self.assertIn("**Missed 2 · Applied 0** · first 2026-01-10 · last 2026-01-20 · gap ~10 days", text)
+        self.assertIn("| [Look first](#look-first) | 2 | 0 | 2026-01-20 |", text)
+        self.assertLess(text.index("bbbb2222"), text.index("aaaa1111"))  # newest first
+        self.assertIn("King's Pawn Game vs Someone](../games/lichess-game-bbbb2222/review/review.md) "
+                      "(bbbb2222), Black, rapid", text)
+        self.ok("add", "--lesson", "look", "--game", self.game("cccc3333", "2026.02.01"), "--at", "2b",
+                "--applied", "--what", "w")
+        self.assertIn("| (none) | | | |", self.text())
+
+    def test_recount_changes_nothing_when_nothing_changed(self):
+        self.new("Look first")
+        self.ok("add", "--lesson", "look", "--game", self.game(), "--at", "2b", "--missed", "--what", "w")
+        before = self.text()
+        self.ok("recount")
+        self.assertEqual(self.text(), before)
+
+    def test_one_row_per_game_unless_replaced(self):
+        self.new("Look first")
+        args = ["add", "--lesson", "look", "--game", self.game(), "--at", "2b", "--missed", "--what"]
+        self.ok(*args, "old text")
+        self.assertEqual(run(lessons.main, *args, "new text")[0], 1)
+        self.assertIn("old text", self.ok(*args, "new text", "--replace"))
+        self.assertNotIn("old text", self.text())
+
 
 if __name__ == "__main__":
     unittest.main()

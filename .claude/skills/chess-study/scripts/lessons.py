@@ -70,6 +70,11 @@ def anchor(title: str) -> str:
     return re.sub(r" ", "-", a)
 
 
+def one_line(text: str) -> str:
+    """Text that is safe in a table cell or a heading: a line break or a | would end it."""
+    return " ".join(text.split()).replace("|", "/")
+
+
 def split_row(line: str) -> list[str]:
     return [c.strip() for c in line.strip().strip("|").split("|")]
 
@@ -332,7 +337,7 @@ def build_row(game_dir: Path, at: str, result: str, what: str) -> list[str]:
     blink = analysis_link(before, white_bottom)
     links = " · ".join(x for x in (f"[game]({glink})" if glink else "", f"[explore]({blink})") if x)
     return [date, result.capitalize(), game_cell(game, game_dir),
-            label, timing, what.replace("|", "/"), links]
+            label, timing, one_line(what), links]
 
 
 def find_lesson(lessons: list[Lesson], key: str) -> Lesson:
@@ -406,6 +411,7 @@ def main(argv: list[str] | None = None) -> int:
             les.set_rows(rows)
             print(f'Added to "{les.title}": ' + " | ".join(row[:5]))
         if opts.cmd == "new":
+            opts.title, opts.rule = one_line(opts.title), " ".join(opts.rule.split())
             if any(les.title.lower() == opts.title.lower() for les in lessons):
                 raise ChessError(f'a lesson "{opts.title}" already exists')
             training = [t.strip() for t in opts.training.split(",") if t.strip()]
