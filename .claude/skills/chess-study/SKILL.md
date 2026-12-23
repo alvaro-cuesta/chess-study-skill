@@ -239,3 +239,19 @@ Setup, all optional except Stockfish itself:
 - **`engine_server.py`**: keeps one engine running, for a burst of calls on related
   positions.
 - **`check_network.py`**: which domains are blocked (see "Network access").
+
+## Reporting problems and contributing
+
+When a tool crashes or gives a wrong result, these docs turn out to be wrong, or the user is
+unhappy with the coaching, help them with it first. Then tell them once that they can report it
+at https://github.com/alvaro-cuesta/chess-study-skill/issues, and offer to write the report. If
+you fixed the skill itself, offer to send the fix as a pull request too. Skip this if the user
+is the skill's own maintainer.
+
+Before writing either, read
+https://github.com/alvaro-cuesta/chess-study-skill/blob/main/CONTRIBUTING.md: it says what to
+include. The skill's version is `metadata.version` at the top of this file, if it's there.
+
+Both are public. Leave out usernames, game links, personal notes and the conversation unless
+the user wants them in, and tokens always. Show them the whole text, and never post anything
+without asking.
