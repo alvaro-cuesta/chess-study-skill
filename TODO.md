@@ -1,5 +1,4 @@
 - Try the coaching flow on real games and tune COACH.md
-- Explicitly instruct the skill to be self-healing
 - Allow to render position with additional info like clocks, sidebar with moves, evaluation bar, taken pieces... like on an online board
 - Interactive board so you can play me and explain at the same time
   - Maybe also make it Claude-chat ready with an interface that allows interactive coaching like e.g. widgets or whatever...

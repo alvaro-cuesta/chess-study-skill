@@ -2,11 +2,40 @@
 
 This repo is the `chess-study` skill (`.claude/skills/chess-study/`): `SKILL.md` documents
 the tools, `coach/COACH.md` says how to coach, `scripts/` holds the tools. This file is
-for changing the skill. To use it, read `SKILL.md`.
+for changing the skill. To use it, read `SKILL.md`; "Self-healing" below applies then too.
 
 Add a learning here when a change teaches something that applies to the next one, and
 always say **why**: what happened, or what it would cost to do otherwise. Without the
 reason, nobody can tell when a rule doesn't apply, or when it has stopped being true.
+
+## Self-healing
+
+**When the skill lets you down while you use it, fix the skill, not only the answer.**
+Don't wait to be asked.
+*Why:* the next session starts without this conversation. A problem you only work around
+comes back, and the user has to correct it again.
+
+It needs fixing when:
+- a tool crashes, or its output is wrong, misleading or silently incomplete;
+- the docs say something the tool doesn't do, or leave out what you had to find by trial;
+- you write a throwaway script, or repeat by hand, something the skill should do;
+- the user corrects you on something that could happen again in another game.
+
+How:
+- Answer the user first, unless the problem blocks the answer or makes it wrong.
+  *Why:* they came to work on chess; the repair shouldn't take over the conversation.
+- Find the root cause, and fix that ("Changing a rule or a tool" below). If a rule already
+  covered it, find out why it wasn't followed instead of adding another.
+  *Why:* "check the opponent's natural replies" was already in `COACH.md` when 15...Qxb5
+  went unexplained. It was buried in a note about a tool option.
+- Prefer correcting or removing over adding.
+  *Why:* a skill that only grows with each mistake ends up too long to follow.
+- Try the fix on the case that failed, then tell the user what broke and what you changed,
+  and leave it uncommitted for their review. If the fix is large or changes how they are
+  coached, propose it first.
+  *Why:* a repair can be wrong too, and a silent one can't be reviewed.
+- A one-off slip needs no rule. Correct it and move on.
+  *Why:* a rule for something that won't happen again hides the ones that matter.
 
 ## What belongs in the skill
 
