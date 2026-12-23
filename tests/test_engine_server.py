@@ -29,8 +29,13 @@ class EngineServer(TempDirTest):
             server = engine_server.Server(name, 1, 16, idle)
         thread = threading.Thread(target=server.serve, daemon=True)
         thread.start()
-        self.addCleanup(thread.join, 10)
-        self.addCleanup(server.stopping.set)
+        def end():  # a real server's pipes close with its process
+            server.stopping.set()
+            thread.join(10)
+            server.proc.stdin.close()
+            server.proc.stdout.close()
+
+        self.addCleanup(end)
         while not engine_server.read_state(name):
             time.sleep(0.01)
         return server, thread
@@ -83,7 +88,7 @@ class EngineServer(TempDirTest):
         self.busy()
         relay = real_popen([sys.executable, str(SCRIPTS / "engine_relay.py"), "e"], text=True,
                            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-        self.addCleanup(relay.wait)
+        self.addCleanup(relay.communicate)
         self.addCleanup(relay.kill)
         relay.stdin.write("uci\n")
         relay.stdin.flush()
