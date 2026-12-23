@@ -9,6 +9,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parent.parent / ".claude" / "skills" / "chess-study" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -36,6 +37,23 @@ def run(main, *args) -> tuple[int, str, str]:
             code = e.code
     out.flush()
     return code, out.buffer.getvalue().decode("utf-8"), err.getvalue()
+
+
+FAKE_ENGINE = Path(__file__).with_name("fake_engine.py")
+
+
+@contextlib.contextmanager
+def fake_stockfish():
+    """The tools start fake_engine.py instead of Stockfish, and never ask Lichess's cloud."""
+    import chess.engine
+    real = chess.engine.SimpleEngine.popen_uci
+    with mock.patch("install_stockfish.find_stockfish", return_value="stockfish"), \
+            mock.patch("chess.engine.SimpleEngine.popen_uci",
+                       lambda command, **kw: real([sys.executable, str(FAKE_ENGINE)], **kw)), \
+            mock.patch("chesskit.syzygy_path", return_value=None), \
+            mock.patch("eval_position.cloud_eval", return_value=None), \
+            mock.patch("analyse_game.cloud_eval", return_value=None):
+        yield
 
 
 class RawServer:

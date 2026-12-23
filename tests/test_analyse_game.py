@@ -1,7 +1,9 @@
 import io
+import json
 import unittest
+from pathlib import Path
 
-import helpers  # noqa: F401
+from helpers import TempDirTest, fake_stockfish, run
 import analyse_game
 import chess
 import chess.engine
@@ -19,6 +21,48 @@ class Report(unittest.TestCase):
         mate = analyse_game.build_report(game, infos)["moves"][-1]
         self.assertNotEqual(mate["best"], mate["san"])
         self.assertEqual((mate["win_loss"], mate["cp_loss"], mate["judgment"]), (0, 0, None))
+
+    def test_time_spent(self):
+        def spent(tc, *clocks):
+            text = " ".join(f"{m} {{[%clk {c}]}}" for m, c in zip("e4 e5 Nf3 Nc6".split(), clocks))
+            game = chess.pgn.read_game(io.StringIO(f'[TimeControl "{tc}"]\n\n{text} *'))
+            zero = {"score": chess.engine.PovScore(chess.engine.Cp(0), chess.WHITE), "pv": []}
+            return [m["time_spent"] for m in analyse_game.build_report(game, [zero] * 5)["moves"]]
+        self.assertEqual(spent("600+5", "0:10:00", "0:10:00", "0:09:55", "0:10:05"), [None, None, 10, 0])
+        # Black went berserk: half the time and no increment.
+        self.assertEqual(spent("600+5", "0:10:00", "0:05:00", "0:10:05", "0:04:50"), [None, None, 0, 10])
+        self.assertEqual(spent("-", "0:10:00", "0:10:00", "0:09:55", "0:09:00"), [None] * 4)
+
+
+class WholeGame(TempDirTest):
+    def analyse(self, *args):
+        Path("g.pgn").write_text('[White "A"]\n[Black "B"]\n\n1. f3 { a note } e5 2. g4 Qh4# 0-1\n')
+        with fake_stockfish():
+            return run(analyse_game.main, "g.pgn", "--depth", 1, "--workers", 2, *args)
+
+    def test_report_annotated_pgn_and_json(self):
+        code, out, err = self.analyse("--all", "-o", "out/a.pgn", "--json", "out/a.json")
+        self.assertEqual(code, 0, err)
+        self.assertIn("2... Qh4#", out)
+        moves = json.loads(Path("out/a.json").read_text(encoding="utf-8"))["moves"]
+        self.assertEqual([m["at"] for m in moves], ["1w", "1b", "2w", "2b"])
+        game = chess.pgn.read_game(io.StringIO(Path("out/a.pgn").read_text(encoding="utf-8")))
+        self.assertEqual(len([n for n in game.mainline() if n.eval() is not None]), 4)
+        self.assertIn("a note", str(game))
+
+    def test_verify(self):
+        code, out, err = self.analyse("--verify", "--verify-time", "0.05", "--side", "black")
+        self.assertEqual(code, 0, err)
+        self.assertIn("Verification: ", out)
+        self.assertIn("(Black only)", out)
+
+    def test_errors_come_before_the_analysis(self):
+        for args in (["--verify", "--engine", "nobody"], ["--side", "me"], ["--game", "2"]):
+            with self.subTest(args):
+                code, _, err = self.analyse(*args)
+                self.assertEqual(code, 1)
+                self.assertIn("error: ", err)
+                self.assertNotIn("analysed", err)
 
 
 if __name__ == "__main__":

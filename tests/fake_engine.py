@@ -14,8 +14,9 @@ def say(text):
     print(text, flush=True)
 
 
-def search(seconds, stop):
-    for n, move in enumerate(list(board.legal_moves)[:int(options["multipv"])], 1):
+def search(seconds, stop, only):
+    moves = [m for m in board.legal_moves if not only or m.uci() in only]
+    for n, move in enumerate(moves[:int(options["multipv"])], 1):
         say(f"info depth 1 multipv {n} score cp {10 * n} nodes 1 pv {move.uci()}")
     stop.wait(seconds)
     say(f"bestmove {next(iter(board.legal_moves)).uci()}")
@@ -40,9 +41,10 @@ for line in sys.stdin:
             board.push_uci(m)
     elif word == "go":
         limit = re.search(r"movetime (\d+)", rest)
+        only = rest.partition("searchmoves ")[2].split()
         stop = threading.Event()
         searching = (threading.Thread(target=search, args=(int(limit[1]) / 1000 if limit else
-                                                           0 if "depth" in rest else None, stop)), stop)
+                                                           0 if "depth" in rest else None, stop, only)), stop)
         searching[0].start()
     elif word in ("stop", "quit") and searching:
         searching[1].set()

@@ -40,10 +40,6 @@ Related to the database: a table of openings and endgames in `player_games.py st
 
 ---
 
-Review the existing skill scripts and documentation in search of bugs and inconsistencies
-
----
-
 Do you think we should reorganize the skill for token saving and/or improving efficiency and context dirtiness? Or would it be counter-productive because it makes you have less context?
 
 ---

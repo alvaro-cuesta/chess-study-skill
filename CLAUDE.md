@@ -119,6 +119,32 @@ How:
   *Why:* whether something belongs in the skill is often settled by thinking about how it
   will be used. The user stopped a round of measurements for this reason.
 
+## Unit tests
+
+`tests/` has one `test_<tool>.py` per tool. Run them all from the repo root, about 13 s:
+`python -m unittest discover -s tests -b`.
+
+- **Every fix and every new feature comes with a test, in the same commit.** For a fix, see
+  the test fail before the fix. Don't commit with a failing one.
+  *Why:* on 2026-12-23 a review found 15 bugs in tools that had been used for days, all in
+  cases nobody had run: a game that ends in mate, a connection that drops, a new user.
+  Writing tests for the rest found three more, one of them `--since 2026-1-1` quietly
+  dropping 770 of 812 games.
+- No real engine, network or user files: `helpers.py` has stand-ins for Stockfish
+  (`fake_engine.py`) and for a web server, and `TempDirTest` runs each test in an empty
+  folder.
+  *Why:* the tests must be quick and give the same result anywhere, and `games/` and
+  `knowledge/` can't be recovered if a test overwrites them.
+- They don't replace trying the change for real, on the case that failed.
+  *Why:* the stand-ins do what we think Stockfish and Lichess do. That Lichess writes
+  castling as `e1h1` was only found by asking Lichess.
+- `test_docs.py` checks the docs against the tools: scripts, options and sections that they
+  name must exist.
+  *Why:* `SKILL.md` promised a `--line` that `render_board.py` didn't have.
+- They live outside the skill's folder, and the tools stay together in `scripts/`.
+  *Why:* everything in the skill's folder is packaged and shipped, and the tools import
+  each other.
+
 ## A/B testing a change
 
 To find out whether a tool or a piece of documentation earns its place, give two subagents

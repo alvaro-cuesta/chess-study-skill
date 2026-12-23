@@ -1,8 +1,12 @@
-"""install_stockfish.py and install_syzygy.py: downloads that fail."""
+"""install_stockfish.py and install_syzygy.py."""
 
+import json
 import unittest
+import zipfile
+from pathlib import Path
+from unittest import mock
 
-from helpers import RawServer, TempDirTest
+from helpers import RawServer, TempDirTest, run
 import install_stockfish
 import install_syzygy
 from fetch_game import FetchError
@@ -21,6 +25,48 @@ class Downloads(TempDirTest):
                 with self.assertRaises(FetchError):
                     install_syzygy.fetch(s.url, self.dir / "KQvK.rtbw", 1000)
                 self.assertEqual(list(self.dir.iterdir()), [])
+
+
+class Stockfish(TempDirTest):
+    def test_picks_the_build_for_this_computer(self):
+        names = ["stockfish-windows-x86-64-avx2.zip", "stockfish-windows-x86-64-universal.zip",
+                 "stockfish-linux-arm64.tar", "stockfish-macos-universal.tar"]
+        release = {"tag_name": "sf_1", "assets": [{"name": n} for n in names]}
+        for system, machine, expected in (("Windows", "AMD64", names[1]), ("Linux", "aarch64", names[2]),
+                                          ("Darwin", "arm64", names[3])):
+            with mock.patch("platform.system", return_value=system), \
+                    mock.patch("platform.machine", return_value=machine):
+                self.assertEqual(install_stockfish.pick_asset(release)["name"], expected)
+        with mock.patch("platform.system", return_value="Linux"), \
+                mock.patch("platform.machine", return_value="riscv64"), self.assertRaises(FetchError):
+            install_stockfish.pick_asset(release)
+
+    def test_an_archive_cannot_write_outside_its_folder(self):
+        with zipfile.ZipFile("bad.zip", "w") as z:
+            z.writestr("../escaped.txt", "x")
+        Path("in").mkdir()
+        with self.assertRaises(FetchError):
+            install_stockfish.safe_extract(Path("bad.zip"), Path("in"))
+        self.assertFalse(Path("escaped.txt").exists())
+
+
+class Tables(TempDirTest):
+    def status(self):
+        return run(install_syzygy.main, "--status")[1].strip()
+
+    def test_missing_declined_installed_removed(self):
+        self.assertEqual(self.status(), "missing")
+        run(install_syzygy.main, "--decline")
+        self.assertTrue(self.status().startswith("declined (on "), self.status())
+        with mock.patch("install_syzygy.listing", return_value={"KQvK.rtbw": 4}), \
+                mock.patch("install_syzygy.fetch", side_effect=lambda url, to, size: to.write_bytes(b"1234")) as got:
+            self.assertEqual(run(install_syzygy.main)[0], 0)
+            self.assertTrue(self.status().startswith("installed: 1 files"), self.status())
+            self.assertIn("WDL only", self.status())
+            run(install_syzygy.main)
+            self.assertEqual(got.call_count, 1)  # already there
+        run(install_syzygy.main, "--remove")
+        self.assertEqual(self.status(), "missing")
 
 
 if __name__ == "__main__":
