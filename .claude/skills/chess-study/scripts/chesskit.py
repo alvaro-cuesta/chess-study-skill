@@ -561,8 +561,9 @@ def cloud_eval(board: chess.Board, multipv: int = 1) -> list[dict] | None:
         b = board.copy(stack=False)
         moves = []
         for uci in pv.get("moves", "").split():
-            mv = chess.Move.from_uci(uci)
-            if mv not in b.legal_moves:
+            try:
+                mv = b.parse_uci(uci)  # not Move.from_uci: Lichess writes castling as e1h1
+            except ValueError:
                 break
             moves.append(mv)
             b.push(mv)
