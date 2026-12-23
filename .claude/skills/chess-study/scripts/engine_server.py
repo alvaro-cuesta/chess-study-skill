@@ -3,18 +3,20 @@
 
 Every engine tool normally starts its own Stockfish (about 2 s) with an empty hash, and
 that is the normal way to work. A named engine started here stays up, keeps its hash, and is
-used by eval_position.py and analyse_game.py --verify when given `--engine NAME`. Searches on related positions (one game, one line) then start from what
-earlier searches found. Use one engine per job: mixing games only fills the hash with
-positions that don't help each other.
+used by eval_position.py and analyse_game.py --verify when given `--engine NAME`. Searches
+on related positions (one game, one line) then start from what earlier searches found. Use
+one engine per job: mixing games only fills the hash with positions that don't help each
+other.
 
 Each engine serves one tool at a time (others wait their turn); start a second engine
 for parallel work. It stops itself after --idle seconds with no tool connected (10
-minutes by default), and `stop` ends it at once.
+minutes by default), and `stop` ends it at once, even in the middle of a tool's search.
 
 Tools connect through engine_relay.py, which python-chess drives like a normal engine.
 The server ignores what would wipe the hash: `ucinewgame` (python-chess sends it on
 every new connection), and changes to Hash, Threads or Clear Hash. `clear` empties the
-hash on purpose. Thread count and hash size are fixed at `start`.
+hash on purpose. Thread count and hash size are fixed at `start`; any other option a tool
+sets goes back to its default when the tool is done.
 
 Examples:
   engine_server.py start game1                  # threads and hash chosen for this computer
@@ -42,8 +44,10 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import itertools
 import json
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -58,6 +62,10 @@ SERVERS = Path(".engines") / "servers"
 DEFAULT_IDLE = 600
 # Commands from tools that would wipe the hash or change the engine's fixed setup.
 BLOCKED_OPTIONS = ("hash", "threads", "clear hash", "syzygypath")
+CLEAR_WAIT = 20  # seconds `clear` waits for a tool to finish
+# Sent to a tool that has to wait. Engines may send "info string" at any time, so python-chess
+# ignores it; engine_relay.py shows it to the user.
+WAITING = "info string waiting for another tool to finish with this engine"
 
 
 # --------------------------------------------------------------------------- state files
@@ -84,10 +92,21 @@ def connect(name: str, timeout: float = 5.0) -> socket.socket:
 
 
 def control(name: str, command: str, timeout: float = 30.0) -> str:
-    """Send a server command (__stop__, __clear__) and return its one-line answer."""
+    """Send a server command (__ping__, __stop__, __clear__) and return its one-line answer."""
     with connect(name, timeout) as s:
         s.sendall(f"{command}\n".encode())
         return s.makefile("r", encoding="utf-8").readline().strip()
+
+
+def ping(name: str) -> str:
+    """'running', 'gone' (nothing there, or another program has its port now: the state file
+    is left over), or 'silent' (something is there but doesn't answer)."""
+    try:
+        return "running" if control(name, "__ping__", 5) == "ok" else "gone"
+    except TimeoutError:
+        return "silent"
+    except (OSError, ValueError):
+        return "gone"
 
 
 # --------------------------------------------------------------------------- the server
@@ -109,6 +128,11 @@ class Server:
         self.client_lock = threading.Lock()
         self.ready = threading.Event()
         self.engine_name = "?"
+        self.defaults: dict[str, str] = {}  # the engine's options, by lowercase name
+        self.turn = threading.Lock()        # held by the tool using the engine
+        self.last_used = time.monotonic()
+        self.stopping = threading.Event()
+        self.stoppers: list[socket.socket] = []
         threading.Thread(target=self._read_engine, daemon=True).start()
         self.send("uci")
         self.sync()
@@ -136,6 +160,9 @@ class Server:
         for line in self.proc.stdout:
             if line.startswith("id name "):
                 self.engine_name = line[8:].strip()
+            m = re.match(r"option name (.+?) type \S+ default(?: (.*?))?(?: (?:min|max|var) .*)?$", line.strip())
+            if m:
+                self.defaults.setdefault(m.group(1).lower(), m.group(2) or "")
             if line.strip() == "readyok":
                 self.ready.set()
             with self.client_lock:
@@ -145,77 +172,128 @@ class Server:
                     c.sendall(line.encode())
                 except OSError:
                     pass
+        self.stopping.set()  # the engine has ended
 
     def serve(self) -> None:
+        """Accept connections until told to stop or idle for too long. Each one gets its own
+        thread, so that __ping__ and __stop__ are answered while a tool is searching."""
         token = secrets.token_hex(16)
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         listener.bind(("127.0.0.1", 0))
         listener.listen(8)
-        listener.settimeout(self.idle)
+        listener.settimeout(0.25)  # how often it checks whether to end
         SERVERS.mkdir(parents=True, exist_ok=True)
         state = {"name": self.name, "port": listener.getsockname()[1], "token": token,
                  "pid": os.getpid(), "engine": self.engine_name, **self.setup, "idle": self.idle,
                  "started": dt.datetime.now().isoformat(timespec="seconds")}
         state_file(self.name).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8", newline="\n")
+        self.last_used = time.monotonic()
         try:
-            while True:
+            while not self.stopping.is_set():
+                if not self.turn.locked() and time.monotonic() - self.last_used > self.idle:
+                    break
                 try:
                     conn, _ = listener.accept()
                 except socket.timeout:
-                    break  # idle for too long
-                if self._session(conn, token) == "stop":
-                    break
+                    continue
+                threading.Thread(target=self._handle, args=(conn, token), daemon=True).start()
         finally:
+            self.stopping.set()
             listener.close()
             try:
-                self.send("quit")
+                self.send("quit")  # ends a running search too
                 self.proc.wait(10)
             except Exception:
                 self.proc.kill()
             if (read_state(self.name) or {}).get("token") == token:
                 state_file(self.name).unlink(missing_ok=True)
+            for conn in self.stoppers:
+                self._answer(conn, "ok")
 
-    def _session(self, conn: socket.socket, token: str) -> str | None:
+    @staticmethod
+    def _answer(conn: socket.socket, text: str) -> None:
+        try:
+            conn.sendall(f"{text}\n".encode())
+            conn.close()
+        except OSError:
+            pass
+
+    def _handle(self, conn: socket.socket, token: str) -> None:
+        """One connection: a control command, answered at once, or a tool's UCI session,
+        which waits for its turn with the engine."""
         conn.settimeout(None)
         f = conn.makefile("r", encoding="utf-8", newline="\n")
         try:
             if f.readline().strip() != token:
-                return None
-            first = True
-            for raw in f:
+                return conn.close()
+            first = f.readline().strip()
+        except (OSError, ValueError):
+            return conn.close()
+        if not first:
+            conn.close()
+        elif first == "__ping__":
+            self._answer(conn, "ok")
+        elif first == "__stop__":
+            self.stoppers.append(conn)  # answered once the engine has ended
+            self.stopping.set()
+        elif first == "__clear__":
+            if not self.turn.acquire(timeout=CLEAR_WAIT):
+                return self._answer(conn, "busy")
+            try:
+                self.send("ucinewgame")
+                self.sync()
+            finally:
+                self.last_used = time.monotonic()
+                self.turn.release()
+            self._answer(conn, "ok")
+        else:
+            if not self.turn.acquire(blocking=False):
+                try:
+                    conn.sendall(f"{WAITING}\n".encode())
+                except OSError:
+                    pass
+                self.turn.acquire()
+            try:
+                self._session(conn, f, first)
+            except (OSError, RuntimeError, ValueError):  # the engine itself has ended
+                self.stopping.set()
+            finally:
+                self.last_used = time.monotonic()
+                self.turn.release()
+
+    def _session(self, conn: socket.socket, f, first: str) -> None:
+        """Pass a tool's commands to the engine until it quits or disconnects."""
+        changed: set[str] = set()
+        with self.client_lock:
+            self.client = conn
+        try:
+            for raw in itertools.chain([first], f):
                 line = raw.strip()
-                if first and line in ("__stop__", "__clear__"):
-                    if line == "__clear__":
-                        self.send("ucinewgame")
-                        self.sync()
-                    conn.sendall(b"ok\n")
-                    return "stop" if line == "__stop__" else None
-                if first:
-                    with self.client_lock:
-                        self.client = conn
-                first = False
                 low = line.lower()
                 if low == "quit":
                     break
                 if low == "ucinewgame":
                     continue
-                if low.startswith("setoption name ") and any(
-                        low[len("setoption name "):].startswith(o + " value") or
-                        low[len("setoption name "):] == o for o in BLOCKED_OPTIONS):
-                    continue
+                m = re.match(r"setoption name (.+?)(?: value .*)?$", low)
+                if m:
+                    if m.group(1) in BLOCKED_OPTIONS:
+                        continue
+                    changed.add(m.group(1))
                 self.send(line)
-        except OSError:
-            pass
+        except (ConnectionError, UnicodeDecodeError):
+            pass  # the tool is gone
         finally:
             with self.client_lock:
                 self.client = None
-            self.send("stop")  # a search the tool abandoned must not run on
-            self.sync()
             try:
                 conn.close()
             except OSError:
                 pass
-        return None
+            self.send("stop")  # a search the tool abandoned must not run on
+            # The next tool assumes a new engine's options: MultiPV would still be the last one's.
+            for name in changed & set(self.defaults):
+                self.send(f"setoption name {name} value {self.defaults[name]}")
+            self.sync()
 
 
 # --------------------------------------------------------------------------- commands
@@ -223,8 +301,11 @@ class Server:
 def start(name: str, threads: int | None, hash_mb: int | None, idle: int) -> dict:
     st = read_state(name)
     if st:
-        if alive(name):
+        state = ping(name)
+        if state == "running":
             raise SystemExit(f"engine {name!r} is already running (port {st['port']})")
+        if state == "silent":
+            raise SystemExit(f"engine {name!r} (process {st['pid']}) isn't answering; use another name")
         state_file(name).unlink(missing_ok=True)  # left over from a crash
     from chesskit import engine_settings, hash_size
     threads = threads or engine_settings()["single_threads"]
@@ -247,14 +328,6 @@ def start(name: str, threads: int | None, hash_mb: int | None, idle: int) -> dic
             return st
         time.sleep(0.2)
     raise SystemExit(f"engine {name!r} did not start; see {SERVERS / (name + '.log')}")
-
-
-def alive(name: str) -> bool:
-    try:
-        with connect(name, 3):
-            return True
-    except OSError:
-        return False
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -292,8 +365,11 @@ def main(argv: list[str] | None = None) -> int:
         names = sorted(p.stem for p in SERVERS.glob("*.json")) if SERVERS.exists() else []
         running = 0
         for n in names:
-            st = read_state(n)
-            if st and alive(n):
+            st, state = read_state(n), ping(n)
+            if state == "silent":
+                running += 1
+                print(f"{n}: not answering (process {st['pid'] if st else '?'})")
+            elif st and state == "running":
                 running += 1
                 print(f"{n}: {st['threads']} threads, {st['hash']} MB hash, idle limit {st['idle']} s, "
                       f"started {st['started']}")
@@ -304,9 +380,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if opts.cmd == "clear":
         try:
-            control(opts.name, "__clear__")
+            answer = control(opts.name, "__clear__", CLEAR_WAIT + 10)
         except OSError as e:
             print(f"error: {e}", file=sys.stderr)
+            return 1
+        if answer != "ok":
+            print(f"error: {opts.name} was not cleared: another tool is using it", file=sys.stderr)
             return 1
         print(f"cleared {opts.name}")
         return 0
@@ -315,14 +394,26 @@ def main(argv: list[str] | None = None) -> int:
                  else [opts.name] if opts.name else [])
         if not names:
             ap.error("give a name or --all")
+        failed = False
         for n in names:
-            try:
-                control(n, "__stop__")
+            state = ping(n)
+            if state == "running":
+                try:
+                    control(n, "__stop__")
+                except ConnectionError:
+                    pass  # it ended before it could answer
+                except TimeoutError:
+                    state = "silent"
+            if state == "running":
                 print(f"stopped {n}")
-            except OSError as e:
+            elif state == "gone":
                 state_file(n).unlink(missing_ok=True)
-                print(f"{n}: not running ({e})")
-        return 0
+                print(f"{n}: not running")
+            else:  # keep its state file: it's the only record of the process
+                failed = True
+                print(f"error: {n} (process {(read_state(n) or {}).get('pid', '?')}) isn't answering",
+                      file=sys.stderr)
+        return 1 if failed else 0
     return 0
 
 
