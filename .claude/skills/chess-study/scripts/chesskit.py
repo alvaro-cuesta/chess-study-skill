@@ -384,8 +384,8 @@ def fmt_pov(pov: chess.engine.PovScore) -> str:
 def cp_of(score: chess.engine.Score) -> int:
     """Centipawns clamped to +-1000; mates count as +-1000."""
     if score.is_mate():
-        m = score.mate()
-        return 1000 if (m is not None and m > 0) else -1000
+        # Not mate() > 0: it is 0 both for the side that was mated and the side that mated.
+        return 1000 if score > chess.engine.Cp(0) else -1000
     return max(-1000, min(1000, score.score()))
 
 
