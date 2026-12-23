@@ -9,7 +9,8 @@ Everything lives in players/<site>-<username>/ (shared with fetch_user.py):
   games/YYYY-MM.pgn    the games themselves, one file per month
   notes.md             your own notes about this player (style, openings, weaknesses)
 
-Standard library only.
+Standard library only, except that stats needs python-chess to look inside the games (winning
+chances and endgames); without it, it leaves those out and says so.
 
 Subcommands (each has its own --help):
   sync     download new games: everything the first time (--since to limit), then only
@@ -17,9 +18,11 @@ Subcommands (each has its own --help):
            accuracy. A Lichess token makes it faster, especially for the user's own games
            (about a minute for 5,500). Re-sync before stats if the last sync is old.
   stats    score overall and by colour, per speed with the rating trend, openings by family
-           per colour, how wins and losses ended, how often the player's or the opponent's
-           clock was low at the end and the score in those games, score against stronger /
-           similar / weaker opponents, median length, the sites' average accuracy
+           per colour with the winning chances after move 10, types of endgame with what the
+           player entered them with and scored, how wins and losses ended, how often the
+           player's or the opponent's clock was low at the end and the score in those games,
+           score against stronger / similar / weaker opponents, median length, the sites'
+           average accuracy. It replays every game: about 10 s for 5,500
   list     matching games, newest first, with links and study ids
   extract  copy games from the history into games/<id>/, without a download, oriented to
            that player's side (the user's, if they played it). To study a game, extract it, then analyse it there.
@@ -46,15 +49,35 @@ Notes:
 - Use stats and list to find patterns and pick games worth studying, e.g. losses on time,
   the worst-scoring opening, or losses to lower-rated players. Back any pattern you report
   with the numbers, and note the sample size.
+
+Reading the openings and endgames in stats:
+- They say where points are lost, not why: look at some of the games for that.
+- "±" is two standard errors: a difference smaller than that may be chance. For scores it is
+  100/√games, slightly wide.
+- Winning chances are Lichess's win% for the player, from the evals saved in the games. Only
+  games someone had analysed have them: not a random sample, so compare them with the score
+  next to them, which is from the same games, and not with the score of all the games.
+  Chess.com games have none. A game that ended before move 10 counts with its last position.
+- Compare an opening with the "all openings" line of its colour. Usual chances after move 10
+  and a lower score: the points go later. Lower chances already: the opening itself.
+- An endgame starts with 6 or fewer pieces on the board, both sides together, without counting
+  kings and pawns. Its type is which pieces are left ("rooks": nothing but rooks, kings and
+  pawns). A type counts if it lasts at least 2 moves once any exchange under way is over: games
+  that end sooner are left out, and one game can be in several types.
+- Ahead, level and behind are in points (pawn 1, knight and bishop 3, rook 5, queen 9) on
+  entering. The score when behind is what the opponents let slip when they are ahead: compare
+  it with what the player lets slip.
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import io
 import json
 import os
 import re
+import statistics
 import sys
 import time
 import urllib.error
@@ -375,6 +398,124 @@ def sync_chesscom(h: History, since: dt.datetime | None) -> int:
     return new
 
 
+# --------------------------------------------------------------------------- the games' PGNs
+
+def split_pgns(text: str) -> list[str]:
+    return [p.strip() for p in re.split(r"\n\s*\n(?=\[Event )", text) if p.strip()]
+
+
+def find_pgns(folder: str, rows: list[dict]) -> dict[str, str]:
+    """The PGN of each of these games, by id, from the player's month files."""
+    by_file = defaultdict(list)
+    for r in rows:
+        by_file[r["file"]].append(r)
+    found = {}
+    for file, rs in by_file.items():
+        path = os.path.join(folder, file)
+        if not os.path.exists(path):
+            continue
+        with open(path, encoding="utf-8") as f:
+            pgns = split_pgns(f.read())
+        index = {}
+        for p in pgns:
+            site = re.search(r"lichess\.org/(?:game/)?(\w{8})", header(p, "Site") or "")
+            index[header(p, "GameId") or (site and site[1])] = p
+            # Chess.com's PGN Link uses a UUID; match by players and start time instead.
+            start = f"{header(p, 'UTCDate')}T{header(p, 'UTCTime')}".replace(".", "-")
+            index[header(p, "White"), header(p, "Black"), start] = p
+        for r in rs:
+            key = r["id"] if r["site"] == "lichess" else (r["white"], r["black"], r["date"][:19])
+            if key in index:
+                found[r["id"]] = index[key]
+    return found
+
+
+AFTER_PLIES = 20     # "after move 10"
+ENDGAME_PIECES = 6   # besides kings and pawns, both sides together; where Lichess draws the line too
+ENDGAME_LASTS = 4    # plies a type has to stay on the board to count
+ANY_ENDGAME = "any endgame"
+# (queens, rooks, minor pieces) on the board, of either side
+ENDGAMES = {(False, False, False): "pawns only", (False, True, False): "rooks",
+            (False, False, True): "minor pieces", (False, True, True): "rooks and minor pieces",
+            (True, False, False): "queens", (True, True, False): "queens and other pieces",
+            (True, False, True): "queens and other pieces", (True, True, True): "queens and other pieces"}
+
+
+def look_inside(pgn: str, rec: dict) -> dict | None:
+    """Replay a game, from the player's side:
+      chance    winning chances (0-100) after move 10, or at the end if it came before
+      endgames  {type: (material balance, winning chances) on entering it}
+    Chances are None without evals. None if the game can't be replayed."""
+    import chess.pgn
+    from chesskit import PIECE_VALUES, win_percent
+
+    if rec.get("variant") not in ("standard", "chess960", "fromPosition"):
+        return None
+    mine = chess.WHITE if rec["color"] == "white" else chess.BLACK
+    seen = []  # per position: [type of endgame or None, men on the board, material balance, winning chances]
+
+    class Reader(chess.pgn.BaseVisitor):
+        """Fills `seen` while python-chess reads the main line, so the moves are played only once."""
+
+        def begin_variation(self):
+            return chess.pgn.SKIP
+
+        def visit_board(self, board):
+            self.turn = board.turn
+            minor = board.knights | board.bishops
+            kind = balance = None
+            if (board.queens | board.rooks | minor).bit_count() <= ENDGAME_PIECES:
+                kind = ENDGAMES[bool(board.queens), bool(board.rooks), bool(minor)]
+                balance = sum(v * (len(board.pieces(p, mine)) - len(board.pieces(p, not mine)))
+                              for p, v in PIECE_VALUES.items() if p != chess.KING)
+            seen.append([kind, board.occupied.bit_count(), balance, None])
+
+        def visit_comment(self, comment):
+            m = re.search(r"\[%eval (#?)([^\],]+)", comment)
+            if not m:
+                return
+            if m[1] and int(m[2]) == 0:  # mate on the board: whoever has just moved won
+                seen[-1][3] = 0.0 if self.turn == mine else 100.0
+                return
+            white = win_percent(chess.engine.Mate(int(m[2])) if m[1] else chess.engine.Cp(round(100 * float(m[2]))))
+            seen[-1][3] = white if mine == chess.WHITE else 100 - white
+
+        def result(self):
+            return None
+
+    try:
+        chess.pgn.read_game(io.StringIO(pgn), Visitor=Reader)
+    except ValueError:  # a move or a position that isn't legal
+        return None
+
+    last = len(seen) - 1
+    endgames = {}
+    for kinds in ([k for k, *_ in seen], [k and ANY_ENDGAME for k, *_ in seen]):
+        start = 0
+        while start <= last:
+            end = start
+            while end < last and kinds[end + 1] == kinds[start]:
+                end += 1
+            if kinds[start]:
+                # Not in the middle of an exchange: the next move doesn't capture.
+                at = next((i for i in range(start, end + 1) if i == last or seen[i + 1][1] == seen[i][1]), last)
+                if end - at >= ENDGAME_LASTS:
+                    endgames.setdefault(kinds[start], tuple(seen[at][2:]))
+            start = end + 1
+    return {"chance": seen[min(AFTER_PLIES, last)][3], "endgames": endgames}
+
+
+def look_inside_all(folder: str, rows: list[dict]) -> dict[str, dict] | None:
+    """look_inside() for each game that has a PGN and can be replayed, by id. None without python-chess."""
+    try:
+        import chess  # noqa: F401
+    except ImportError:
+        return None
+    by_id = {r["id"]: r for r in rows}
+    seen = {gid: look_inside(pgn, by_id[gid]) for gid, pgn in find_pgns(folder, rows).items()}
+    return {gid: s for gid, s in seen.items() if s}
+
+
 # --------------------------------------------------------------------------- filters and stats
 
 def day(text: str) -> str:
@@ -437,10 +578,37 @@ def score(rows: list[dict]) -> str:
     c = Counter(r["result"] for r in rows)
     pts = c["win"] + 0.5 * c["draw"]
     return (f"{n} games, +{c['win']} ={c['draw']} -{c['loss']} "
-            f"(score {100 * pts / n:.0f}%)")
+            f"(score {100 * pts / n:.0f}% ±{100 / n ** 0.5:.0f})")
 
 
-def stats(rows: list[dict], who: str, top: int) -> None:
+def chances(games: list[tuple[dict, float | None]]) -> str | None:
+    """The average winning chances of the games that have them, and the score in those same games."""
+    games = [(r, c) for r, c in games if c is not None]
+    if not games:
+        return None
+    values = [c for _, c in games]
+    margin = f" ±{2 * statistics.stdev(values) / len(values) ** 0.5:.0f}" if len(values) >= 10 else ""
+    return f"winning chances {statistics.mean(values):.0f}%{margin}; in the same games: {score([r for r, _ in games])}"
+
+
+def endgame_stats(rows: list[dict], inside: dict[str, dict]) -> None:
+    print(f"\nEndgames ({ENDGAME_PIECES} or fewer pieces besides kings and pawns; "
+          "a game counts in every type it went through):")
+    for kind in (ANY_ENDGAME, *dict.fromkeys(ENDGAMES.values())):
+        games = [(r, *inside[r["id"]]["endgames"][kind]) for r in rows
+                 if kind in inside.get(r["id"], {"endgames": ()})["endgames"]]
+        print(f"  {kind}: {score([r for r, *_ in games])}")
+        if not games:
+            continue
+        for label, cond in (("ahead", lambda b: b > 0), ("level", lambda b: b == 0), ("behind", lambda b: b < 0)):
+            print(f"    entered {label} in material: {score([r for r, b, _ in games if cond(b)])}")
+        entering = chances([(r, c) for r, _, c in games])
+        if entering:
+            print(f"    on entering, {entering}")
+
+
+def stats(rows: list[dict], who: str, top: int, inside: dict[str, dict] | None) -> None:
+    """`inside` is what look_inside_all() gives for these rows."""
     if not rows:
         print(f"{who}: no games match")
         return
@@ -465,8 +633,23 @@ def stats(rows: list[dict], who: str, top: int) -> None:
             if r["color"] == c:
                 fam[opening_family(r.get("opening")) or "?"].append(r)
         print(f"  As {c}:")
-        for name, rs in sorted(fam.items(), key=lambda kv: -len(kv[1]))[:top]:
+        everything = [r for rs in fam.values() for r in rs]
+        for name, rs in [("all openings", everything)] + sorted(fam.items(), key=lambda kv: -len(kv[1]))[:top]:
             print(f"    {name}: {score(rs)}")
+            after = chances([(r, inside[r["id"]]["chance"]) for r in rs if r["id"] in inside]) if inside else None
+            if after:
+                print(f"      after move 10, {after}")
+
+    if inside is None:
+        print("\nLeft out: winning chances and endgames. They need python-chess "
+              "(python -m pip install --user chess)")
+    else:
+        if all(s["chance"] is None for s in inside.values()):
+            print("  No winning chances after move 10: none of these games has evals saved")
+        endgame_stats(rows, inside)
+        if len(inside) < len(rows):
+            print(f"  Left out of the endgames and winning chances: {len(rows) - len(inside)} games "
+                  "whose moves are missing or can't be replayed")
 
     print("\nHow games ended:")
     for res, label in (("win", "wins"), ("loss", "losses"), ("draw", "draws")):
@@ -516,10 +699,6 @@ def list_games(rows: list[dict], limit: int) -> None:
 
 # --------------------------------------------------------------------------- extract
 
-def split_pgns(text: str) -> list[str]:
-    return [p.strip() for p in re.split(r"\n\s*\n(?=\[Event )", text) if p.strip()]
-
-
 def extract(ids: list[str], root: str, into: str) -> int:
     """Copy games from any player's history into games/<id>/ (no network)."""
     wanted = set(ids)
@@ -536,15 +715,7 @@ def extract(ids: list[str], root: str, into: str) -> int:
         for r in recs:
             if r["game_id"] not in wanted and r["id"] not in wanted:
                 continue
-            with open(os.path.join(root, d, r["file"]), encoding="utf-8") as f:
-                pgns = split_pgns(f.read())
-            pgn = next((p for p in pgns if f"/{r['id']}\"" in p or f"/{r['id']}/" in p
-                        or f'[GameId "{r["id"]}"]' in p), None)
-            if pgn is None and r["site"] == "chesscom":
-                # Chess.com's PGN Link uses a UUID; match by players and start time instead.
-                pgn = next((p for p in pgns if header(p, "White") == r["white"] and header(p, "Black") == r["black"]
-                            and f"{header(p, 'UTCDate')}T{header(p, 'UTCTime')}".replace(".", "-") == r["date"][:19]),
-                           None)
+            pgn = find_pgns(os.path.join(root, d), [r]).get(r["id"])
             if pgn is None:
                 continue
             # Orient the board to the player whose history this is.
@@ -625,7 +796,7 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             rows = apply_filters(list(h.records.values()), o)
             if o.cmd == "stats":
-                stats(rows, who, o.top)
+                stats(rows, who, o.top, look_inside_all(h.dir, rows))
                 print()
             elif o.cmd == "list":
                 if o.json:

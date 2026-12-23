@@ -47,6 +47,12 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
   dropped the pins it thought didn't matter; when a side was in check, the other side's
   captures showed as "none"; `explorer.py --deviation` could say 0 games for any move
   outside the top 10.
+- **Add what has come up as needed, not what might be.** A tool, or a coaching routine, waits
+  until its lack has been felt in use.
+  *Why:* asked what was missing for coaching, Claude proposed training routines that nobody
+  had needed yet, and the user turned them down. The one real gap was what had already been
+  done by hand: openings and endgames over the whole history, now in `player_games.py stats`.
+  Loading puzzles and playing positions out against the engine wait for the same reason.
 - **Don't write down what Claude already knows**, such as definitions of tactics or
   textbook plans. Write what can't be known or guessed: which Lichess puzzle names exist,
   what a tool leaves out, a measured limit.
@@ -88,6 +94,12 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
   *Why:* a struggle is something to learn, not a preference about how to be taught. The
   user rejected those words because they struggle in several ways: they were a guess
   written down as a fact.
+- Game history: the PGN files are the source, and statistics are calculated from them each
+  time. No database.
+  *Why:* a copy can get out of step with the files, and it would save only seconds: replaying
+  all 5,509 games takes about 5 s (2026-12-23). If that gets too slow, add a cache that can be
+  deleted and rebuilds itself when the PGNs change. Engine analysis is the exception: at half a
+  minute per game, its results are saved in the game's folder.
 - One place per fact, and no file too small to stand alone.
   *Why:* copies drift apart, and a tiny file is one more thing to remember to open. That
   is how `themes.md` ended up inside `COACH.md`.
