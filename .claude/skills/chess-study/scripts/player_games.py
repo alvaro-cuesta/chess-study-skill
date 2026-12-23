@@ -22,7 +22,7 @@ Subcommands (each has its own --help):
            similar / weaker opponents, median length, the sites' average accuracy
   list     matching games, newest first, with links and study ids
   extract  copy games from the history into games/<id>/, without a download, oriented to
-           that player's side. To study a game, extract it, then analyse it there.
+           that player's side (the user's, if they played it). To study a game, extract it, then analyse it there.
 
 Players are lichess:<name>, chesscom:<name>, a profile URL, or --me (the user's
 own accounts from knowledge/profile.json).
@@ -516,7 +516,10 @@ def extract(ids: list[str], root: str, into: str) -> int:
     """Copy games from any player's history into games/<id>/ (no network)."""
     wanted = set(ids)
     failures = 0
-    for d in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+    # The user's own histories first: a game against another player with a history here is in
+    # both, and it's theirs that says which side the user played.
+    mine = [os.path.basename(player_dir(site, name)) for site, name in my_accounts().items()]
+    for d in sorted(os.listdir(root), key=lambda d: (d not in mine, d)) if os.path.isdir(root) else []:
         idx = os.path.join(root, d, "games.jsonl")
         if not os.path.exists(idx) or not wanted:
             continue

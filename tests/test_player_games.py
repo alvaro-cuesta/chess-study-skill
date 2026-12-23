@@ -1,7 +1,9 @@
+import json
 import unittest
+from pathlib import Path
 from unittest import mock
 
-from helpers import RawServer, TempDirTest
+from helpers import RawServer, TempDirTest, run
 import player_games
 from fetch_game import FetchError
 
@@ -87,6 +89,21 @@ class SyncLichess(TempDirTest):
         self.site.asked.clear()
         self.sync()
         self.assertFalse(any("perfType" in url for url, _ in self.site.asked))
+
+
+class Extract(TempDirTest):
+    def test_a_game_in_two_histories_is_seen_from_the_users_side(self):
+        Path("knowledge").mkdir()
+        Path("knowledge/profile.json").write_text(json.dumps({"accounts": {"lichess": "Zoe"}}))
+        for player, color in (("Abe", "white"), ("Zoe", "black")):
+            h = player_games.History("lichess", player)
+            h.append({"id": "abcd1234", "game_id": "lichess-game-abcd1234", "site": "lichess", "color": color,
+                      "url": "https://lichess.org/abcd1234", "date": "2026-01-10T10:00:00+00:00",
+                      "file": "games/2026-01.pgn"},
+                     '[Event "x"]\n[Site "https://lichess.org/abcd1234"]\n\n1. e4 *')
+        self.assertEqual(run(player_games.main, "extract", "abcd1234")[0], 0)
+        meta = json.loads(Path("games/lichess-game-abcd1234/meta.json").read_text())
+        self.assertEqual(meta["orientation"], "black")
 
 
 if __name__ == "__main__":
