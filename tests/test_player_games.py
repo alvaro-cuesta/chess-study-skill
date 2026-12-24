@@ -135,6 +135,20 @@ class Filters(TempDirTest):
             with self.subTest(args):
                 self.assertEqual(self.ids(*args), expected)
 
+    def test_time_controls_are_the_same_on_both_sites(self):
+        for text, name in (("600", "10+0"), ("600+0", "10+0"), ("180+2", "3+2"), ("15+4", "0.25+4"),
+                           ("3 days/move", "3 days/move"), (None, "unknown")):
+            self.assertEqual(player_games.time_control(text), name)
+
+    def test_stats_say_which_time_controls_a_speed_mixes(self):
+        h = player_games.History("lichess", "Me")
+        for i, tc in enumerate(("180+2", "300+3", "180+2", "300")):
+            h.append(record(str(i), f"2026-03-0{i + 1}", speed="bullet", time_control=tc), None)
+        _, out, _ = run(player_games.main, "stats", "lichess:Me", "--speed", "bullet")
+        self.assertIn("time controls: 3+2 (2 games), 5+0 (1), 5+3 (1)", out)
+        self.assertEqual(self.ids("--time-control", "3+2"), "20")
+        self.assertEqual(self.ids("--time-control", "5+0,5+3"), "31")
+
     def test_a_date_that_is_not_one_is_refused(self):
         for cmd in ("list", "stats", "sync"):
             code, _, err = run(player_games.main, cmd, "lichess:Me", "--since", "last month")

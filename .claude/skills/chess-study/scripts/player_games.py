@@ -39,8 +39,8 @@ Examples:
   player_games.py list lichess:MyName --opening "Sicilian" --color black
   player_games.py extract lichess-game-abcd1234 chesscom-live-123456789012 --into games
 
-Filters (stats, list): --since/--until YYYY-MM-DD, --speed, --color, --result
-win|loss|draw, --how (mate, resign, outoftime, abandoned, agreed, repetition,
+Filters (stats, list): --since/--until YYYY-MM-DD, --speed, --time-control (minutes+increment,
+e.g. 3+2,5+3), --color, --result win|loss|draw, --how (mate, resign, outoftime, abandoned, agreed, repetition,
 stalemate, insufficient, 50move, timevsinsufficient, draw), --opening (substring),
 --opponent, --rated-only, --last N, --variant (default standard; 'all' for every
 variant).
@@ -49,6 +49,9 @@ Notes:
 - Use stats and list to find patterns and pick games worth studying, e.g. losses on time,
   the worst-scoring opening, or losses to lower-rated players. Back any pattern you report
   with the numbers, and note the sample size.
+- One speed can mix time controls, and 3+2 is not played like 5+3: compare two sites or two
+  periods at the same --time-control. The score doesn't compare them either, because opponents
+  are matched by rating: it stays near 50% at any level.
 
 Reading the openings and endgames in stats:
 - They say where points are lost, not why: look at some of the games for that.
@@ -157,6 +160,14 @@ def base_seconds(tc: str | None) -> float | None:
         return float(tc.split("+")[0])
     except ValueError:
         return None
+
+
+def time_control(tc: str | None) -> str:
+    """As players write it, minutes+increment: Chess.com's "600" and Lichess's "600+0" are both 10+0."""
+    base = base_seconds(tc)
+    if base is None:
+        return tc or "unknown"
+    return f"{base / 60:g}+{tc.partition('+')[2] or 0}"
 
 
 # --------------------------------------------------------------------------- normalised records
@@ -535,6 +546,7 @@ def add_filters(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--since", type=day, help="from this date (YYYY-MM-DD)")
     ap.add_argument("--until", type=day, help="up to this date (YYYY-MM-DD, inclusive)")
     ap.add_argument("--speed", help="comma separated, e.g. blitz,rapid")
+    ap.add_argument("--time-control", help="minutes+increment, comma separated, e.g. 3+2,5+3")
     ap.add_argument("--color", choices=["white", "black"])
     ap.add_argument("--result", choices=["win", "loss", "draw"])
     ap.add_argument("--how", help="how the game ended, e.g. outoftime,resign,mate")
@@ -556,6 +568,9 @@ def apply_filters(rows: list[dict], o) -> list[dict]:
     if o.speed:
         speeds = {s.strip() for s in o.speed.split(",")}
         rows = [r for r in rows if r.get("speed") in speeds]
+    if o.time_control:
+        controls = {s.strip() for s in o.time_control.split(",")}
+        rows = [r for r in rows if time_control(r.get("time_control")) in controls]
     if o.color:
         rows = [r for r in rows if r["color"] == o.color]
     if o.result:
@@ -630,6 +645,10 @@ def stats(rows: list[dict], who: str, top: int, inside: dict[str, dict] | None) 
         rated = [r for r in rs if r.get("rating")]
         trend = f", rating {rated[0]['rating']} → {rated[-1]['rating']}" if rated else ""
         print(f"  {sp}: {score(rs)}{trend}")
+        controls = sorted(Counter(time_control(r.get("time_control")) for r in rs).items(),
+                          key=lambda kv: (-kv[1], kv[0]))
+        print("    time controls: " + ", ".join(f"{tc} ({n}{' games' if i == 0 else ''})"
+                                                for i, (tc, n) in enumerate(controls)))
 
     print(f"\nOpenings (top {top} per colour, grouped by family):")
     for c in ("white", "black"):
