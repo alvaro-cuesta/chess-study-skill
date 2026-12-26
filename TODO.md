@@ -34,7 +34,6 @@ Online persistence: my games, notes and preferences should follow me to other co
 
 Review competitors:
 
-- https://mcpmarket.com/tools/skills/chess-commentator
 - https://github.com/atomic14/chess-tutor
 - https://encroissant.org/
 - https://lichess.org/insights/<username>
