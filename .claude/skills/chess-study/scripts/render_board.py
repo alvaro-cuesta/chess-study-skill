@@ -76,6 +76,9 @@ import chess  # noqa: E402
 import chess.pgn  # noqa: E402
 import chess.svg  # noqa: E402
 
+# python-chess 2 moved it from chess.svg.
+Arrow = chess.pgn.Arrow if hasattr(chess.pgn, "Arrow") else chess.svg.Arrow
+
 ARROW_COLORS = {"green", "red", "blue", "yellow"}
 
 # Lichess-like board.
@@ -120,7 +123,7 @@ def parse_square(s: str) -> int:
         raise RenderError(f"bad square {s!r}") from None
 
 
-def parse_annotation(spec: str, default_color: str) -> chess.pgn.Arrow:
+def parse_annotation(spec: str, default_color: str) -> Arrow:
     spec = spec.strip()
     body, _, color = spec.partition(":")
     color = (color or default_color).lower()
@@ -128,9 +131,9 @@ def parse_annotation(spec: str, default_color: str) -> chess.pgn.Arrow:
         raise RenderError(f"bad color {color!r} in {spec!r} (use {', '.join(sorted(ARROW_COLORS))})")
     body = body.replace("-", "")
     if len(body) == 4:
-        return chess.pgn.Arrow(parse_square(body[:2]), parse_square(body[2:]), color=color)
+        return Arrow(parse_square(body[:2]), parse_square(body[2:]), color=color)
     if len(body) == 2:
-        return chess.pgn.Arrow(parse_square(body), parse_square(body), color=color)
+        return Arrow(parse_square(body), parse_square(body), color=color)
     raise RenderError(f"bad annotation {spec!r}: use e2e4[:color] or e4[:color]")
 
 
