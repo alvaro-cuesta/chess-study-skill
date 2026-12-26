@@ -9,7 +9,6 @@
   - The coach can point at things while we talk, as a person would, without saving it in the PGN: highlight squares, draw arrows, show what attacks and defends a piece. Only when the coach decides to, never by default
   - Short answers next to the board, so that I don't have to look away. Explore the options first: the chat is a strength, and the conversation shouldn't be lost from it
   - Practise my own mistakes: show the position from my game with the next moves hidden, the least recently practised lesson first (needs a record of what I practised and when)
-  - Rules for drills: accept any move about as good as the best one; let me try again after a miss, and offer a hint after two; a hint never names the piece or the square; in openings, the least practised line first
   - Explore Claude Code channels, which push what I do on the board straight to Claude, without the 30-minute limit of `watch`. They are a research preview and need a special start option; check whether they work in VS Code
   - Later: read the coach's comments aloud
   - Maybe also make it Claude-chat ready with an interface that allows interactive coaching like e.g. widgets or whatever...

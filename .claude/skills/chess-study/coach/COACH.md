@@ -281,6 +281,7 @@ Training: [<theme>](https://lichess.org/training/<theme>)
 - **Opening check**: `player_games.py stats --me --opening ...` for the score, then `explorer.py --deviation` on a few of those games to find where the user leaves book and what's played instead. What it teaches is a lesson; the numbers go in the player's `notes.md`.
 - **Opponent prep**: `fetch_user.py` and `player_games.py sync` / `stats` for the opponent: openings by colour, how they lose (time, resign, mate), clock habits. Write `players/<site>-<name>/notes.md`.
 - **Quiz from their own games**: take flagged moves from saved `analysis.json` files, show the position before the move, and ask for the best move. Check answers with `eval_position.py --moves`.
+- **Drills** (an opening, a lesson, a position to play out): some things you can do when they fit; they aren't rules, and there are others. Accept any move about as good as the best one, let the user try again after a miss, give a hint that doesn't name the piece or the square, or start with the line they practised longest ago.
 
 ## Honesty
 
