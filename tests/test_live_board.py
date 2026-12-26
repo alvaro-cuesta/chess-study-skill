@@ -1,0 +1,432 @@
+import json
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+from unittest import mock
+
+from helpers import RawServer, TempDirTest, run
+import chess.pgn
+import live_board
+from chesskit import ChessError
+
+PGN = """[White "Ann"]
+[Black "Bob"]
+
+1. e4 { [%eval 0.2] [%clk 0:10:00] Best by test. [%cal Ge2e4] } 1... e5 (1... c5 2. Nf3 (2. c3)) 2. Nf3 Nc6 *
+"""
+
+
+class BoardTest(TempDirTest):
+    def setUp(self):
+        super().setUp()
+        self.game = Path("games/lichess-game-abcd1234/source.pgn")
+        self.game.parent.mkdir(parents=True)
+        self.game.write_text(PGN, encoding="utf-8")
+
+
+class State(BoardTest):
+    """What the board holds, with no server."""
+
+    def setUp(self):
+        super().setUp()
+        self.live = live_board.Live()
+
+    def open(self, **req):
+        self.live.load({"path": str(self.game), **req})
+
+    def user(self, action, **req):
+        return getattr(self.live, action)({**req, "by": "user"})
+
+    def sans(self):
+        return [m["san"] for m in self.live.page()["moves"]]
+
+    def saved(self, path="games/lichess-game-abcd1234/board.pgn"):
+        with open(path, encoding="utf-8") as f:
+            return chess.pgn.read_game(f)
+
+    def test_names_follow_the_main_line_and_selectors_work(self):
+        self.open(at="2w")
+        self.assertEqual(self.live.current, "n3")
+        self.live.go({"at": "1b"})
+        self.assertEqual(self.live.current, "n2")
+        self.assertEqual({self.live.tree.label(n) for n in ("n5", "n6", "n7")}, {"1... c5", "2. Nf3", "2. c3"})
+        with self.assertRaisesRegex(ChessError, "n99"):
+            self.live.go({"at": "n99"})
+
+    def test_a_move_already_there_is_followed_and_a_new_one_is_a_side_line(self):
+        self.open()
+        self.user("play", moves="e2e4")
+        self.assertEqual(self.live.current, "n1")
+        self.user("play", moves="d7d5")
+        self.assertEqual(self.live.tree.path(self.live.current), "1. e4 d5")
+        self.assertIn("(user)", self.live.show({})["text"])
+        self.assertEqual([str(v.move) for v in self.saved().next().variations], ["e7e5", "c7c5", "d7d5"])
+
+    def test_the_game_opened_is_not_changed_and_an_earlier_board_is_kept(self):
+        self.open(at="end")
+        self.live.play({"moves": "Bb5"})
+        self.open(at="end")
+        self.live.play({"moves": "Bc4"})
+        self.assertEqual(self.game.read_text(encoding="utf-8"), PGN)
+        self.assertEqual(self.saved().end().san(), "Bb5")
+        self.assertEqual(self.saved("games/lichess-game-abcd1234/board-2.pgn").end().san(), "Bc4")
+
+    def test_a_board_file_is_carried_on(self):
+        self.open(at="end")
+        self.live.play({"moves": "Bb5"})
+        self.live.load({"path": "games/lichess-game-abcd1234/board.pgn", "at": "end"})
+        self.live.play({"moves": "a6"})
+        self.assertEqual(self.saved().end().san(), "a6")
+        self.assertEqual(len(list(self.game.parent.glob("board*"))), 1)
+
+    def test_nothing_is_saved_until_something_is_added(self):
+        self.open()
+        self.live.go({"at": "end"})
+        self.assertEqual(list(self.game.parent.glob("board*")), [])
+
+    def test_folders_for_positions_and_other_pgns(self):
+        fen = "8/P6k/8/8/8/8/8/K7 w - - 0 1"
+        self.live.load({"fen": fen})
+        self.assertRegex(self.live.file.as_posix(), r"^games/position-[0-9a-f]{10}/board\.pgn$")
+        Path("mine.pgn").write_text(PGN, encoding="utf-8")
+        self.live.load({"path": "mine.pgn"})
+        self.assertRegex(self.live.file.as_posix(), r"^games/pgn-mine-[0-9a-f]{10}/board\.pgn$")
+
+    def test_a_line_with_an_illegal_move_adds_nothing(self):
+        self.open(at="end")
+        with self.assertRaises(ChessError):
+            self.live.play({"moves": "Bb5 a6 Bb5"})
+        self.assertEqual(self.live.current, "n4")
+        self.assertEqual(self.live.tree.count, 8)
+
+    def test_where_a_line_opens(self):
+        for where, at in (("end", "3... a6"), ("start", "2... Nc6"), ("1", "3. Bb5")):
+            with self.subTest(where):
+                self.open(at="end")
+                self.live.play({"moves": "3. Bb5 a6", "open": where})
+                self.assertEqual(self.live.tree.label(self.live.current), at)
+        with self.assertRaises(ChessError):
+            self.live.play({"moves": "Bb5", "open": "2"})
+
+    def test_a_note_keeps_the_clock_and_replaces_the_text_and_arrows(self):
+        self.open()
+        self.live.note({"at": "1w", "text": "Takes the {centre}.\nGood.", "arrows": ["e4d5:red"], "marks": ["e4"]})
+        node = self.saved().next()
+        self.assertEqual((node.clock(), node.eval().white().score()), (600, 20))
+        self.live.go({"at": "1w"})
+        page = self.live.page()
+        self.assertEqual(sorted(page["arrows"]), ["e4:red", "e4d5:red"])
+        self.assertIn("Good.", page["note"])
+        self.assertNotIn("Best by test", page["note"])
+        self.live.note({"at": "1w"})
+        page = self.live.page()
+        self.assertEqual((page["note"], page["arrows"]), ("", []))
+
+    def test_hidden_moves_are_not_sent_to_the_page(self):
+        self.open(at="1w", hide=True)
+        self.assertEqual(self.sans(), ["e4"])
+        self.assertNotIn("n2", json.dumps(self.live.page()))
+        with self.assertRaisesRegex(ChessError, "hidden"):
+            self.user("go", at="n2")
+        self.user("play", moves="c7c5")  # finds one of them, but not what comes after
+        self.assertEqual(self.sans(), ["e4", "c5"])
+        self.live.go({"at": "1w"})
+        self.assertEqual(len(self.sans()), 7)
+
+    def test_preparing_the_answer_does_not_give_it_away(self):
+        self.open(at="1w", hide=True)
+        self.assertTrue(self.live.play({"at": "1b", "moves": "Bc4 Nf6"})["hidden"])
+        self.assertTrue(self.live.note({"at": "1b", "text": "The answer"})["hidden"])
+        self.assertEqual((self.live.current, self.sans()), ("n1", ["e4"]))
+        self.live.play({"moves": "a6 d4"})  # a line from what they can see is for them to see
+        self.assertEqual(self.sans(), ["e4", "a6", "d4"])
+        self.user("reveal")
+        self.assertEqual(len(self.sans()), 11)
+
+    def test_only_side_lines_and_added_moves_can_be_deleted(self):
+        self.open(at="n6")
+        with self.assertRaises(ChessError):
+            self.user("delete", at="n1")
+        self.user("delete", at="n5")
+        self.assertEqual((self.live.current, self.sans()), ("n1", ["e4", "e5", "Nf3", "Nc6"]))
+
+    def test_castling_onto_the_king_or_rook_square(self):
+        self.live.load({"fen": "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"})
+        self.assertLessEqual({"g1", "h1", "c1", "a1"}, set(self.live.page()["dests"]["e1"]))
+        self.user("play", moves="e1h1")
+        self.user("play", moves="e8c8")
+        self.assertEqual(self.sans(), ["O-O", "O-O-O"])
+
+    def test_promotion_and_the_end_of_the_game(self):
+        self.live.load({"fen": "7k/P5pp/8/8/8/8/8/K7 w - - 0 1"})
+        self.user("play", moves="a7a8q")
+        page = self.live.page()
+        self.assertEqual((page["ended"], page["dests"]), ("Checkmate, 1-0", {}))
+
+    def test_what_the_user_can_paste(self):
+        self.user("load", text="8/P6k/8/8/8/8/8/K7 w - - 0 1")
+        self.assertEqual(self.live.page()["orientation"], "white")
+        self.user("load", text=PGN)
+        self.assertEqual(self.live.page()["title"], "Ann – Bob")
+        self.user("load", text=" ")
+        self.assertEqual(self.live.page()["fen"], chess.STARTING_FEN)
+        for bad in ("hello", "1. e4 Ke4", "8/8/8/8/8/8/8/8 w - - 0 1", '[Variant "Atomic"]\n\n1. e4 *'):
+            with self.subTest(bad), self.assertRaises(ChessError):
+                self.user("load", text=bad)
+        self.assertEqual(self.live.page()["fen"], chess.STARTING_FEN)
+
+    def test_the_board_is_seen_from_the_users_side(self):
+        Path("knowledge").mkdir()
+        Path("knowledge/profile.json").write_text('{"accounts": {"lichess": "bob"}}')
+        self.open()
+        self.assertEqual(self.live.orientation, "black")
+        (self.game.parent / "meta.json").write_text('{"orientation": "white"}')
+        self.open()
+        self.assertEqual(self.live.orientation, "white")
+
+    def test_drawings_reach_the_question_but_not_another_position(self):
+        self.open(at="1w")
+        self.user("draw", at="n1", shapes=["g1f3:green"])
+        self.user("question", text="Why not\nthis?")
+        self.assertRegex(self.live.events[-1]["line"], r"^ASK at n1, 1\. e4 \| drawn: g1f3:green \| FEN: .* \| Why not this\?$")
+        self.live.go({"at": "2w"})
+        self.user("draw", at="n1", shapes=["a2a4:red"])  # it was on its way when the board moved
+        self.assertEqual(self.live.drawn, [])
+
+    def test_steps_in_a_row_are_one_event_and_the_last_arrows_too(self):
+        self.open()
+        for at in ("n1", "n2", "n3"):
+            self.user("go", at=at)
+        self.user("draw", at="n3", shapes=["g1f3:green"])
+        self.user("draw", at="n3", shapes=["g1f3:green", "e4:red"])
+        self.live.go({"at": "start"})  # the agent's own don't count
+        self.assertEqual([e["kind"] for e in self.live.events], ["go", "draw"])
+        self.assertIn("GO at n3, 2. Nf3 (through n1 n2)", self.live.events[0]["line"])
+        self.assertIn("drawn: g1f3:green e4:red", self.live.events[1]["line"])
+
+    def test_every_other_action_is_told_too(self):
+        self.open(at="1w", hide=True)
+        self.user("reveal")
+        self.user("flip")
+        self.user("delete", at="n5")
+        self.user("load", text="")
+        lines = [e["line"] for e in self.live.events]
+        self.assertEqual([line.split()[0] for line in lines], ["REVEAL", "FLIP", "DELETE", "LOAD"])
+        self.assertIn("1... c5", lines[2])
+
+    def test_many_events_with_nobody_watching_keep_the_questions(self):
+        self.open()
+        self.user("question", text="First")
+        for _ in range(live_board.KEPT + 20):
+            self.user("flip")
+        self.assertEqual(len(self.live.events), live_board.KEPT + 1)
+        self.assertEqual(self.live.events[0]["kind"], "ask")
+
+    def test_show_prints_an_unread_question_once(self):
+        self.open()
+        self.user("question", text="Help")
+        self.assertIn("| Help", self.live.show({})["text"])
+        self.assertNotIn("| Help", self.live.show({})["text"])
+        self.assertEqual(self.live.page()["ask"], "read")
+
+
+class Served(BoardTest):
+    """The real server, in a thread, reached as the commands and the page do."""
+
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch("live_board.POLL", 0.3)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.server = live_board.Server()
+        thread = threading.Thread(target=self.server.serve_forever, args=(0.01,), daemon=True)
+        thread.start()
+
+        def end():
+            self.server.stop()
+            thread.join(5)
+            self.server.server_close()
+
+        self.addCleanup(end)
+        self.port = self.server.server_address[1]
+        live_board.write_state({"port": self.port, "key": self.server.key, "pid": 1})
+
+    def request(self, path, data=None, key=None, host=None):
+        headers = {"X-Key": self.server.key if key is None else key}
+        if host:
+            headers["Host"] = host
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", headers=headers,
+                                     data=None if data is None else json.dumps(data).encode())
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            with e:
+                return e.code, e.read()
+
+    def cli(self, *args):
+        code, out, err = run(live_board.main, *args)
+        self.assertEqual(code, 0, err)
+        return out
+
+    def watch(self):
+        self.server.live.watcher = None
+        thread = threading.Thread(target=live_board.cmd_watch,
+                                  args=(mock.Mock(minutes=5, wait=0),))
+        thread.start()
+        while not self.server.live.watching():
+            time.sleep(0.01)
+        return thread
+
+    def test_the_page_and_its_files_are_served(self):
+        for path in live_board.FILES:
+            with self.subTest(path):
+                self.assertEqual(self.request(path)[0], 200)
+        page = self.request("/")[1].decode()
+        for name in ("/board.js", "/board.css", *(f"/chessground.{n}.css" for n in ("base", "brown", "cburnett"))):
+            self.assertIn(f'"{name}"', page)
+        self.assertEqual(self.request("/../SKILL.md")[0], 404)
+
+    def test_other_websites_and_programs_are_refused(self):
+        self.assertEqual(self.request("/user/go", {"at": "end"}, key="x")[0], 403)
+        self.assertEqual(self.request("/stream?key=x")[0], 403)
+        self.assertEqual(self.request("/user/go", {"at": "end"}, host="evil.example")[0], 403)
+        self.assertEqual(self.request("/", host="evil.example")[0], 403)
+
+    def test_a_page_cannot_open_files_or_write_notes(self):
+        self.request("/user/load", {"path": str(self.game.resolve())})
+        self.assertEqual(self.server.live.page()["title"], "Board")
+        self.assertEqual(self.request("/user/note", {"text": "x"})[0], 404)
+
+    def test_a_page_gets_each_change(self):
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/stream?key={self.server.key}", timeout=5) as r:
+            first = json.loads(r.readline()[6:])
+            r.readline()
+            self.assertEqual(json.loads(self.request("/agent/ping", {})[1]), {"pages": 1})
+            self.request("/user/play", {"moves": "e2e4"})
+            second = json.loads(r.readline()[6:])
+        self.assertEqual((first["moves"], second["moves"][0]["san"]), ([], "e4"))
+
+    def test_the_commands(self):
+        out = self.cli("open", self.game, "--at", "1w")
+        self.assertIn(f"http://127.0.0.1:{self.port}/?key=", out)
+        self.assertIn("On the board: n1, after 1. e4", out)
+        self.assertIn("n8 1... e6", self.cli("play", "e6 d4"))
+        self.assertIn("noted at n8", self.cli("note", "Le café ♞", "--at", "n8"))
+        self.assertIn("Le café ♞", self.cli("go", "n8"))
+        code, _, err = run(live_board.main, "play", "Qh6")
+        self.assertEqual((code, "illegal" in err), (1, True))
+        self.assertIn("games/lichess-game-abcd1234/board.pgn", self.cli("close"))
+
+    def test_watch_prints_all_that_the_user_does(self):
+        with mock.patch("builtins.print") as out:
+            thread = self.watch()
+            self.request("/user/play", {"moves": "e2e4"})
+            self.request("/user/go", {"at": "n0"})
+            self.request("/user/question", {"text": "Hm"})
+            self.request("/user/load", {"text": ""})
+            while self.server.live.events:
+                time.sleep(0.01)
+            self.request("/agent/watch", {"id": "newer"})
+            thread.join(5)
+        self.assertFalse(thread.is_alive())  # the newer one took over
+        self.assertEqual([c.args[0].split()[0] for c in out.call_args_list], ["MOVE", "GO", "ASK", "LOAD"])
+
+    def test_moves_and_steps_wait_until_the_user_stops_but_a_question_does_not(self):
+        live = self.server.live
+        live.watch({"id": "a"})
+        live.play({"moves": "e4 e5", "by": "user"})
+        with mock.patch("live_board.SETTLE", 60):
+            self.assertEqual(live.next({"id": "a"}), {"events": []})
+            live.question({"text": "Now?"})
+            self.assertEqual([e["kind"] for e in live.next({"id": "a"})["events"]], ["move", "ask"])
+
+    def test_watch_can_wait_for_a_pause_in_the_moves(self):
+        with mock.patch("builtins.print") as out, mock.patch("live_board.SETTLE", 0):
+            self.server.live.watcher = None
+            thread = threading.Thread(target=live_board.cmd_watch, args=(mock.Mock(minutes=5, wait=0.8),))
+            thread.start()
+            while not self.server.live.watching():
+                time.sleep(0.01)
+            self.request("/user/play", {"moves": "e2e4"})
+            time.sleep(0.4)
+            self.assertEqual(out.call_args_list, [])
+            self.request("/user/play", {"moves": "e7e5"})
+            while self.server.live.events:
+                time.sleep(0.01)
+            self.assertEqual(out.call_count, 2)
+            self.request("/agent/watch", {"id": "newer"})
+            thread.join(5)
+
+    def test_opening_and_closing_the_page_are_told(self):
+        kinds = []
+        for pages in (1, 0):
+            self.server.pages = pages
+            with mock.patch.object(self.server.stopping, "wait", side_effect=[False] * 3 + [True]):
+                with mock.patch.object(self.server.live, "event", side_effect=lambda *a: kinds.append(a)):
+                    self.server.tick()
+        self.assertEqual(kinds, [("page", "the user opened the page")])  # tick starts from closed
+
+    def test_a_question_that_could_not_be_printed_is_kept(self):
+        """A watcher whose reader is gone must not swallow it."""
+        with mock.patch("builtins.print", side_effect=OSError):
+            errors = []
+
+            def watch():
+                try:
+                    live_board.cmd_watch(mock.Mock(minutes=5, wait=0))
+                except OSError as e:
+                    errors.append(e)
+
+            thread = threading.Thread(target=watch)
+            thread.start()
+            self.request("/user/question", {"text": "Still here?"})
+            thread.join(5)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("Still here?", self.cli("show"))
+
+    def test_the_page_is_told_that_nobody_listens(self):
+        self.server.live.watch({"id": "a"})
+        self.assertTrue(self.server.live.page()["watching"])
+        time.sleep(0.4)
+        self.assertFalse(self.server.live.page()["watching"])
+
+    def test_it_stops_when_nobody_uses_it(self):
+        self.server.last_page = 0
+        with mock.patch.object(self.server.stopping, "wait", side_effect=[False, True]):
+            self.server.tick()
+        self.assertTrue(self.server.stopping.is_set())
+
+
+class Process(BoardTest):
+    def test_no_board_and_another_program_on_its_port(self):
+        self.assertIn("live_board.py open", run(live_board.main, "show")[2])
+        with RawServer(b"HTTP/1.1 400 Bad Request\r\n\r\n") as other:
+            live_board.write_state({"port": other.sock.getsockname()[1], "key": "k", "pid": 1})
+            self.assertIn("live_board.py open", run(live_board.main, "show")[2])
+
+    def test_the_real_process_comes_back_at_the_same_address(self):
+        self.addCleanup(run, live_board.main, "close")  # if it fails halfway
+        urls = []
+        for _ in range(2):
+            with mock.patch("live_board.PAGE_WAIT", 0):
+                code, out, err = run(live_board.main, "open", self.game)
+            self.assertEqual(code, 0, err)
+            urls.append(out.splitlines()[0])
+            self.assertEqual(run(live_board.main, "close")[0], 0)
+            while live_board.read_state()["pid"]:
+                time.sleep(0.05)
+            for _ in range(100):  # the process ends a moment later, and Windows keeps its log until then
+                try:
+                    Path(".board/log.txt").unlink(missing_ok=True)
+                    break
+                except PermissionError:
+                    time.sleep(0.05)
+        self.assertEqual(*urls)
+
+
+if __name__ == "__main__":
+    unittest.main()

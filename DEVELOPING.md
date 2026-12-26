@@ -135,6 +135,18 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
     install one.
   - `psutil`, for CPUs and memory: in a container it reports the host's, which is the case
     `machine.py` was written for.
+- **The live board is our own page, not a chess program with an engine slot (UCI)**
+  (2026-12-25).
+  *Why:* in UCI the program leads and the engine only answers "what do you play here?". It
+  can't set a position, step back, draw an arrow, or hear that the user did. The same goes for
+  connecting to Lichess's analysis board as an external engine. Through its API, a study's moves
+  and notes can be replaced and read back, but not which position the user is looking at, and
+  Lichess's pages can't be shown inside ours. A browser extension could do it, but it would
+  depend on the inside of a page that changes without notice.
+- **Its board is Chessground, so the skill is under the GPL** (2026-12-25). Any library shipped
+  inside the skill must have a license that the GPL accepts.
+  *Why:* Chessground is GPL, and the user preferred Lichess's board to `cm-chessboard` (MIT)
+  and keeping the MIT license.
 - **Not every question needs a test.**
   *Why:* whether something belongs in the skill is often settled by thinking about how it
   will be used. The user stopped a round of measurements for this reason.
@@ -155,6 +167,10 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
   folder.
   *Why:* the tests must be quick and give the same result anywhere, and `games/` and
   `knowledge/` can't be recovered if a test overwrites them.
+- No test opens a browser, so after changing `web/`, try the page in one: drag a piece, draw an
+  arrow, ask, and make the window narrow.
+  *Why:* every server test passed while the user's arrows vanished after each question
+  (Chessground forgets them when it's given a position). Only a screenshot showed it.
 - They don't replace trying the change for real, on the case that failed.
   *Why:* the stand-ins do what we think Stockfish and Lichess do. That Lichess writes
   castling as `e1h1` was only found by asking Lichess.

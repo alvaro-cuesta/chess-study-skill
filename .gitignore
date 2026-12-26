@@ -7,4 +7,5 @@ players/
 # Temporary files
 __pycache__/
 .engines/
+.board/
 .dist/
