@@ -2,10 +2,11 @@
 // state it sends, and tells it what the user does. Text from PGNs and notes is only ever set as
 // text, never as HTML, because games come from the internet.
 import { Chessground } from "/chessground.js";
+import { analysisGlyphs, endgameGlyphs, glyphToSvg } from "/glyph.js";
 
 const $ = id => document.getElementById(id);
 const key = new URLSearchParams(location.search).get("key") ?? "";
-const GLYPHS = { 1: "!", 2: "?", 3: "!!", 4: "??", 5: "!?", 6: "?!" };
+const SVGS = { ...glyphToSvg(4), ...analysisGlyphs(4), ...endgameGlyphs(4) };
 let state = null;
 
 async function send(action, data = {}) {
@@ -39,6 +40,11 @@ function parseShape(text) {
   if (squares.length > 2) shape.dest = squares.slice(2);
   return shape;
 }
+
+/** Signs and icons. The server sends their names, and the drawings are Chessground's own. */
+const glyphs = () => state.glyphs.map(([orig, name, place]) => ({ orig, customSvg: { html: SVGS[name](place) } }));
+
+const signColor = () => state.sign ? SVGS[state.sign](0).match(/fill="(#\w+)"/)[1] : "";
 
 function drew(shapes) {
   const text = shapes.filter(s => ["green", "red", "blue", "yellow"].includes(s.brush))
@@ -88,7 +94,7 @@ function draw(old = null) {
     lastMove: state.last,
     movable: { color: state.turn, dests: new Map(Object.entries(state.dests)) },
   });
-  ground.setAutoShapes(state.arrows.map(parseShape));
+  ground.setAutoShapes([...state.arrows.map(parseShape), ...glyphs()]);
   // Chessground forgets the user's arrows each time it's given a position. While it's the same
   // one, keep what is on the screen: the server may not have heard of the last arrow yet.
   const same = old && old.current === state.current && old.fen === state.fen;
@@ -111,7 +117,7 @@ function moveButton(move, withNumber) {
   button.className = "move";
   button.classList.toggle("now", move.id === state.current);
   button.classList.toggle("noted", move.note);
-  button.textContent = move.san + move.nags.map(n => GLYPHS[n] ?? "").join("");
+  button.textContent = move.san + move.signs;
   button.onclick = () => go(move.id);
   out.push(button, " ");
   return out;
@@ -157,7 +163,10 @@ function show(next) {
   state = next;
   document.title = $("title").textContent = state.title;
   $("opening").textContent = state.ended || state.opening;
-  $("note").textContent = state.note;
+  $("note").hidden = !state.note && !state.heading;
+  $("heading").textContent = state.heading && `${state.sign} ${state.heading}`.trim();
+  $("text").textContent = state.note;
+  $("note").style.setProperty("--sign", signColor() || "var(--accent)");
   $("reveal").hidden = !state.hidden;
   $("lichess").href = state.lichess;
   $("file").textContent = state.file ? `Saved in ${state.file}` : "";

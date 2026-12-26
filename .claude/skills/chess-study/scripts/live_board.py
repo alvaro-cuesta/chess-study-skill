@@ -17,6 +17,8 @@ Examples:
   live_board.py go 14b --hide                           # an exercise: the user can't see what follows
   live_board.py play "Qh5 g6 Qxe5+" --at 14b --open start   # add a line, and show its start
   live_board.py note "The queen attacks e5 and h7." --at n87 --arrow h5e5 --arrow h5h7:red
+  live_board.py note "The pin is gone, so the knight can move." --at 15w --sign "?" --title "Missed chance"
+  live_board.py point --arrow c4f7 --icon f7:undefended   # while you talk: not saved
   live_board.py close
 
 `open` prints the address and doesn't open a browser: give it to the user as a link, and they
@@ -43,9 +45,23 @@ What is saved, and where:
 
 Notes:
 - Both of you see the same position, so `go`, `play` and `open` move the user's board too.
-  `note` doesn't.
-- `note` replaces the note at that move, and its arrows, with the ones you give. The PGN's own
-  comments are shown as notes. Give neither text nor arrows to remove it.
+  `note` and `point` don't.
+- `note` replaces the note at that move, with its title, arrows and icons, with what you give. The
+  PGN's own comments are shown as notes. Give nothing to remove it.
+- Pointing at things, as Lichess does: --arrow, --mark (a circle on a square), --icon on a piece
+  (pin undefended checkable trapped correct wrong) and, for a note, --sign on the move:
+  ! ? !! ?? !? ?! only zugzwang, for the move;
+  equal unclear white-slightly-better white-better white-winning (and the
+  same with black), for the position; novelty development initiative attack
+  counterplay time-trouble compensation idea.
+  Use as many as help. You choose them: nothing checks that they fit.
+- `point` draws them on the position on the board for as long as it stays there, and saves
+  nothing: for showing what you mean while you talk. Each `point` replaces the one before, and
+  with nothing it erases it. With --at it only draws if that position is still on the board.
+- `note` with only --sign leaves the note as it is, and without --sign it leaves the signs.
+  --sign "" removes them. Signs already in the PGN (such as ?? from analyse_game.py), checkmate
+  and stalemate are shown too.
+- --title is the heading of the note, next to the board, in the colour of the move's sign.
 - --hide hides the moves after that position until the user finds them, presses "Show the
   moves", or you use `go` without --hide. A note on a hidden move appears when they find it.
   Lines added with `play` can be seen, except from a hidden move: those stay hidden too, and the
@@ -81,7 +97,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chesskit import (ChessError, find_node, line_san, load_game, move_label,  # noqa: E402
                       opening_name, parse_move, user_color)
 from links import analysis_link, game_meta  # noqa: E402
-from render_board import Arrow, clean_comment, parse_annotation, split_list  # noqa: E402
+from render_board import (SIGNS, SYMBOLS, Arrow, clean_comment, glyphs, node_icons,  # noqa: E402
+                          node_signs, node_title, parse_annotation, parse_icon, parse_signs, split_list)
 
 import chess  # noqa: E402
 import chess.pgn  # noqa: E402
@@ -92,6 +109,7 @@ WEB = Path(__file__).resolve().parent.parent / "web"
 FILES = {"/": ("board.html", "text/html; charset=utf-8"),
          "/board.css": ("board.css", "text/css; charset=utf-8"),
          "/board.js": ("board.js", "text/javascript; charset=utf-8"),
+         "/glyph.js": ("chessground/glyph.js", "text/javascript; charset=utf-8"),
          "/chessground.js": ("chessground/chessground.min.js", "text/javascript; charset=utf-8"),
          **{f"/chessground.{n}.css": (f"chessground/chessground.{n}.css", "text/css; charset=utf-8")
             for n in ("base", "brown", "cburnett")}}
@@ -104,6 +122,7 @@ PAUSE = 4              # seconds between those, because an agent can be told onl
 KEPT = 100             # events kept while nobody watches (questions always are)
 OWN_FILE = re.compile(r"board(-\d+)?\.pgn")
 MAX_BODY = 5_000_000
+MAX_TITLE = 60
 
 
 # --------------------------------------------------------------------------- the tree of moves
@@ -113,14 +132,25 @@ def comments_of(node: chess.pgn.GameNode) -> str:
     return " ".join(node.comments) if hasattr(node, "comments") else node.comment
 
 
-def set_note(node: chess.pgn.GameNode, text: str, arrows: list) -> None:
-    """Replace the comment and the arrows, and keep the clock and the eval."""
-    kept = [c for c in re.findall(r"\[%[^\]]*\]", comments_of(node)) if not re.match(r"\[%(csl|cal)\b", c)]
-    comment = " ".join([*kept, " ".join(text.split())]).strip()
+def set_comment(node: chess.pgn.GameNode, comment: str) -> None:
     if hasattr(node, "comments"):
         node.comments = [comment] if comment else []
     else:
         node.comment = comment
+
+
+def set_signs(node: chess.pgn.GameNode, signs: list) -> None:
+    node.nags = (node.nags - set(SIGNS.values())) | {SIGNS[s] for s in signs}
+
+
+def set_note(node: chess.pgn.GameNode, text: str, arrows: list, icons: list, title: str) -> None:
+    """Replace the comment, its title, arrows and icons, and keep the clock, the eval and the signs."""
+    kept = [c for c in re.findall(r"\[%[^\]]*\]", comments_of(node)) if not re.match(r"\[%(csl|cal|title|icon)\b", c)]
+    if title:
+        kept.append(f"[%title {title}]")
+    if icons:
+        kept.append(f"[%icon {','.join(map(icon, icons))}]")
+    set_comment(node, " ".join([*kept, " ".join(text.split())]).strip())
     if arrows:
         node.set_arrows(arrows)
 
@@ -129,6 +159,18 @@ def shape(arrow: Arrow) -> str:
     """'e2e4:green', or 'e4:red' for a marked square: what --arrow and --mark take."""
     head = "" if arrow.head == arrow.tail else chess.square_name(arrow.head)
     return f"{chess.square_name(arrow.tail)}{head}:{arrow.color}"
+
+
+def icon(item: tuple[int, str]) -> str:
+    """'f6:pin': what --icon takes."""
+    return f"{chess.square_name(item[0])}:{item[1]}"
+
+
+def pointers(req: dict) -> tuple[list, list]:
+    """The arrows (and circles) and the icons that the agent gives."""
+    return ([parse_annotation(a, "green") for a in split_list(req.get("arrows"))]
+            + [parse_annotation(m, "red") for m in split_list(req.get("marks"))],
+            [parse_icon(i) for i in split_list(req.get("icons"))])
 
 
 class Tree:
@@ -327,6 +369,7 @@ class Live:
             self.file = file or free_file(folder)
             self.earlier = sorted(p.as_posix() for p in folder.glob("board*.pgn") if p != self.file)
             self.drawn: list[Arrow] = []
+            self.pointed: tuple[list, list] = ([], [])
             side = user_color(game)
             default = {chess.WHITE: "white", chess.BLACK: "black"}.get(
                 side, "white" if path or text else ("white" if game.board().turn else "black"))
@@ -342,7 +385,7 @@ class Live:
 
     def move_to(self, name: str) -> None:
         if name != self.current:
-            self.drawn = []
+            self.drawn, self.pointed = [], ([], [])
         self.current = name
 
     def go(self, req: dict) -> dict:
@@ -408,15 +451,35 @@ class Live:
         return parse_move(board, token)
 
     def note(self, req: dict) -> dict:
-        arrows = ([parse_annotation(a, "green") for a in split_list(req.get("arrows"))]
-                  + [parse_annotation(m, "red") for m in split_list(req.get("marks"))])
+        arrows, icons = pointers(req)
+        signs = None if req.get("sign") is None else parse_signs(req["sign"])
+        title = " ".join((req.get("title") or "").split())
+        if len(title) > MAX_TITLE or re.search(r"[\[\]{}]", title):
+            raise ChessError(f"a title has at most {MAX_TITLE} characters, and no brackets")
         with self.changed:
             name = self.tree.find(req["at"]) if req.get("at") else self.current
-            set_note(self.tree.nodes[name], req.get("text") or "", arrows)
+            node = self.tree.nodes[name]
+            if signs and node.parent is None:
+                raise ChessError("a sign goes on a move, and this is the first position")
+            if signs is None or req.get("text") or arrows or icons or title:
+                set_note(node, req.get("text") or "", arrows, icons, title)
+            if signs is not None:
+                set_signs(node, signs)
             self.save()
             self.ask = None
             self.bump()
             return {"names": [[name, self.tree.label(name)]], "hidden": name in self.hidden}
+
+    def point(self, req: dict) -> dict:
+        """The agent's arrows and icons for now. They go away when the position changes."""
+        pointed = pointers(req)
+        with self.changed:
+            if req.get("at") and self.tree.find(req["at"]) != self.current:
+                raise ChessError(f"the board is at {self.current}, {self.tree.label(self.current)}, by now")
+            self.pointed = pointed
+            self.ask = None
+            self.bump()
+            return {"names": [[self.current, self.tree.label(self.current)]]}
 
     def delete(self, req: dict) -> dict:
         with self.changed:
@@ -575,16 +638,23 @@ class Live:
                 before = tree.boards[tree.names[nd.parent]]
                 moves.append({"id": n, "parent": tree.names[nd.parent], "san": tree.sans[n],
                               "number": before.fullmove_number, "white": before.turn,
-                              "nags": sorted(nd.nags), "note": bool(clean_comment(nd)), "user": n in tree.user,
+                              "signs": "".join(SYMBOLS.get(s, s) for s in node_signs(nd)), "user": n in tree.user,
+                              "note": bool(clean_comment(nd) or node_title(nd)),
                               "order": nd.parent.variations.index(nd)})
         outcome = board.outcome()
+        signs = node_signs(node)
+        arrows, icons = self.pointed
         return {
             "rev": self.rev, "title": " – ".join(players) if players != ["?", "?"] else "Board",
             "current": name, "moves": moves, "orientation": self.orientation,
             "fen": board.fen(), "turn": "white" if board.turn else "black", "check": board.is_check(),
             "last": [chess.square_name(s) for s in (node.move.from_square, node.move.to_square)] if node.move else [],
-            "dests": dests, "note": clean_comment(node), "arrows": [shape(a) for a in node.arrows()],
+            "dests": dests, "note": clean_comment(node), "heading": node_title(node),
+            "arrows": [shape(a) for a in [*node.arrows(), *arrows]],
             "drawn": [shape(a) for a in self.drawn],
+            "sign": SYMBOLS.get(signs[0], signs[0]) if signs else "",
+            "glyphs": [[chess.square_name(s), name, place] for s, name, place in
+                       glyphs(board, node.move, signs, [*node_icons(node), *icons])],
             "opening": f"{opening['eco']} {opening['name']}" if opening else "",
             "ended": "" if outcome is None else f"{outcome.termination.name.capitalize().replace('_', ' ')}, "
                                                 f"{outcome.result()}",
@@ -604,8 +674,15 @@ class Live:
                    f"FEN: {board.fen()}"]
             if node.parent is not None and not node.is_mainline():
                 out.append(f"Moves to it: {tree.path(name)}")
-            if clean_comment(node) or node.arrows():
-                out.append(f"Note: {clean_comment(node)} {' '.join(map(shape, node.arrows()))}".rstrip())
+            drawn = [*map(shape, node.arrows()), *map(icon, node_icons(node))]
+            if clean_comment(node) or drawn:
+                out.append(f"Note: {clean_comment(node)} {' '.join(drawn)}".rstrip())
+            if node_title(node):
+                out.append(f"Title of the note: {node_title(node)}")
+            if node_signs(node):
+                out.append(f"Signs: {' '.join(node_signs(node))}")
+            if any(self.pointed):
+                out.append(f"You point at: {' '.join([*map(shape, self.pointed[0]), *map(icon, self.pointed[1])])}")
             if self.drawn:
                 out.append(f"The user drew: {' '.join(map(shape, self.drawn))}")
             main = list(tree.game.mainline())
@@ -640,7 +717,7 @@ class Live:
 # --------------------------------------------------------------------------- the server
 
 USER_ACTIONS = {"go", "play", "load", "delete", "draw", "flip", "reveal", "question"}
-AGENT_ACTIONS = {"go", "play", "load", "note", "show", "watch", "unwatch", "next", "ack"}
+AGENT_ACTIONS = {"go", "play", "load", "note", "point", "show", "watch", "unwatch", "next", "ack"}
 
 
 class Server(ThreadingHTTPServer):
@@ -975,11 +1052,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--open", default="end", metavar="end|start|N",
                    help="then show the end of the line (default), the position before it, or the one "
                         "after its first N moves")
-    p = sub.add_parser("note", help="write the note next to a move")
-    p.add_argument("text", nargs="?", default="", help="the note (default: none, only the arrows)")
+    pointing = argparse.ArgumentParser(add_help=False)
+    pointing.add_argument("--arrow", action="append", help="arrow like e2e4 or e2e4:red (repeatable)")
+    pointing.add_argument("--mark", action="append", help="circled square like f7 or f7:green (repeatable)")
+    pointing.add_argument("--icon", action="append", help="icon on a piece, like f6:pin (repeatable)")
+    p = sub.add_parser("point", parents=[pointing], help="point at things until the position changes")
+    p.add_argument("--at", help="only if this is still the position on the board")
+    p = sub.add_parser("note", parents=[pointing], help="write the note next to a move")
+    p.add_argument("text", nargs="?", default="", help="the note (default: none, only what you point at)")
     p.add_argument("--at", help="the move it's about (default: the position on the board)")
-    p.add_argument("--arrow", action="append", help="arrow like e2e4 or e2e4:red (repeatable)")
-    p.add_argument("--mark", action="append", help="circled square like f7 or f7:green (repeatable)")
+    p.add_argument("--sign", action="append", help="sign on the move, like ?? or zugzwang (repeatable)")
+    p.add_argument("--title", help="the heading of the note, next to the board")
     p = sub.add_parser("watch", help="print what the user does and asks, as it happens")
     p.add_argument("--wait", type=float, default=0, metavar="SECONDS",
                    help="wait until they stop playing and stepping for this long (default: about 1), "
@@ -1008,8 +1091,13 @@ def main(argv: list[str] | None = None) -> int:
             print("  ".join(f"{n} {label}" for n, label in answer["names"]))
             if answer["hidden"]:
                 print("(hidden, like the move they start from: the board didn't move)")
+        elif opts.cmd == "point":
+            answer = call("point", {"at": opts.at, "arrows": opts.arrow, "marks": opts.mark, "icons": opts.icon})
+            (name, label), = answer["names"]
+            print(f"{'pointing' if opts.arrow or opts.mark or opts.icon else 'erased'} at {name}, {label}")
         elif opts.cmd == "note":
-            answer = call("note", {"text": opts.text, "at": opts.at, "arrows": opts.arrow, "marks": opts.mark})
+            answer = call("note", {"text": opts.text, "at": opts.at, "arrows": opts.arrow, "marks": opts.mark,
+                                   "icons": opts.icon, "sign": opts.sign, "title": opts.title})
             (name, label), = answer["names"]
             print(f"noted at {name}, {label}"
                   + (" (hidden: the user sees it when they find the move)" if answer["hidden"] else ""))
