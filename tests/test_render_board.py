@@ -74,5 +74,14 @@ class Render(TempDirTest):
         self.assertIn("--line", err)
 
 
+class Annotations(unittest.TestCase):
+    def test_arrows_and_marks_with_every_python_chess(self):
+        """Version 1 has the class for them in chess.svg, version 2 in chess.pgn."""
+        for spec, squares, color in (("e2e4", ("e2", "e4"), "green"), ("f7:red", ("f7", "f7"), "red")):
+            arrow = render_board.parse_annotation(spec, "green")
+            self.assertEqual((arrow.tail, arrow.head), tuple(map(chess.parse_square, squares)))
+            self.assertEqual(arrow.color, color)
+
+
 if __name__ == "__main__":
     unittest.main()
