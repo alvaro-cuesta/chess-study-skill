@@ -22,6 +22,8 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
 
 - **Tools don't look for ideas.** A tool may count, list or look something up, or run the engine. Finding tactics, plans and causes is Claude's job.
   *Why:* the tools' conclusions were often wrong while their facts were right. Of the captures `inspect_position.py` called winning, 23% were mistakes compared with the best move, and so were 41% of its safe forks. It listed ...cxb5 as winning a knight when a pin made it lose.
+- **Tools give the coach abilities; they don't decide how to coach.** When to speak, whether to stop after a mistake, when to hint: Claude chooses that for the moment, and the user can ask for something else in their own words. Don't turn it into modes, settings or defaults. `COACH.md` can suggest things to do, as long as it says that they are neither rules nor the whole list.
+  *Why:* adapting to the person is what a language model is good at, and a setting takes that away. Reviewing other chess tools (2026-12-26), Claude kept proposing their settings as features, such as a choice of how often the coach speaks.
 - **A search that misses something is worse than no search.** Remove it; a warning label isn't enough.
   *Why:* its silence reads as "nothing there", so Claude stops looking. With no search, Claude knows the looking is still to be done. `motifs.py` found only 26 of 48 pins and 13 of 46 discovered attacks, even when given the solution, and printed `-` for the rest.
 - **Every list is complete for what its heading says**, and says what it leaves out. List everything rather than filter by "useful", and never print "none" for something that wasn't checked.
