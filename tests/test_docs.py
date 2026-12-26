@@ -11,7 +11,8 @@ SKILL = SCRIPTS.parent
 MODULES = {"chesskit", "machine", "engine_relay"}  # not run by hand
 TOOLS = sorted(p.stem for p in SCRIPTS.glob("*.py") if p.stem not in MODULES)
 SUBCOMMANDS = {"player_games": ["sync", "stats", "list", "extract"], "lessons": ["list", "add", "new", "recount"],
-               "engine_server": ["start", "stop", "clear", "list"]}
+               "engine_server": ["start", "stop", "clear", "list"],
+               "live_board": ["open", "show", "go", "play", "note", "watch", "close"]}
 DOCS = {p.relative_to(SKILL).as_posix(): p.read_text(encoding="utf-8")
         for p in (SKILL / "SKILL.md", SKILL / "coach" / "COACH.md")}
 OPTION = re.compile(r"(?<![\w-])--[a-z][a-z-]*")

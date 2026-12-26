@@ -1,8 +1,9 @@
 - Try the coaching flow on real games and tune COACH.md
 - Allow to render position with additional info like clocks, sidebar with moves, evaluation bar, taken pieces... like on an online board
-- Interactive board so you can play me and explain at the same time
+- Interactive board: the shared board works (`live_board.py`). Still to do:
+  - Practise openings on it (try the Scotch first, to see what it needs)
+  - Play against me and explain at the same time
   - Maybe also make it Claude-chat ready with an interface that allows interactive coaching like e.g. widgets or whatever...
-  - Also consider using existing Stockfish frontends and having a proxy that goes through Claude?
   - Or maybe just render boards inline, have a way to render via unicode or whatever, maybe illustrate images and tell the coach to use them more...
 - Render more like Lichess with e.g. marks like "checkmate" and "blunder", etc.
 - Render themes

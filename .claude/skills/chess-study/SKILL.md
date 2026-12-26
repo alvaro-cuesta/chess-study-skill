@@ -1,7 +1,7 @@
 ---
 name: chess-study
-description: Toolkit for studying chess games and coaching. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, wants to learn from their games or improve, asks about a position, or wants to see a chess position or diagram. Provides scripts that fetch games (and get Lichess server analysis for them), player profiles and whole game histories (with stats on results, openings and time trouble), analyse games and positions with a local Stockfish, list the facts of a position, query the opening explorer and endgame tablebase, and render positions as SVG, PNG, or HTML analysis sheets; plus a coaching guide for level-appropriate game reviews.
-license: MIT
+description: Toolkit for studying chess games and coaching. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, wants to learn from their games or improve, asks about a position, wants to see a chess position or diagram, or wants to go over moves on an interactive board. Provides scripts that fetch games (and get Lichess server analysis for them), player profiles and whole game histories (with stats on results, openings and time trouble), analyse games and positions with a local Stockfish, list the facts of a position, query the opening explorer and endgame tablebase, render positions as SVG, PNG, or HTML analysis sheets, and share a live board with the user in their browser; plus a coaching guide for level-appropriate game reviews.
+license: GPL-3.0-or-later
 compatibility: Needs Python 3.10+ and python-chess. Engine analysis needs Stockfish (an installer script is included). PNG output needs cairosvg or Chrome/Edge. Needs network access to Lichess and Chess.com for games, openings and endgames, and to GitHub and PyPI for installing.
 ---
 
@@ -178,6 +178,8 @@ Never write game material anywhere else.
     board `orientation`: black if the link asked for Black's view or the user played Black
     (or, for games extracted from a history, that player's colour). `render_board.py` uses it
     by default for PGNs in the folder.
+  - `board.pgn`, `board-2.pgn`...: what was added on the live board. `live_board.py` writes them;
+    open one with it to carry on.
 - **Your own files:** name them by content, e.g. `annotated.pgn`, `notes.md`,
   `renders/23b-fork.png`.
 - **Subthreads:** when a line of inquiry deserves its own space (an opening
@@ -226,6 +228,9 @@ Showing and recording:
 - **`links.py`**: links to a move in the game, or to a position or line on the analysis
   board. Use them for every move you mention.
 - **`render_board.py`**: diagrams: PNG to look at yourself, HTML sheet for the user.
+- **`live_board.py`**: a board in the user's browser that you both control, for going over
+  moves together: positions, side lines, notes, arrows and their questions. Only when you run
+  on the user's own computer.
 - **`lessons.py`**: adds games and lessons to `knowledge/lessons.md` and keeps its counts.
   What goes in: `coach/COACH.md`, "Remembering lessons".
 

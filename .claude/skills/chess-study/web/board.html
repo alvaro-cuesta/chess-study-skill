@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/chessground.base.css">
+<link rel="stylesheet" href="/chessground.brown.css">
+<link rel="stylesheet" href="/chessground.cburnett.css">
+<link rel="stylesheet" href="/board.css">
+</head>
+<body>
+<main>
+  <section class="left">
+    <div class="frame">
+      <div id="board"></div>
+      <div id="promotion" class="cg-wrap" hidden></div>
+    </div>
+    <nav>
+      <button id="first" title="First position (Home)">⏮</button>
+      <button id="back" title="Back (←)">◀</button>
+      <button id="forward" title="Forward (→)">▶</button>
+      <button id="last" title="End of the line (End)">⏭</button>
+      <span class="gap"></span>
+      <button id="flip" title="Turn the board (F)">Flip</button>
+      <button id="delete" title="Delete this move and the ones after it">Delete</button>
+      <button id="set">New position</button>
+      <a id="lichess" target="_blank" rel="noopener">Lichess ↗</a>
+    </nav>
+  </section>
+  <section class="right">
+    <header><h1 id="title"></h1><p id="opening"></p></header>
+    <div id="note"></div>
+    <div id="moves"></div>
+    <button id="reveal" hidden>Show the moves</button>
+    <form id="ask">
+      <textarea id="question" rows="2" aria-label="Your question"
+        placeholder="Ask about this position. Right-click and drag to draw arrows."></textarea>
+      <button>Ask</button>
+      <p id="status" role="status"></p>
+    </form>
+    <p id="file"></p>
+  </section>
+</main>
+<dialog id="setter">
+  <form method="dialog">
+    <label for="position">Paste a FEN or a PGN. Leave it empty for the starting position.</label>
+    <textarea id="position" rows="8" spellcheck="false"></textarea>
+    <p id="problem" role="alert"></p>
+    <div><button value="cancel" formnovalidate>Cancel</button> <button id="load" value="load">Open</button></div>
+  </form>
+</dialog>
+<script type="module" src="/board.js"></script>
+</body>
+</html>

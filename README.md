@@ -35,6 +35,8 @@ From Morphy's famous "Opera Game" (Paris, 1858). **Why was 9...b5 bad?**
 - "Show me where I went wrong, but let me find the moves myself."
 - "What do I keep getting wrong in my games?"
 - "Which openings and endgames do I do worst in?"
+- "Let's go over this game on a board." (only with an agent on your computer: it gives you
+  a link to a board where you can both move the pieces, draw arrows and add notes)
 - "What do people at my level play in this position?" (needs a [token](#optional-extras))
 - "Show me the position after move 23."
 
@@ -121,6 +123,7 @@ one each time. In a chat app, the same folders are on the temporary machine.
 | `knowledge/` | What the agent has learnt about you: your accounts, lessons, strengths and preferences |
 | `players/` | Profiles and game histories, yours and other players' |
 | `.engines/` | Stockfish, and the endgame tables if you downloaded them |
+| `.board/` | The live board's address and log |
 | `.secrets/` | Your Lichess token, if you made one |
 
 You can read and edit the notes: they are Markdown files. This repository's `.gitignore`
@@ -135,10 +138,15 @@ says what to include, what to leave out for your privacy, and how to send change
 
 ## License
 
-[MIT](LICENSE). The opening names come from Lichess's
-[chess-openings](https://github.com/lichess-org/chess-openings) (CC0). The chess pieces in the
-example are by [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) (GFDL, BSD
-and GPL).
+Copyright © 2026 Álvaro Cuesta. [GPL 3.0](LICENSE) or later: you can use, change and share it,
+and if you share it, changed or not, it must be under the same license and with its source code.
+Versions published before the live board was added were under the MIT license, and still are.
+
+The live board uses [Chessground](https://github.com/lichess-org/chessground), the board of
+lichess.org (GPL 3.0 or later). The opening names come from Lichess's
+[chess-openings](https://github.com/lichess-org/chess-openings) (CC0). The chess pieces, on the
+board and in the example, are by [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett)
+(GFDL, BSD and GPL).
 
 [python-chess](https://github.com/niklasf/python-chess) and
 [Stockfish](https://stockfishchess.org/) are installed separately, under their own licenses
