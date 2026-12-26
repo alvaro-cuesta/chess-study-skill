@@ -69,6 +69,8 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
   - `berserk` (Lichess) and `chess.com`, for downloads: they add dependencies to tools that need only the standard library, and the sync, the error messages and the files would still be ours.
   - `stockfish` on PyPI: it controls an engine that is already installed, but doesn't install one.
   - `psutil`, for CPUs and memory: in a container it reports the host's, which is the case `machine.py` was written for.
+- **On a board, point only with the marks Lichess uses: arrows, circles, signs and icons.** Words go in the note (2026-12-26).
+  *Why:* we tried tags with words on the board. They cover pieces, there is no room for them at the edges, and hanging off the board they cover the move list and don't work in a picture. Marks of our own would have to be learned.
 - **The live board is our own page, not a chess program with an engine slot (UCI)** (2026-12-25).
   *Why:* in UCI the program leads and the engine only answers "what do you play here?". It can't set a position, step back, draw an arrow, or hear that the user did. The same goes for connecting to Lichess's analysis board as an external engine. Through its API, a study's moves and notes can be replaced and read back, but not which position the user is looking at, and Lichess's pages can't be shown inside ours. A browser extension could do it, but it would depend on the inside of a page that changes without notice.
 - **Its board is Chessground, so the skill is under the GPL** (2026-12-25). Any library shipped inside the skill must have a license that the GPL accepts.

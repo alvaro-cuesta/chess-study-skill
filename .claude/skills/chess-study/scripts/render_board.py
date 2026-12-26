@@ -4,7 +4,8 @@
 Positions come from a FEN, or from a PGN at chosen moves. Arrows and marked
 squares can be added on the command line, or per diagram via a JSON spec.
 The last move and checks are highlighted. Arrows and circles already in the PGN ([%cal] /
-[%csl], e.g. from Lichess studies) are drawn automatically.
+[%csl], e.g. from Lichess studies) are drawn automatically, and so are the signs of its moves
+(such as ?? from analyse_game.py), checkmate and stalemate.
 
 Move selectors (--at):
   start          initial position
@@ -15,11 +16,20 @@ Move selectors (--at):
 
 --line "Qh5 g6" plays moves from there (or from --fen) and shows the position they lead to;
 "pass" passes the turn. The PGN's comment, arrows, eval and clock aren't shown with it: they
-belong to the position it starts from.
+belong to the position it starts from. Neither are its signs and icons.
 
 Annotations:
   --arrow e2e4[:color]   arrow (colors: green, red, blue, yellow; default green)
   --mark  f7[:color]     circled square (default red)
+  --sign "??"            Lichess's sign for the last move (repeatable, side by side):
+                         ! ? !! ?? !? ?! only zugzwang, for the move;
+                         equal unclear white-slightly-better white-better white-winning (and the
+                         same with black), for the position; novelty development initiative attack
+                         counterplay time-trouble compensation idea.
+                         They replace the PGN's; --sign "" only removes them, e.g. for an exercise
+                         that they would give away
+  --icon f6:pin          Lichess's icon for a piece (repeatable): pin undefended checkable trapped correct wrong
+You choose the signs and icons: nothing checks that they fit.
 
 Output, chosen by the extension of --out:
   .svg   one position
@@ -37,16 +47,19 @@ JSON spec (all keys optional except diagrams; "pgn" is a path relative to the sp
    "intro": "...",
    "diagrams": [
      {"at": "23b", "title": "The critical moment", "note": "Black misses ...",
-      "arrows": ["d1h5:red", "e4e5"], "marks": ["f7"], "lastmove": true},
+      "arrows": ["d1h5:red", "e4e5"], "marks": ["f7"], "sign": "??", "icons": ["d8:undefended"],
+      "lastmove": true},
      {"fen": "8/8/...", "note": "A position not from the game"}]}
 
 Notes:
 - An HTML card shows the move, Lichess eval and clock from the PGN, any PGN comment, your
   note, the FEN with a copy button, a link to the game at that move, and one that opens the
   position in the Lichess analysis board, with the last move played.
-- Per-diagram keys in a spec: at or fen, line, title, note, arrows, marks, lastmove (false to
-  disable), pgn_arrows (false to skip PGN arrows). With a spec's diagrams, the options that
+- Per-diagram keys in a spec: at or fen, line, title, note, arrows, marks, sign (one or a list), icons,
+  lastmove (false to disable), pgn_arrows (false to skip the PGN's arrows and icons). With a spec's diagrams, the options that
   describe a diagram (--at, --line, --arrow...) are refused: put them in the spec.
+- A diagram's title is the heading above it. With a sign of yours, it takes the
+  sign's colour. Titles written with live_board.py are used when you give none.
 - Orientation follows the game's meta.json by default.
 - To look at a position yourself, render a .png and Read it: easier to check than ASCII. To
   show the user positions, prefer an .html sheet, and tell them the file path.
@@ -96,6 +109,25 @@ BOARD_COLORS = {
 }
 
 
+# The signs that Lichess shows for a move, by the name you type, with their numbers in PGN (NAGs):
+# first about the move, then about the position, then the rest.
+SIGNS = {"!": 1, "?": 2, "!!": 3, "??": 4, "!?": 5, "?!": 6, "only": 7, "zugzwang": 22,
+         "equal": 10, "unclear": 13, "white-slightly-better": 14, "black-slightly-better": 15,
+         "white-better": 16, "black-better": 17, "white-winning": 18, "black-winning": 19,
+         "novelty": 146, "development": 32, "initiative": 36, "attack": 40, "counterplay": 132,
+         "time-trouble": 138, "compensation": 44, "idea": 140}
+# Those written with another symbol. Not in the help: some consoles can't print them.
+SYMBOLS = {"only": "□", "zugzwang": "⨀", "equal": "=", "unclear": "∞", "white-slightly-better": "⩲",
+           "black-slightly-better": "⩱", "white-better": "±", "black-better": "∓",
+           "white-winning": "+−", "black-winning": "−+", "novelty": "N", "development": "↑↑",
+           "initiative": "↑", "attack": "→", "counterplay": "⇆", "time-trouble": "⊕",
+           "compensation": "=∞", "idea": "∆"}
+# Lichess's icons for a piece, and for the right and the wrong move of a puzzle.
+ICONS = {"pin": "pin", "undefended": "undefended", "checkable": "checkable", "trapped": "trapped",
+         "correct": "✓", "wrong": "✗"}
+# The drawings of all of them come with Chessground.
+GLYPHS = Path(__file__).resolve().parent.parent / "web" / "chessground" / "glyph.js"
+
 RenderError = ChessError
 
 
@@ -106,10 +138,13 @@ class Diagram:
     arrows: list = field(default_factory=list)
     title: str = ""        # e.g. "After 23... Nxe4"
     heading: str = ""      # user-provided title
+    colored: bool = False  # the heading is about the sign, and takes its colour
     note: str = ""
     comment: str = ""      # PGN comment at this move (annotations stripped)
     eval: str = ""
     clock: str = ""
+    signs: list = field(default_factory=list)  # names in SIGNS, for the last move
+    icons: list = field(default_factory=list)  # (square, name in ICONS)
     ply: int | None = None # position in the game, if it comes from one
     game_url: str = ""     # the game at this move on its site
 
@@ -135,6 +170,59 @@ def parse_annotation(spec: str, default_color: str) -> Arrow:
     if len(body) == 2:
         return Arrow(parse_square(body), parse_square(body), color=color)
     raise RenderError(f"bad annotation {spec!r}: use e2e4[:color] or e4[:color]")
+
+
+def parse_signs(values) -> list[str]:
+    """Names in SIGNS, from one text or several."""
+    names = {**{symbol: name for name, symbol in SYMBOLS.items()}, **{name: name for name in SIGNS}}
+    out = []
+    for text in " ".join([values] if isinstance(values, str) else values).split():
+        if text not in names:
+            raise RenderError(f"bad sign {text!r}: use one of {' '.join(SIGNS)}, and put words in the note")
+        out.append(names[text])
+    return sorted(set(out), key=list(SIGNS).index)
+
+
+def parse_icon(spec: str) -> tuple[int, str]:
+    square, _, name = spec.partition(":")
+    if name not in ICONS:
+        raise RenderError(f"bad icon {spec!r}: use a square and one of {' '.join(ICONS)}, like f6:pin")
+    return parse_square(square), name
+
+
+def node_signs(node: chess.pgn.GameNode) -> list[str]:
+    """The signs that a move has in its PGN."""
+    return [name for name, nag in SIGNS.items() if nag in node.nags]
+
+
+def node_icons(node: chess.pgn.GameNode) -> list[tuple[int, str]]:
+    """The icons in a [%icon ...] in the PGN, which live_board.py writes."""
+    text = " ".join(node.comments) if hasattr(node, "comments") else node.comment
+    out = []
+    for spec in split_list(re.findall(r"\[%icon ([^\]]*)\]", text)):
+        try:
+            out.append(parse_icon(spec))
+        except RenderError:
+            pass  # another program's, or a mistake: the rest can still be shown
+    return out
+
+
+def node_title(node: chess.pgn.GameNode) -> str:
+    """The title of the note, a [%title ...] in the PGN, which live_board.py writes."""
+    text = " ".join(node.comments) if hasattr(node, "comments") else node.comment
+    found = re.search(r"\[%title ([^\]]*)\]", text)
+    return found.group(1) if found else ""
+
+
+def moved_square(board: chess.Board, move: chess.Move) -> int:
+    """Where the piece that moved is now: in Chess960, castling is written onto the rook."""
+    return move.to_square if board.piece_at(move.to_square) else board.king(not board.turn)
+
+
+def ending(board: chess.Board) -> tuple[str, int] | None:
+    """Chessground's name for how the position ends the game, and the king it's about."""
+    name = "mate" if board.is_checkmate() else "stalemate" if board.is_stalemate() else None
+    return (name, board.king(board.turn)) if name else None
 
 
 def split_list(values) -> list[str]:
@@ -181,9 +269,13 @@ def diagram_from_node(node: chess.pgn.GameNode) -> Diagram:
         d.title = f"After {before.fullmove_number}{sep} {before.san(node.move)}"
         d.eval = fmt_eval(node)
         d.clock = fmt_clock(node)
+        d.signs = node_signs(node)
+        d.heading = node_title(node)
+        d.colored = bool(d.heading)
     else:
         d.title = "Starting position"
     d.arrows = list(node.arrows())
+    d.icons = node_icons(node)
     d.comment = clean_comment(node)
     return d
 
@@ -199,7 +291,7 @@ def diagram_from_fen(fen: str) -> Diagram:
 
 def play_from(d: Diagram, line: str) -> Diagram:
     """The position after a line played from the diagram's. What belongs to the position it
-    starts from (PGN comment, arrows, eval, clock, link to the game) is left out."""
+    starts from (PGN comment, arrows, signs, eval, clock, link to the game) is left out."""
     board = play_line(d.board, line)
     return Diagram(board=board, lastmove=board.move_stack[-1] if board.move_stack else None,
                    title=f"{d.title}, then {' '.join(line.replace(',', ' ').split())}")
@@ -217,18 +309,68 @@ def build_diagram(item: dict, game: chess.pgn.Game | None) -> Diagram:
     if item.get("lastmove") is False:
         d.lastmove = None
     if item.get("pgn_arrows") is False:
-        d.arrows = []
+        d.arrows, d.icons = [], []
     d.arrows += [parse_annotation(a, "green") for a in split_list(item.get("arrows"))]
     d.arrows += [parse_annotation(m, "red") for m in split_list(item.get("marks"))]
-    d.heading = item.get("title", "")
+    d.icons += [parse_icon(i) for i in split_list(item.get("icons"))]
+    if item.get("sign") is not None:
+        d.signs = parse_signs(item["sign"])
+        if d.signs and d.lastmove is None:
+            raise RenderError("a sign goes on the last move, and this diagram shows none")
+        d.colored = True
+    if item.get("title") is not None:
+        d.heading = item["title"]
+        d.colored = item.get("sign") is not None
     d.note = item.get("note", "")
     return d
+
+
+def glyph(name: str) -> tuple[str, str]:
+    """The colour and the drawing, 100 by 100, of a symbol in Chessground's glyph.js."""
+    name = {"+−": "whiteIsWinning", "−+": "blackIsWinning"}.get(name, name)
+    found = re.search(rf"^\s*(?:const )?'?{re.escape(name)}'?(?::| =) composeGlyph\('([^']*)', '([^']*)'\)",
+                      GLYPHS.read_text(encoding="utf-8"), re.M)
+    if not found:
+        raise RenderError(f"{GLYPHS.name} has no drawing for {name}")
+    return found.group(1), found.group(2)
+
+
+def glyphs(board: chess.Board, move: chess.Move | None, signs: list, icons: list) -> list[tuple[int, str, int]]:
+    """What to draw: square, Chessground's name, and place. As on Lichess, the first one goes in the
+    top right corner of the square, and the others next to it, to the left."""
+    items = [(moved_square(board, move), SYMBOLS.get(s, s)) for s in signs] if move else []
+    items += [(square, ICONS[name]) for square, name in icons]
+    end = ending(board)
+    if end:
+        items.append((end[1], end[0]))
+    places: dict[int, int] = {}
+    out = []
+    for square, name in items:
+        place = places[square] = places.get(square, -1) + 1
+        if place < 4:  # there's no room for more
+            out.append((square, name, place))
+    return out
+
+
+def glyphs_svg(d: Diagram, orientation: bool, margin: float) -> str:
+    side = chess.svg.SQUARE_SIZE
+    out = []
+    for square, name, place in glyphs(d.board, d.lastmove, d.signs, d.icons):
+        file, rank = chess.square_file(square), chess.square_rank(square)
+        x = margin + side * (file if orientation else 7 - file)
+        y = margin + side * (7 - rank if orientation else rank)
+        x = min(x + 0.71 * side, margin + 7.6 * side) - 0.28 * side * place  # inside the board at its edges
+        y = max(y - 0.12 * side, margin)
+        color, drawing = glyph(name)
+        out.append(f'<g transform="translate({max(x, margin):g} {y:g}) scale({0.004 * side:g})">'
+                   f'<circle cx="50" cy="50" r="50" fill="{color}"/>{drawing}</g>')
+    return "".join(out)
 
 
 def board_svg(d: Diagram, orientation: bool, size: int | None, coords: bool) -> str:
     board = d.board
     check = board.king(board.turn) if board.is_check() else None
-    return chess.svg.board(
+    svg = str(chess.svg.board(
         board,
         orientation=orientation,
         lastmove=d.lastmove,
@@ -237,7 +379,10 @@ def board_svg(d: Diagram, orientation: bool, size: int | None, coords: bool) -> 
         size=size,
         coordinates="inside" if coords else False,
         colors=BOARD_COLORS,
-    )
+    ))
+    # The margin depends on the version of python-chess and on the coordinates.
+    margin = (float(re.search(r'viewBox="0 0 ([\d.]+)', svg).group(1)) - 8 * chess.svg.SQUARE_SIZE) / 2
+    return svg.removesuffix("</svg>") + glyphs_svg(d, orientation, margin) + "</svg>"
 
 
 # --------------------------------------------------------------------------- output
@@ -326,6 +471,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   .card {{ background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px;
           display:flex; flex-direction:column; gap:8px; }}
   .card h2 {{ font-size:15px; margin:0; }}
+  .card h2.sign {{ color:color-mix(in srgb, var(--sign) 70%, var(--ink)); }}
   .card .move {{ color:var(--muted); font-size:13px; font-weight:500; }}
   .board svg {{ width:100%; height:auto; display:block; border-radius:4px; }}
   .stats {{ display:flex; gap:12px; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }}
@@ -360,6 +506,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 def card_html(d: Diagram, orientation: bool, coords: bool) -> str:
     e = html.escape
     head = f"<h2>{e(d.heading)}</h2>" if d.heading else ""
+    if head and d.colored and d.signs:
+        sign = SYMBOLS.get(d.signs[0], d.signs[0])
+        head = f'<h2 class="sign" style="--sign:{glyph(sign)[0]}">{e(sign)} {e(d.heading)}</h2>'
     move = f'<div class="move">{e(d.title)}</div>' if d.title else ""
     stats = []
     if d.eval:
@@ -420,6 +569,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--line", help="moves to play from there first, e.g. 'Qh5 g6 Qxe5+'")
     ap.add_argument("--arrow", action="append", help="arrow like e2e4 or e2e4:red (repeatable)")
     ap.add_argument("--mark", action="append", help="circled square like f7 or f7:green (repeatable)")
+    ap.add_argument("--sign", action="append", help="sign on the last move, like ?? or zugzwang (repeatable)")
+    ap.add_argument("--icon", action="append", help="icon on a piece, like f6:pin (repeatable)")
     ap.add_argument("--note", help="note shown under the diagram (HTML)")
     ap.add_argument("--title", help="page title (HTML)")
     ap.add_argument("--flip", action="store_true", help="view from Black's side")
@@ -444,12 +595,13 @@ def main(argv: list[str] | None = None) -> int:
             pgn_path = str(base / pgn_path)
         game = load_game(pgn_path, opts.game if opts.pgn else spec.get("game", opts.game)) if pgn_path else None
 
-        cli_item = {"arrows": opts.arrow, "marks": opts.mark, "note": opts.note or "",
-                    "line": opts.line}
+        cli_item = {"arrows": opts.arrow, "marks": opts.mark, "sign": opts.sign, "icons": opts.icon,
+                    "note": opts.note or "", "line": opts.line}
         if opts.no_lastmove:
             cli_item["lastmove"] = False
         if spec.get("diagrams"):
-            unused = [f"--{k}" for k in ("fen", "at", "line", "arrow", "mark", "note") if getattr(opts, k)]
+            unused = [f"--{k}" for k in ("fen", "at", "line", "arrow", "mark", "sign", "icon", "note")
+                      if getattr(opts, k)]
             if unused or opts.no_lastmove:
                 raise RenderError(f"{', '.join(unused) or '--no-lastmove'}: put it in the spec's diagrams")
             items = spec["diagrams"]

@@ -6,7 +6,6 @@
   - Play against me and explain at the same time
     - Opponent: the moves people at my level play while Lichess has enough games, then an engine. No random moves to make it weaker
     - Ideas to explore, as things the coach can do and not as modes: the opponent waits after a mistake, so that I can take it back; the coach speaks more or less often; we go back to an earlier move and play on from there
-  - The coach can point at things while we talk, as a person would, without saving it in the PGN: highlight squares, draw arrows, show what attacks and defends a piece. Only when the coach decides to, never by default. They can go away when the position changes
   - Short answers next to the board, so that I don't have to look away. Explore the options first: the chat is a strength, and the conversation shouldn't be lost from it
   - Practise my own mistakes: show the position from my game with the next moves hidden, the least recently practised lesson first (needs a record of what I practised and when)
   - Explore Claude Code channels, which push what I do on the board straight to Claude, without the 30-minute limit of `watch`. They are a research preview and need a special start option; check whether they work in VS Code
@@ -25,10 +24,9 @@
 - A table of all my moves that the coach can question, instead of fixed charts: time spent, clock left, phase, piece, evaluation before and after. Evaluations only exist for the games Lichess analysed, which aren't a random sample
 - Remind the coach in `SKILL.md` that it can search my games for any position or pattern with a few lines of Python, e.g. for other games where a lesson came up, or "have I been here before?", by any move order. It should say what it searched for: a pattern only finds what it describes
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
-- Render more like Lichess with e.g. marks like "checkmate" and "blunder", etc., in the renders and on the live board
-  - Labels for what went wrong too, e.g. "hung piece" or "missed chance". The coach chooses the label, and the tool only draws it
-  - Chessground comes with Lichess's own marks (`dist/glyph.js`: `??`, `!`, checkmate, out of time...)
-  - Links to Lichess's analysis board can't carry them: it only reads the moves (checked 2026-12-26). Maybe through a Lichess study, which keeps marks and comments, but needs a token that can write studies
+- Render more like Lichess: Lichess's signs (`??`, zugzwang, attack...) and icons (pinned, undefended, trapped...), checkmate and a title on the note work in the renders and on the live board. Still to do:
+  - How a game ended when the board doesn't show it, such as resigning or running out of time. Chessground has marks for them too
+  - Links to Lichess's analysis board can't carry marks: it only reads the moves (checked 2026-12-26). Maybe through a Lichess study, which keeps signs and comments, but needs a token that can write studies
 - Render themes
 - Setup helper for initializing the skill and its dependencies
   - README: a prompt to paste into the agent that installs the skill

@@ -118,7 +118,7 @@ Position facts and openings:
 Showing and recording:
 - **`links.py`**: links to a move in the game, or to a position or line on the analysis board. Use them for every move you mention.
 - **`render_board.py`**: diagrams: PNG to look at yourself, HTML sheet for the user.
-- **`live_board.py`**: a board in the user's browser that you both control, for going over moves together: positions, side lines, notes, arrows and their questions. Only when you run on the user's own computer.
+- **`live_board.py`**: a board in the user's browser that you both control, for going over moves together: positions, side lines, notes, arrows, signs, icons and their questions. Only when you run on the user's own computer.
 - **`lessons.py`**: adds games and lessons to `knowledge/lessons.md` and keeps its counts. What goes in: `coach/COACH.md`, "Remembering lessons".
 
 Setup, all optional except Stockfish itself:

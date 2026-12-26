@@ -125,6 +125,72 @@ class State(BoardTest):
         page = self.live.page()
         self.assertEqual((page["note"], page["arrows"]), ("", []))
 
+    def test_a_sign_is_kept_apart_from_the_note(self):
+        self.open()
+        self.live.note({"at": "1w", "sign": "??"})
+        node = self.saved().next()
+        self.assertEqual((node.nags, node.clock()), ({4}, 600))
+        self.live.go({"at": "1w"})
+        page = self.live.page()
+        self.assertEqual((page["sign"], page["glyphs"]), ("??", [["e4", "??", 0]]))
+        self.assertEqual((page["note"], page["arrows"]), ("Best by test.", ["e2e4:green"]))
+        self.assertIn("Signs: ??", self.live.show({})["text"])
+        self.live.note({"text": "Another note"})
+        self.assertEqual((self.live.page()["sign"], self.live.page()["note"]), ("??", "Another note"))
+        self.live.note({"sign": ["time-trouble", "zugzwang"]})
+        self.assertEqual(self.live.page()["glyphs"], [["e4", "⨀", 0], ["e4", "⊕", 1]])
+        self.assertEqual(self.live.page()["moves"][0]["signs"], "⨀⊕")
+        self.live.note({"sign": ""})
+        self.assertEqual((self.live.page()["sign"], self.saved().next().nags), ("", set()))
+        with self.assertRaisesRegex(ChessError, "first position"):
+            self.live.note({"at": "start", "sign": "?"})
+        with self.assertRaisesRegex(ChessError, "bad sign"):
+            self.live.note({"sign": "?? hung piece"})
+
+    def test_a_title_belongs_to_the_note(self):
+        self.open(at="1w")
+        self.live.note({"text": "Why it matters.", "title": " The  centre ", "sign": "!"})
+        page = self.live.page()
+        self.assertEqual((page["heading"], page["note"], page["sign"]), ("The centre", "Why it matters.", "!"))
+        self.assertIn("Title of the note: The centre", self.live.show({})["text"])
+        self.live.note({"sign": "?"})
+        self.assertEqual(self.live.page()["heading"], "The centre")
+        self.live.note({"text": "Only this."})
+        self.assertEqual((self.live.page()["heading"], self.live.page()["note"]), ("", "Only this."))
+        self.assertEqual(self.saved().next().clock(), 600)
+        for title in ("x" * 61, "a ] b"):
+            with self.subTest(title), self.assertRaisesRegex(ChessError, "title"):
+                self.live.note({"title": title})
+
+    def test_pointing_is_not_saved_and_ends_with_the_position(self):
+        self.open(at="1w")
+        self.live.note({"text": "Look.", "arrows": ["d2d4"], "icons": ["f7:undefended"]})
+        saved = self.live.file.read_bytes()
+        self.live.point({"at": "1w", "arrows": ["g1f3:blue"], "marks": ["f7"], "icons": ["f7:pin"]})
+        page = self.live.page()
+        self.assertEqual(page["arrows"], ["d2d4:green", "g1f3:blue", "f7:red"])
+        self.assertEqual(page["glyphs"], [["f7", "undefended", 0], ["f7", "pin", 1]])
+        self.assertEqual(self.live.file.read_bytes(), saved)
+        text = self.live.show({})["text"]
+        self.assertIn("Note: Look. d2d4:green f7:undefended", text)
+        self.assertIn("You point at: g1f3:blue f7:red f7:pin", text)
+        self.live.go({"at": "start", "by": "user"})
+        with self.assertRaisesRegex(ChessError, "by now"):
+            self.live.point({"at": "1w", "marks": ["f7"]})
+        self.live.go({"at": "1w"})
+        self.assertEqual((self.live.page()["arrows"], self.live.page()["glyphs"]),
+                         (["d2d4:green"], [["f7", "undefended", 0]]))
+        self.live.point({"marks": ["f7"]})
+        self.live.point({})
+        self.assertEqual(self.live.page()["arrows"], ["d2d4:green"])
+        self.live.note({"text": "Look."})
+        self.assertEqual(self.live.page()["glyphs"], [])
+
+    def test_checkmate_is_marked_on_the_king(self):
+        self.live.load({})
+        self.live.play({"moves": "f3 e5 g4 Qh4#"})
+        self.assertEqual(self.live.page()["glyphs"], [["e1", "mate", 0]])
+
     def test_hidden_moves_are_not_sent_to_the_page(self):
         self.open(at="1w", hide=True)
         self.assertEqual(self.sans(), ["e4"])
@@ -315,7 +381,9 @@ class Served(BoardTest):
         self.assertIn(f"http://127.0.0.1:{self.port}/?key=", out)
         self.assertIn("On the board: n1, after 1. e4", out)
         self.assertIn("n8 1... e6", self.cli("play", "e6 d4"))
-        self.assertIn("noted at n8", self.cli("note", "Le café ♞", "--at", "n8"))
+        self.assertIn("noted at n8", self.cli("note", "Le café ♞", "--at", "n8", "--sign", "?!"))
+        self.assertIn("pointing at n9", self.cli("point", "--at", "n9", "--icon", "e4:undefended"))
+        self.assertIn("Signs: ?!", self.cli("go", "n8"))
         self.assertIn("Le café ♞", self.cli("go", "n8"))
         code, _, err = run(live_board.main, "play", "Qh6")
         self.assertEqual((code, "illegal" in err), (1, True))
