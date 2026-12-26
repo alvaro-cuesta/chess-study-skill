@@ -132,5 +132,7 @@ To find out whether a tool or a piece of documentation earns its place, give two
   *Why:* the same depth isn't the same amount of search. Comparing depth made `--verify` throw away 30 of 33 good results in one test.
 - On Windows, start background programs with no console window.
   *Why:* the engine server once opened a window on the user's screen.
+- `.claude-plugin/marketplace.json` lets Claude Code and Claude's apps install the skill from the repo as a plugin. It has no version on purpose.
+  *Why:* without one, each commit on `main` counts as a new version. With one, people would get nothing new until someone remembered to change it.
 - `scripts/package_skill.py` (top level, not part of the skill) builds the `.skill` file into `.dist/` and checks `SKILL.md`'s front matter.
 - To publish it: on GitHub, Actions > Release > Run workflow (`.github/workflows/release.yml`). It runs all the tests first, and refuses a version that is already published, so a release needs a commit that changed the skill's folder.

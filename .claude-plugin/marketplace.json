@@ -1,0 +1,16 @@
+{
+  "name": "chess-study",
+  "description": "A skill that helps you learn from your chess games",
+  "owner": {
+    "name": "alvaro-cuesta"
+  },
+  "plugins": [
+    {
+      "name": "chess-study",
+      "source": "./.claude/skills/chess-study",
+      "description": "Learn from your chess games: reviews, positions, statistics and a live board",
+      "homepage": "https://github.com/alvaro-cuesta/chess-study-skill",
+      "license": "GPL-3.0-or-later"
+    }
+  ]
+}
