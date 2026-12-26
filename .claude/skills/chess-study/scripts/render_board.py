@@ -31,6 +31,15 @@ Annotations:
   --icon f6:pin          Lichess's icon for a piece (repeatable): pin undefended checkable trapped correct wrong
 You choose the signs and icons: nothing checks that they fit.
 
+Around the board, as on an online board (nothing by default):
+  --show players         names, ratings and clocks, and the pieces each side is ahead
+  --show moves           the moves up to this position, never what comes next
+  --show eval            an evaluation bar, from the PGN's evaluation
+  --eval 1.3             the same with the evaluation you give, for White, e.g. from
+                         eval_position.py: 1.3, -0.5, or #3 and #-3 for mates
+Several together: --show players,moves,eval. The picture is then larger than --size, which is the
+board's. Leave the eval out of an exercise.
+
 Output, chosen by the extension of --out:
   .svg   one position
   .png   one position (needs cairosvg, or Chrome / Edge for headless rendering)
@@ -48,7 +57,7 @@ JSON spec (all keys optional except diagrams; "pgn" is a path relative to the sp
    "diagrams": [
      {"at": "23b", "title": "The critical moment", "note": "Black misses ...",
       "arrows": ["d1h5:red", "e4e5"], "marks": ["f7"], "sign": "??", "icons": ["d8:undefended"],
-      "lastmove": true},
+      "show": ["players", "eval"], "lastmove": true},
      {"fen": "8/8/...", "note": "A position not from the game"}]}
 
 Notes:
@@ -56,8 +65,9 @@ Notes:
   note, the FEN with a copy button, a link to the game at that move, and one that opens the
   position in the Lichess analysis board, with the last move played.
 - Per-diagram keys in a spec: at or fen, line, title, note, arrows, marks, sign (one or a list), icons,
-  lastmove (false to disable), pgn_arrows (false to skip the PGN's arrows and icons). With a spec's diagrams, the options that
-  describe a diagram (--at, --line, --arrow...) are refused: put them in the spec.
+  show, eval, lastmove (false to disable), pgn_arrows (false to skip the PGN's arrows and icons).
+  With a spec's diagrams, the options that describe a diagram (--at, --line, --arrow...) are
+  refused: put them in the spec.
 - A diagram's title is the heading above it. With a sign of yours, it takes the
   sign's colour. Titles written with live_board.py are used when you give none.
 - Orientation follows the game's meta.json by default.
@@ -82,10 +92,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from chesskit import ChessError, find_node, load_game, play_line  # noqa: E402  (exits if python-chess is missing)
+# chesskit exits if python-chess is missing
+from chesskit import ChessError, find_node, load_game, play_line, win_percent  # noqa: E402
 from links import analysis_link, game_link, game_meta  # noqa: E402
 
 import chess  # noqa: E402
+import chess.engine  # noqa: E402
 import chess.pgn  # noqa: E402
 import chess.svg  # noqa: E402
 
@@ -128,6 +140,8 @@ ICONS = {"pin": "pin", "undefended": "undefended", "checkable": "checkable", "tr
 # The drawings of all of them come with Chessground.
 GLYPHS = Path(__file__).resolve().parent.parent / "web" / "chessground" / "glyph.js"
 
+SHOW = ("players", "moves", "eval")
+
 RenderError = ChessError
 
 
@@ -147,6 +161,10 @@ class Diagram:
     icons: list = field(default_factory=list)  # (square, name in ICONS)
     ply: int | None = None # position in the game, if it comes from one
     game_url: str = ""     # the game at this move on its site
+    show: set = field(default_factory=set)       # names in SHOW
+    players: dict = field(default_factory=dict)  # by colour: (title, name, rating)
+    clocks: dict = field(default_factory=dict)   # by colour, as text
+    moves: list = field(default_factory=list)    # (number, colour, SAN, signs, from the game)
 
 
 # --------------------------------------------------------------------------- parsing helpers
@@ -249,10 +267,50 @@ def fmt_clock(node: chess.pgn.GameNode) -> str:
     c = node.clock()
     if c is None:
         return ""
+    return fmt_seconds(c)
+
+
+def fmt_seconds(c: float) -> str:
     c = int(round(c))
     h, rem = divmod(c, 3600)
     m, s = divmod(rem, 60)
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+def parse_eval(text: str) -> str:
+    """An evaluation for White, as fmt_eval writes it."""
+    if re.fullmatch(r"#[+-]?[1-9]\d*", text):
+        return text.replace("+", "")
+    if re.fullmatch(r"[+-]?\d+(\.\d+)?", text):
+        return f"{float(text):+.2f}"
+    raise RenderError(f"bad evaluation {text!r}: use pawns for White like 1.3 or -0.5, or #3 or #-3 for a mate")
+
+
+def signs_text(signs: list) -> str:
+    return "".join(SYMBOLS.get(s, s) for s in signs)
+
+
+def add_game_info(d: Diagram, node: chess.pgn.GameNode) -> None:
+    """What goes around the board: the players, their clocks and the moves so far."""
+    h = node.game().headers
+    for color, name in ((chess.WHITE, "White"), (chess.BLACK, "Black")):
+        rating = h.get(f"{name}Elo", "")
+        d.players[color] = (h.get(f"{name}Title", ""), h.get(name, "?"), "" if rating in ("?", "-") else rating)
+    base = re.fullmatch(r"(\d+)(\+\d+)?", h.get("TimeControl", ""))
+    moved = not d.board.turn
+    clocks = {moved: node, not moved: node.parent}
+    for color, nd in clocks.items():
+        if nd is not None and nd.move is not None:
+            d.clocks[color] = fmt_clock(nd)
+        elif base:  # they haven't moved yet
+            d.clocks[color] = fmt_seconds(int(base.group(1)))
+    nodes = []
+    while node.parent is not None:
+        nodes.append(node)
+        node = node.parent
+    for nd in reversed(nodes):
+        before = nd.parent.board()
+        d.moves.append((before.fullmove_number, before.turn, before.san(nd.move), signs_text(node_signs(nd)), True))
 
 
 def clean_comment(node: chess.pgn.GameNode) -> str:
@@ -277,6 +335,7 @@ def diagram_from_node(node: chess.pgn.GameNode) -> Diagram:
     d.arrows = list(node.arrows())
     d.icons = node_icons(node)
     d.comment = clean_comment(node)
+    add_game_info(d, node)
     return d
 
 
@@ -293,7 +352,13 @@ def play_from(d: Diagram, line: str) -> Diagram:
     """The position after a line played from the diagram's. What belongs to the position it
     starts from (PGN comment, arrows, signs, eval, clock, link to the game) is left out."""
     board = play_line(d.board, line)
+    moves, before = list(d.moves), d.board.copy(stack=False)
+    for move in board.move_stack[len(d.board.move_stack):]:
+        if move:
+            moves.append((before.fullmove_number, before.turn, before.san(move), "", False))
+        before.push(move)
     return Diagram(board=board, lastmove=board.move_stack[-1] if board.move_stack else None,
+                   players=d.players, moves=moves,
                    title=f"{d.title}, then {' '.join(line.replace(',', ' ').split())}")
 
 
@@ -322,6 +387,17 @@ def build_diagram(item: dict, game: chess.pgn.Game | None) -> Diagram:
         d.heading = item["title"]
         d.colored = item.get("sign") is not None
     d.note = item.get("note", "")
+    d.show = set(split_list([item["show"]] if isinstance(item.get("show"), str) else item.get("show")))
+    if d.show - set(SHOW):
+        raise RenderError(f"can't show {' '.join(sorted(d.show - set(SHOW)))}: use {', '.join(SHOW)}")
+    if item.get("eval") is not None:
+        d.eval = parse_eval(str(item["eval"]))
+        d.show.add("eval")
+    for name, there, needed in (("players", d.players, "a game (PGN)"), ("moves", d.moves, "moves before the position"),
+                                ("eval", d.eval or d.board.is_checkmate(), "an evaluation: the PGN has none here, "
+                                 "so give one with --eval")):
+        if name in d.show and not there:
+            raise RenderError(f"to show {name}, the diagram needs {needed}")
     return d
 
 
@@ -367,7 +443,122 @@ def glyphs_svg(d: Diagram, orientation: bool, margin: float) -> str:
     return "".join(out)
 
 
+BACK, INK, DIM, BOX = "#262421", "#dadada", "#999", "#3a3733"  # as Lichess's dark theme
+ROW, BAR, LIST = 26, 20, 132  # heights and widths around a board of 360
+
+
+def text_svg(x: float, y: float, text: str, size: float, color: str = INK, extra: str = "") -> str:
+    return (f'<text x="{x:g}" y="{y:g}" font-family="Noto Sans, Segoe UI, Arial, sans-serif" font-size="{size:g}" '
+            f'fill="{color}" {extra}>{text}</text>')
+
+
+def player_svg(d: Diagram, color: bool, y: float, width: float) -> str:
+    title, name, rating = d.players[color]
+    e = html.escape
+    out = [f'<circle cx="11" cy="{y + ROW / 2:g}" r="4" fill="{"#fff" if color else "#000"}" stroke="{DIM}"/>',
+           text_svg(21, y + 17, (f'<tspan fill="#bf811d" font-weight="bold">{e(title)} </tspan>' if title else "")
+                    + e(name if len(name) <= 20 else name[:19] + "…")
+                    + (f'<tspan fill="{DIM}"> {e(rating)}</tspan>' if rating else ""), 12)]
+    right = width - 4
+    if d.clocks.get(color):
+        w = 7.2 * len(d.clocks[color]) + 12
+        turn = d.board.turn == color
+        out.append(f'<rect x="{right - w:g}" y="{y + 4:g}" width="{w:g}" height="{ROW - 8}" rx="3" '
+                   f'fill="{"#384722" if turn else BOX}"/>')
+        out.append(text_svg(right - w / 2, y + 17, d.clocks[color], 12, INK if turn else DIM,
+                            'text-anchor="middle" font-weight="bold"'))
+        right -= w + 6
+    # The pieces that this side has more of, as on Lichess, and how far ahead it is.
+    values = {chess.QUEEN: 9, chess.ROOK: 5, chess.BISHOP: 3, chess.KNIGHT: 3, chess.PAWN: 1}
+    more = {k: len(d.board.pieces(k, color)) - len(d.board.pieces(k, not color)) for k in values}
+    ahead = sum(values[k] * n for k, n in more.items())
+    if ahead > 0:
+        out.append(text_svg(right, y + 17, f"+{ahead}", 10, DIM, 'text-anchor="end"'))
+        right -= 7 * len(str(ahead)) + 8
+    pieces = [k for k in values for _ in range(more[k])]
+    step = min(10, 90 / max(len(pieces), 1))
+    for i, k in enumerate(reversed(pieces)):
+        drawing = re.sub(r' id="[^"]*"', "", chess.svg.PIECES[chess.Piece(k, chess.WHITE).symbol()], count=1)
+        out.append(f'<g transform="translate({right - 14 - step * i:g} {y + 6:g}) scale(.31)" opacity=".65">{drawing}</g>')
+    return "".join(out)
+
+
+def eval_svg(d: Diagram, orientation: bool, x: float, y: float, height: float) -> str:
+    if d.board.is_checkmate():
+        share, text = (0.0, "0-1") if d.board.turn else (1.0, "1-0")
+    elif d.eval.startswith("#"):
+        share, text = (0.0 if "-" in d.eval else 1.0), "M" + d.eval.strip("#-")
+    else:
+        pawns = float(d.eval)
+        share = win_percent(chess.engine.Cp(round(100 * pawns))) / 100
+        text = f"{abs(pawns):.1f}" if abs(pawns) < 9.95 else f"{abs(pawns):.0f}"
+    white = share * height
+    top = y + height - white if orientation else y
+    low = (share >= 0.5) == orientation  # the number goes at the end of the side that is better
+    return (f'<rect x="{x:g}" y="{y:g}" width="{BAR}" height="{height:g}" fill="#403d39"/>'
+            f'<rect x="{x:g}" y="{top:g}" width="{BAR}" height="{white:g}" fill="#f0f0f0"/>'
+            f'<rect x="{x:g}" y="{y + height / 2 - 0.5:g}" width="{BAR}" height="1" fill="#d85000"/>'
+            + text_svg(x + BAR / 2, y + height - 5 if low else y + 11, text, 8.5,
+                       "#262421" if share >= 0.5 else "#f0f0f0", 'text-anchor="middle" font-weight="bold"'))
+
+
+def moves_svg(d: Diagram, x: float, y: float, height: float) -> str:
+    """The list ends at the position: what comes next could be the answer to an exercise."""
+    moves = list(d.moves)
+    if moves[-1][4]:  # with the signs of the diagram, which may have been changed
+        moves[-1] = (*moves[-1][:3], signs_text(d.signs), True)
+    rows: list[list] = []
+    for move in moves:
+        if move[1] or not rows or rows[-1][-1][1] is False or rows[-1][0][0] != move[0]:
+            rows.append([])
+        rows[-1].append(move)
+    line = 18
+    fit = int((height - 8) // line)
+    out = [f'<rect x="{x:g}" y="{y:g}" width="{LIST}" height="{height:g}" rx="3" fill="#302e2c"/>']
+    for i, row in enumerate(rows[-fit:]):
+        base = y + 17 + line * i
+        out.append(text_svg(x + 22, base, str(row[0][0]), 10, "#777", 'text-anchor="end"'))
+        for move in row:
+            _, color, san, signs, played = move
+            left = x + (28 if color else 80)
+            if move is moves[-1]:
+                out.append(f'<rect x="{left - 3:g}" y="{base - 13:g}" width="52" height="{line}" rx="2" fill="#2c4d6e"/>')
+            text = html.escape(san + signs)
+            style = "" if played else 'font-style="italic"'
+            if len(san + signs) > 7:
+                style += ' textLength="47" lengthAdjust="spacingAndGlyphs"'
+            out.append(text_svg(left, base, text, 11.5, INK if played else "#9cc3ee", style))
+    return "".join(out)
+
+
+def framed(board: str, d: Diagram, orientation: bool, size: int | None) -> str:
+    """The board with the players above and below it, and the evaluation and the moves at its right."""
+    side = float(re.search(r'viewBox="0 0 ([\d.]+)', board).group(1))
+    top = ROW if "players" in d.show else 0
+    width, out = side, []
+    out.append(board.replace("<svg ", f'<svg x="0" y="{top}" width="{side:g}" height="{side:g}" ', 1))
+    if "eval" in d.show:
+        out.append(eval_svg(d, orientation, width + 4, top, side))
+        width += 4 + BAR
+    if "moves" in d.show:
+        out.append(moves_svg(d, width + 6, top, side))
+        width += 6 + LIST
+    if "players" in d.show:
+        out += [player_svg(d, not orientation, 0, side), player_svg(d, orientation, top + side, side)]
+    height = side + 2 * top
+    pixels = f'width="{round(width * size / side)}" height="{round(height * size / side)}" ' if size else ""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" '
+            f'viewBox="0 0 {width:g} {height:g}" {pixels}><rect width="{width:g}" height="{height:g}" fill="{BACK}"/>'
+            f'{"".join(out)}</svg>')
+
+
 def board_svg(d: Diagram, orientation: bool, size: int | None, coords: bool) -> str:
+    if d.show:
+        return framed(plain_svg(d, orientation, None, coords), d, orientation, size)
+    return plain_svg(d, orientation, size, coords)
+
+
+def plain_svg(d: Diagram, orientation: bool, size: int | None, coords: bool) -> str:
     board = d.board
     check = board.king(board.turn) if board.is_check() else None
     svg = str(chess.svg.board(
@@ -403,10 +594,11 @@ def find_browser() -> str | None:
     return next((str(c) for c in candidates if c.exists()), None)
 
 
-def write_png(svg: str, out: Path, size: int) -> None:
+def write_png(svg: str, out: Path) -> None:
+    width, height = map(int, re.search(r'width="(\d+)" height="(\d+)"', svg[:svg.index(">")]).groups())
     try:
         import cairosvg  # type: ignore
-        cairosvg.svg2png(bytestring=svg.encode(), write_to=str(out), output_width=size, output_height=size)
+        cairosvg.svg2png(bytestring=svg.encode(), write_to=str(out), output_width=width, output_height=height)
         return
     except Exception:
         pass  # not installed, or the cairo library is missing: fall back to a browser
@@ -414,14 +606,14 @@ def write_png(svg: str, out: Path, size: int) -> None:
     if not browser:
         raise RenderError("PNG output needs cairosvg or Chrome/Edge; write .svg or .html instead")
     page = (f'<!DOCTYPE html><html><head><style>html,body{{margin:0;background:transparent}}'
-            f'svg{{display:block;width:{size}px;height:{size}px}}</style></head><body>{svg}</body></html>')
+            f'body>svg{{display:block;width:{width}px;height:{height}px}}</style></head><body>{svg}</body></html>')
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp, "board.html")
         src.write_text(page, encoding="utf-8", newline="\n")
         dst = Path(tmp, "board.png")
         cmd = [browser, "--headless=new", "--disable-gpu", "--hide-scrollbars",
                f"--user-data-dir={Path(tmp, 'profile')}",
-               "--default-background-color=00000000", f"--window-size={size},{size}",
+               "--default-background-color=00000000", f"--window-size={width},{height}",
                f"--screenshot={dst}", src.as_uri()]
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
         if not dst.exists():
@@ -571,6 +763,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--mark", action="append", help="circled square like f7 or f7:green (repeatable)")
     ap.add_argument("--sign", action="append", help="sign on the last move, like ?? or zugzwang (repeatable)")
     ap.add_argument("--icon", action="append", help="icon on a piece, like f6:pin (repeatable)")
+    ap.add_argument("--show", action="append", help="around the board: players, moves, eval (repeatable)")
+    ap.add_argument("--eval", help="evaluation bar with this value for White, like 1.3 or #-3")
     ap.add_argument("--note", help="note shown under the diagram (HTML)")
     ap.add_argument("--title", help="page title (HTML)")
     ap.add_argument("--flip", action="store_true", help="view from Black's side")
@@ -596,11 +790,12 @@ def main(argv: list[str] | None = None) -> int:
         game = load_game(pgn_path, opts.game if opts.pgn else spec.get("game", opts.game)) if pgn_path else None
 
         cli_item = {"arrows": opts.arrow, "marks": opts.mark, "sign": opts.sign, "icons": opts.icon,
-                    "note": opts.note or "", "line": opts.line}
+                    "note": opts.note or "", "line": opts.line, "show": opts.show, "eval": opts.eval}
         if opts.no_lastmove:
             cli_item["lastmove"] = False
         if spec.get("diagrams"):
-            unused = [f"--{k}" for k in ("fen", "at", "line", "arrow", "mark", "sign", "icon", "note")
+            unused = [f"--{k}" for k in ("fen", "at", "line", "arrow", "mark", "sign", "icon", "note",
+                                         "show", "eval")
                       if getattr(opts, k)]
             if unused or opts.no_lastmove:
                 raise RenderError(f"{', '.join(unused) or '--no-lastmove'}: put it in the spec's diagrams")
@@ -639,7 +834,7 @@ def main(argv: list[str] | None = None) -> int:
             if ext == ".svg":
                 out.write_text(svg, encoding="utf-8", newline="\n")
             else:
-                write_png(svg, out, opts.size)
+                write_png(svg, out)
         else:
             raise RenderError("output must end in .svg, .png or .html")
     except (RenderError, OSError, ValueError, subprocess.SubprocessError) as e:

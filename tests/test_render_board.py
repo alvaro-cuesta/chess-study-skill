@@ -1,11 +1,14 @@
+import html
 import io
 import json
 import re
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from helpers import TempDirTest, run
 import chess
+import chess.pgn
 import render_board
 
 PGN = """[Event "x"]
@@ -164,6 +167,87 @@ class Signs(unittest.TestCase):
         board = chess.Board("4k3/8/8/8/8/8/8/4K2R w H - 0 1", chess960=True)
         move = board.push_san("O-O")
         self.assertEqual((move.to_square, render_board.moved_square(board, move)), (chess.H1, chess.G1))
+
+
+class AroundTheBoard(TempDirTest):
+    PGN = """[White "A <b> & B"]
+[Black "Bea"]
+[WhiteTitle "GM"]
+[WhiteElo "2500"]
+[BlackElo "?"]
+[TimeControl "600+5"]
+
+1. e4 { [%eval 0.3] [%clk 0:09:58] } d5 { [%eval 0.5] [%clk 0:09:50.4] } 2. exd5 $1 { [%clk 0:09:40] } Qxd5 3. Nc3 *
+"""
+
+    def diagram(self, **item):
+        game = chess.pgn.read_game(io.StringIO(self.PGN))
+        return render_board.build_diagram(item, game)
+
+    def texts(self, d, orientation=True):
+        svg = render_board.board_svg(d, orientation, None, False)
+        ET.fromstring(svg)  # well-formed, whatever the names have in them
+        return [html.unescape(re.sub("<[^>]*>", "", x)) for x in re.findall(r"<text[^>]*>(.*?)</text>", svg)]
+
+    def test_nothing_is_added_unless_asked(self):
+        self.assertEqual(self.texts(self.diagram(at="1b")), [])
+
+    def test_players_clocks_and_material(self):
+        self.assertEqual(self.texts(self.diagram(at="2w", show="players")),
+                         ["Bea", "9:50", "GM A <b> & B 2500", "9:40", "+1"])
+        self.assertEqual(self.texts(self.diagram(at="1w", show="players"), False),
+                         ["GM A <b> & B 2500", "9:58", "Bea", "10:00"])  # flipped; Black hasn't moved yet
+
+    def test_a_line_has_no_clocks(self):
+        d = self.diagram(at="1b", line="Nc3", show="players")
+        self.assertEqual(self.texts(d), ["Bea", "GM A <b> & B 2500"])
+
+    def test_the_moves_stop_at_the_position(self):
+        self.assertEqual(self.texts(self.diagram(at="2w", show="moves")), ["1", "e4", "d5", "2", "exd5!"])
+        self.assertEqual(self.texts(self.diagram(at="2w", show="moves", sign=[])), ["1", "e4", "d5", "2", "exd5"])
+        self.assertEqual(self.texts(self.diagram(at="1w", line="c5 Nf3", show="moves")), ["1", "e4", "c5", "2", "Nf3"])
+        black_first = "4k3/8/8/8/8/8/8/4K3 b - - 0 30"
+        self.assertEqual(self.texts(self.diagram(fen=black_first, line="Kd7 Kd2", show="moves")),
+                         ["30", "Kd7", "31", "Kd2"])
+
+    def test_a_long_game_shows_its_last_moves(self):
+        shuffle = "Nf3 Nf6 Ng1 Ng8 " * 20
+        texts = self.texts(self.diagram(fen=chess.STARTING_FEN, line=shuffle, show="moves"))
+        self.assertEqual(texts[-3:], ["40", "Ng1", "Ng8"])
+        self.assertNotIn("1", texts)
+
+    def white_share(self, orientation=True, **item):
+        svg = render_board.board_svg(self.diagram(**item), orientation, None, False)
+        height = float(re.search(r'viewBox="0 0 [\d.]+ ([\d.]+)', svg).group(1))
+        y, white = map(float, re.search(r'y="([\d.]+)" width="20" height="([\d.]+)" fill="#f0f0f0"', svg).groups())
+        self.assertEqual(y, height - white if orientation else 0)  # White's part is on White's side
+        return white / height
+
+    def test_the_bar_follows_the_evaluation(self):
+        self.assertGreater(self.white_share(at="1b", show="eval"), 0.5)
+        self.assertEqual(self.white_share(at="1b", eval="0"), 0.5)
+        self.assertLess(self.white_share(at="1b", eval="-1.5", orientation=False), 0.5)
+        self.assertEqual(self.white_share(at="1b", eval="#3"), 1)
+        self.assertEqual(self.white_share(at="1b", eval="#-3"), 0)
+        self.assertEqual(self.texts(self.diagram(at="1b", eval=-1.5)), ["1.5"])
+        self.assertEqual(self.texts(self.diagram(at="1b", eval="#-3")), ["M3"])
+        mated = self.diagram(fen=chess.STARTING_FEN, line="f3 e5 g4 Qh4#", show="eval")
+        self.assertEqual(self.texts(mated), ["0-1"])
+
+    def test_what_is_missing_or_unknown_is_an_error(self):
+        for item in ({"fen": chess.STARTING_FEN, "show": "players"}, {"at": "start", "show": "moves"},
+                     {"at": "2w", "show": "eval"}, {"at": "1b", "line": "Nc3", "show": "eval"},
+                     {"at": "1b", "show": "clocks"}, {"at": "1b", "eval": "good"}, {"at": "1b", "eval": "#0"}):
+            with self.subTest(item), self.assertRaises(render_board.RenderError):
+                self.diagram(**item)
+
+    def test_size_is_the_size_of_the_board(self):
+        Path("game.pgn").write_text(self.PGN)
+        code, _, err = run(render_board.main, "game.pgn", "--at", "1b", "--show", "players,moves", "--eval=-0.5",
+                           "--size", "720", "--no-coords", "-o", "x.svg")
+        self.assertEqual(code, 0, err)
+        width, height = map(int, re.search(r'width="(\d+)" height="(\d+)"', Path("x.svg").read_text()).groups())
+        self.assertEqual((width, height), (720 + 2 * (24 + 138), 720 + 2 * 52))
 
 
 if __name__ == "__main__":
