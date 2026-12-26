@@ -11,7 +11,9 @@
   - Explore Claude Code channels, which push what I do on the board straight to Claude, without the 30-minute limit of `watch`. They are a research preview and need a special start option; check whether they work in VS Code
   - Later: read the coach's comments aloud
   - Maybe also make it Claude-chat ready with an interface that allows interactive coaching like e.g. widgets or whatever...
-    - Explore the options before building one. A page (artifact) can hold a board to play on, as ChessDrive's do, but pages can feel awkward and Claude doesn't see what happens in them
+    - Explore the options before building one. A page (artifact) can hold a board to play on, as ChessDrive's do, but pages can feel awkward
+    - A published page can also keep data that Claude reads and writes, and has a button-like way to send something to the Claude Code session that published it (from the docs on 2026-12-26, not tried). So one page could be the shared board everywhere, phone included. To test: does it work in the phone app, how fast does Claude hear a move, and can Claude Chat read the data too?
+    - In Claude Chat on the web and the desktop app, Claude can draw inside the conversation, and a click there can send it a message. Not in the phone apps
   - Or maybe just render boards inline, have a way to render via unicode or whatever, maybe illustrate images and tell the coach to use them more...
 - Engines other than Stockfish: each has different strengths, so compare them on real positions before adding one
   - Maia (plays like people at a given rating): as my opponent, and to tell which mistakes are normal at my level, by comparing what several ratings would play. Start with Maia-3 (github.com/CSSLab/maia3): one model for many ratings, and the 5M one runs without a graphics card. AGPL, so installed separately
@@ -34,13 +36,17 @@
 - README: a picture of the live board
 - Ensure stuff like Lichess login works in Claude Chat
 - Help the SKILL understand if it's running on a persistent or ephemeral environment and behave differently
-- Other affordances for each place where I may be using the skill. They are very different, and some can't use what others can (e.g. the live board's link only opens on the computer where it runs):
-  - Claude Chat
-  - Claude Chat on mobile
-  - Claude Code CLI
-  - Claude Code in VSCode
-  - Claude Code from Claude Chat (e.g. through remote control)
-  - Several of them at the same time, to see and interact with the same conversation: what works in one may not open in another
+- Other affordances for each place where I may be using the skill, and sometimes several at the same time on the same conversation, so what works in one may not open in another. Then say in `SKILL.md` what to use where. What is known (2026-12-26, from the docs except where it says tried):
+
+  | Place | The skill runs on | Files stay | Showing a picture | Live board |
+  |---|---|---|---|---|
+  | Claude Code CLI | my computer | yes | link to the file | yes |
+  | Claude Code in VSCode | my computer | yes | link to the file (tried) | yes (tried) |
+  | Claude Code from claude.ai or the phone (remote control) | my computer | yes | send the file (`SendUserFile`) | no: its link only opens on my computer |
+  | Claude Chat, web and desktop app | a temporary machine | no | file, or drawn in the conversation | no |
+  | Claude Chat on the phone | a temporary machine | no | file | no |
+
+  - The coach can't always tell where I'm reading. Find out whether it can, or have it show things in a way that works in all of them
 
 ---
 
