@@ -33,8 +33,9 @@ Notes:
   one multi-game PGN.
 - Lichess games include clocks ([%clk]), evals ([%eval], when the game was analysed) and an
   Opening tag. A study export includes every chapter, with comments and variations.
-- Unlisted and private studies need a Lichess token with the study:read scope, in
-  $LICHESS_TOKEN or .secrets/lichess_token. Public ones don't need any.
+- Unlisted and private studies need a Lichess token with the study:read scope: either
+  lichess_login.py --private-studies, or one that the user creates, in $LICHESS_TOKEN or
+  .secrets/lichess_token. Public ones don't need any.
 - Chess.com has no public "game by id" endpoint: the script reads the players and date from
   the site, then finds the PGN in either player's monthly archive. That needs at least one
   player's account to still be open, and the game to be finished.
@@ -322,7 +323,8 @@ def fetch_lichess_study(study_id: str, chapter_id: str | None, opts) -> str:
             except FetchError:
                 pass
         raise FetchError(f"{e}; if it is an unlisted or private study, it needs a Lichess token with "
-                         "the study:read scope, in $LICHESS_TOKEN or .secrets/lichess_token") from None
+                         "the study:read scope: from lichess_login.py --private-studies, or created by the user, in "
+                         "$LICHESS_TOKEN or .secrets/lichess_token") from None
 
 
 # --------------------------------------------------------------------------- Chess.com

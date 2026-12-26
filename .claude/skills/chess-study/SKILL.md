@@ -7,7 +7,7 @@ compatibility: Needs Python 3.10+ and python-chess. Engine analysis needs Stockf
 
 # Chess study toolkit
 
-A set of small, composable command-line tools for working with chess games. All scripts live in `scripts/` next to this file and need Python 3.10+. `fetch_game.py`, `fetch_user.py`, `player_games.py`, `install_stockfish.py` and `check_network.py` use only the standard library (`player_games.py stats` leaves out the endgames and winning chances without python-chess). The rest need python-chess (`python -m pip install --user chess`), and the engine tools need Stockfish (`install_stockfish.py`). `chesskit.py` is a shared module, not a tool.
+A set of small, composable command-line tools for working with chess games. All scripts live in `scripts/` next to this file and need Python 3.10+. `fetch_game.py`, `fetch_user.py`, `player_games.py`, `lichess_login.py`, `install_stockfish.py` and `check_network.py` use only the standard library (`player_games.py stats` leaves out the endgames and winning chances without python-chess). The rest need python-chess (`python -m pip install --user chess`), and the engine tools need Stockfish (`install_stockfish.py`). `chesskit.py` is a shared module, not a tool.
 
 Position-based tools (`eval_position`, `inspect_position`, `links`, `tablebase`, `explorer`, `render_board`) share the same way of choosing a position: `--fen FEN`, or a PGN file plus `--at` (`start`, `end`, `12w` / `12.` = after White's 12th move, `12b` / `12...` = after Black's 12th, or a ply number). `--line "Qh5 g6"` plays moves from there first, to look at a hypothetical position; `pass` in a line passes the turn, which shows what the opponent threatens (`eval_position.py --at 21w --line pass`).
 
@@ -113,7 +113,7 @@ Engine:
 
 Position facts and openings:
 - **`inspect_position.py`**: counts and lists from the rules, no engine: safe to quote, but it doesn't look for tactics or plans, or judge what it lists.
-- **`explorer.py`**: what masters or Lichess players play in a position, and where a game left the book. The Lichess database needs a token: if there is none, tell the user how to create one instead of skipping it.
+- **`explorer.py`**: what masters or Lichess players play in a position, and where a game left the book. The Lichess database needs a token: if there is none, tell the user how to get one (`lichess_login.py`) instead of skipping it.
 
 Showing and recording:
 - **`links.py`**: links to a move in the game, or to a position or line on the analysis board. Use them for every move you mention.
@@ -124,6 +124,7 @@ Showing and recording:
 Setup, all optional except Stockfish itself:
 - **`install_stockfish.py`**: the local engine. If an engine tool can't find it, install it rather than judging a position yourself.
 - **`install_syzygy.py`**: endgame tables for Stockfish. **Never download them without asking the user.** Before the first engine use in a session run `--status`; if it says `missing`, ask.
+- **`lichess_login.py`**: gets a Lichess token by logging in from the browser, for the Lichess opening database and private studies. The user chooses: this, or a token they create and give you.
 - **`benchmark_engine.py`**: measures the fastest engine settings. The defaults are fine without it; offer it once on a computer used again and again, never on a temporary one.
 - **`engine_server.py`**: keeps one engine running, for a burst of calls on related positions.
 - **`check_network.py`**: which domains are blocked (see "Network access").

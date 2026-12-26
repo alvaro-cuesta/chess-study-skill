@@ -4,8 +4,7 @@
 Databases:
   masters  OTB games of 2200+ players (works without a token)
   lichess  all rated Lichess games, filterable by rating and speed
-           (needs a Lichess API token in $LICHESS_TOKEN or .secrets/lichess_token;
-            create one at https://lichess.org/account/oauth/token, no scopes needed)
+           (needs a Lichess token: see lichess_login.py)
 
 Examples:
   explorer.py --fen "<FEN>"
@@ -22,8 +21,8 @@ Notes:
   notable games with Lichess links.
 - --deviation walks the game until the played move is out of book, and shows the last book
   move and the popular alternatives at that point.
-- If there is no token for the lichess database, tell the user how to create one (see above)
-  instead of skipping it. .secrets/ is gitignored.
+- If there is no token for the lichess database, tell the user how to get one instead of
+  skipping it: they can log in with lichess_login.py or give you a token of their own.
 """
 
 from __future__ import annotations
@@ -57,9 +56,10 @@ def query(board: chess.Board, opts, moves: int | None = None) -> dict:
     token = lichess_token()  # Lichess's docs ask for one for masters too, but it answers without
     if opts.db == "lichess":
         if not token:
-            raise ChessError("the Lichess database needs an API token: put it in $LICHESS_TOKEN or "
-                             ".secrets/lichess_token (create one at "
-                             "https://lichess.org/account/oauth/token, no scopes needed)")
+            raise ChessError("the Lichess database needs a Lichess token, and the user can choose how to get it: "
+                             "log in with lichess_login.py, or create one at "
+                             "https://lichess.org/account/oauth/token (no scopes needed) and put it in "
+                             "$LICHESS_TOKEN or .secrets/lichess_token")
         if opts.ratings:
             wrong = [r for r in opts.ratings.split(",") if r.strip() not in RATING_GROUPS]
             if wrong:
