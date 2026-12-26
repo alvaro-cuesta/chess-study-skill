@@ -7,6 +7,9 @@
   - Or maybe just render boards inline, have a way to render via unicode or whatever, maybe illustrate images and tell the coach to use them more...
 - Render more like Lichess with e.g. marks like "checkmate" and "blunder", etc.
 - Render themes
+- Setup helper for initializing the skill and its dependencies
+- Ensure stuff like Lichess login works in Claude Chat
+- Help the SKILL understand if it's running on a persistent or ephemeral environment and behave differently
 
 ---
 
@@ -17,6 +20,7 @@ Do you think we should reorganize the skill for token saving and/or improving ef
 Online persistence: my games, notes and preferences should follow me to other computers and to Claude chat
 
 - Simplest start: a private git repo only for the study data, separate from the skill. Claude chat would need something more
+- Maybe the folder shouldn't be the same as the skill development folder? Or maybe yes?
 
 ---
 
