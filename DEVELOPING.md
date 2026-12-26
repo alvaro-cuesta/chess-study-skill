@@ -64,7 +64,9 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
   *Why:* starting from tool output limits the explanation to what the tools can name. The
   old rule "name a theme only when a tool shows it" would have ruled out the overloaded
   queen that explained a line. The analysis that inspired the positional tools was itself
-  mostly reasoning, not tool output.
+  mostly reasoning, not tool output. On 2026-12-25 the user asked for an opinion on a
+  position they had set up as a joke. Claude gave Stockfish's answer and missed the joke.
+  Answers must still be checked with the tools, but not come only from them.
 - **Prompts are fine; searches aren't.** The table of causes in `COACH.md` stays.
   *Why:* it doesn't claim to have looked for anything. It makes Claude show evidence
   before saying why the user made a mistake.

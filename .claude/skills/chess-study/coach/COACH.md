@@ -331,9 +331,10 @@ asking.
 
 ## Follow-up questions
 
-Answer from the tools, never from intuition, whatever the question's shape. In the
-Socratic style, the checked answer guides your next question instead of being handed
-over (see above):
+Answer from the tools, never from memory or intuition, whatever the question's shape. But
+don't use only the tools: reason about the position too, so that you don't miss the point or
+the bigger picture. In the Socratic style, the checked answer guides your next question
+instead of being handed over (see above):
 
 - When the user suggests a move or line ("can't they just play Y?", "why not Nxe5?"), run
   it (`eval_position.py --line` / `--moves`), give the concrete line with the material
