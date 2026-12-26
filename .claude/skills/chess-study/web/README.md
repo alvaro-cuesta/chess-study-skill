@@ -2,14 +2,8 @@
 
 The page of `scripts/live_board.py`: `board.html`, `board.css` and `board.js`.
 
-`chessground/` is [Chessground](https://github.com/lichess-org/chessground) 10.5.0, the board
-of lichess.org, copyright its authors, under the GPL 3.0 or later (the same license as this
-skill, in `LICENSE`). The four files are unchanged copies from its npm package:
-`dist/chessground.min.js` and `assets/chessground.{base,brown,cburnett}.css`. The source code
-of that version is in the package too:
-https://registry.npmjs.org/@lichess-org/chessground/-/chessground-10.5.0.tgz
+`chessground/` is [Chessground](https://github.com/lichess-org/chessground) 10.5.0, the board of lichess.org, copyright its authors, under the GPL 3.0 or later (the same license as this skill, in `LICENSE`). The four files are unchanged copies from its npm package: `dist/chessground.min.js` and `assets/chessground.{base,brown,cburnett}.css`. The source code of that version is in the package too: https://registry.npmjs.org/@lichess-org/chessground/-/chessground-10.5.0.tgz
 
 The pieces in `chessground.cburnett.css` are by Colin M.L. Burnett (GFDL, BSD and GPL).
 
-To update it, copy the same files from a newer package, change the version here, and try the
-board in a browser: no test covers what the page looks like.
+To update it, copy the same files from a newer package, change the version here, and try the board in a browser: no test covers what the page looks like.
