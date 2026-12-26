@@ -24,7 +24,7 @@ From Morphy's famous "Opera Game" (Paris, 1858). **Why was 9...b5 bad?**
 - "What do I keep getting wrong in my games?"
 - "Which openings and endgames do I do worst in?"
 - "Let's go over this game on a board." (only with an agent on your computer: it gives you a link to a board where you can both move the pieces, draw arrows and add notes)
-- "What do people at my level play in this position?" (needs a [token](#optional-extras))
+- "What do people at my level play in this position?" (needs your [Lichess account](#optional-extras))
 - "Show me the position after move 23."
 
 It works with games, Lichess studies and broadcasts, PGN files and single positions (FEN).
@@ -78,7 +78,9 @@ If your agent runs commands in a sandbox, you may have to allow the sites that t
 
 ### Optional extras
 
-- **A Lichess API token**, to see what players at your level play in an opening. The masters' database works without one. [Create a token](https://lichess.org/account/oauth/token) with no permissions, and save it in `.secrets/lichess_token` in the folder you study in. In a chat app, you have to give it to the agent in each chat.
+- **Access to Lichess with your account**, to see what players at your level play in an opening. The masters' database works without it. There are two ways, and in a chat app you have to repeat either one in each chat:
+  - **Log in:** ask the agent to log in to Lichess. It gives you a link, and you press "Authorize". It never sees your password, and it asks for no permissions unless you want it to read your private studies.
+  - **Use your own token:** [create one](https://lichess.org/account/oauth/token) with no permissions, and give it to the agent or save it in `.secrets/lichess_token` in the folder you study in.
 - **Chrome, Edge or cairosvg**, for diagrams as PNG images. SVG and HTML work without them.
 - **Endgame tables** (about 400 MB), for more exact engine analysis of endgames. The agent asks before downloading them.
 
@@ -93,7 +95,7 @@ On your computer, everything is saved in the folder where you start the agent, s
 | `players/` | Profiles and game histories, yours and other players' |
 | `.engines/` | Stockfish, and the endgame tables if you downloaded them |
 | `.board/` | The live board's address and log |
-| `.secrets/` | Your Lichess token, if you made one |
+| `.secrets/` | Your Lichess token, if you use one |
 
 You can read and edit the notes: they are Markdown files. This repository's `.gitignore` leaves all these folders out. If you keep your own folder in git, do the same there, above all for `.secrets/`.
 
