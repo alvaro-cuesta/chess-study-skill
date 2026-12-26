@@ -2,12 +2,13 @@
 - Allow to render position with additional info like clocks, sidebar with moves, evaluation bar, taken pieces... like on an online board
 - Interactive board: the shared board works (`live_board.py`). Still to do:
   - Practise openings on it (try the Scotch first, to see what it needs)
+    - Maybe: list the common replies at my level that I don't have an answer to yet
   - Play against me and explain at the same time
     - Opponent: the moves people at my level play while Lichess has enough games, then an engine. No random moves to make it weaker
     - Ideas to explore, as things the coach can do and not as modes: the opponent waits after a mistake, so that I can take it back; the coach speaks more or less often; we go back to an earlier move and play on from there
   - The coach can point at things while we talk, as a person would, without saving it in the PGN: highlight squares, draw arrows, show what attacks and defends a piece. Only when the coach decides to, never by default
   - Short answers next to the board, so that I don't have to look away. Explore the options first: the chat is a strength, and the conversation shouldn't be lost from it
-  - Practise my own mistakes: show the position from my game with the next moves hidden, the least recently practised lesson first
+  - Practise my own mistakes: show the position from my game with the next moves hidden, the least recently practised lesson first (needs a record of what I practised and when)
   - Rules for drills: accept any move about as good as the best one; let me try again after a miss, and offer a hint after two; a hint never names the piece or the square; in openings, the least practised line first
   - Explore Claude Code channels, which push what I do on the board straight to Claude, without the 30-minute limit of `watch`. They are a research preview and need a special start option; check whether they work in VS Code
   - Later: read the coach's comments aloud
@@ -17,6 +18,7 @@
 - Engines other than Stockfish: each has different strengths, so compare them on real positions before adding one
   - Maia (plays like people at a given rating): as my opponent, and to tell which mistakes are normal at my level
   - Leela (a neural network, known for positional play, slow without a graphics card): a second opinion on quiet positions
+  - Maybe Komodo Dragon: it can play in styles such as aggressive, positional or human, so as an opponent, not to check moves
 - Render more like Lichess with e.g. marks like "checkmate" and "blunder", etc.
 - Render themes
 - Setup helper for initializing the skill and its dependencies
@@ -41,7 +43,6 @@ Online persistence: my games, notes and preferences should follow me to other co
 
 Review competitors:
 
-- https://encroissant.org/
 - https://lichess.org/insights/<username>
 - https://gadycosteff.com/cql/index.html
 - https://github.com/philphilphil/blunderbase
