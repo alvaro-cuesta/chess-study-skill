@@ -1,5 +1,4 @@
 - Try the coaching flow on real games and tune COACH.md
-- Allow to render position with additional info like clocks, sidebar with moves, evaluation bar, taken pieces... like on an online board
 - Interactive board: the shared board works (`live_board.py`). Still to do:
   - Practise openings on it (try the Scotch first, to see what it needs)
     - Maybe: list the common replies at my level that I don't have an answer to yet
