@@ -3,10 +3,14 @@
 - Interactive board: the shared board works (`live_board.py`). Still to do:
   - Practise openings on it (try the Scotch first, to see what it needs)
   - Play against me and explain at the same time
-    - Offer to take back a blunder
     - Opponent: the moves people at my level play while Lichess has enough games, then an engine. No random moves to make it weaker
+    - Ideas to explore, as things the coach can do and not as modes: the opponent waits after a mistake, so that I can take it back; the coach speaks more or less often; we go back to an earlier move and play on from there
+  - The coach can point at things while we talk, as a person would, without saving it in the PGN: highlight squares, draw arrows, show what attacks and defends a piece. Only when the coach decides to, never by default
+  - Short answers next to the board, so that I don't have to look away. Explore the options first: the chat is a strength, and the conversation shouldn't be lost from it
   - Practise my own mistakes: show the position from my game with the next moves hidden, the least recently practised lesson first
   - Rules for drills: accept any move about as good as the best one; let me try again after a miss, and offer a hint after two; a hint never names the piece or the square; in openings, the least practised line first
+  - Explore Claude Code channels, which push what I do on the board straight to Claude, without the 30-minute limit of `watch`. They are a research preview and need a special start option; check whether they work in VS Code
+  - Later: read the coach's comments aloud
   - Maybe also make it Claude-chat ready with an interface that allows interactive coaching like e.g. widgets or whatever...
     - Explore the options before building one. A page (artifact) can hold a board to play on, as ChessDrive's do, but pages can feel awkward and Claude doesn't see what happens in them
   - Or maybe just render boards inline, have a way to render via unicode or whatever, maybe illustrate images and tell the coach to use them more...
@@ -37,7 +41,6 @@ Online persistence: my games, notes and preferences should follow me to other co
 
 Review competitors:
 
-- https://github.com/atomic14/chess-tutor
 - https://encroissant.org/
 - https://lichess.org/insights/<username>
 - https://gadycosteff.com/cql/index.html
