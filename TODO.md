@@ -31,10 +31,8 @@
   - Links to Lichess's analysis board can't carry marks: it only reads the moves (checked 2026-12-26). Maybe through a Lichess study, which keeps signs and comments, but needs a token that can write studies
 - Render themes
 - Setup helper for initializing the skill and its dependencies
-  - README: a prompt to paste into the agent that installs the skill
-  - Make the repo installable as a Claude plugin, so that updating doesn't mean copying the folder again
 - README: a picture of the live board
-- Ensure stuff like Lichess login works in Claude Chat
+- Ensure stuff like Lichess login works in Claude Chat, and installing the skill from the repo (Plugins > Add marketplace)
 - Help the SKILL understand if it's running on a persistent or ephemeral environment and behave differently
 - Other affordances for each place where I may be using the skill, and sometimes several at the same time on the same conversation, so what works in one may not open in another. Then say in `SKILL.md` what to use where. What is known (2026-12-26, from the docs except where it says tried):
 

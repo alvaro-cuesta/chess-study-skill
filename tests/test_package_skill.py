@@ -1,3 +1,4 @@
+import json
 import sys
 import unittest
 import zipfile
@@ -26,6 +27,17 @@ class Package(TempDirTest):
         root = SCRIPTS.parents[3]
         self.assertEqual((root / "LICENSE").read_text(encoding="utf-8"),
                          (SCRIPTS.parent / "LICENSE").read_text(encoding="utf-8"))
+
+    def test_the_repo_installs_the_same_skill_as_a_plugin(self):
+        root = SCRIPTS.parents[3]
+        catalogue = json.loads((root / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+        (plugin,) = catalogue["plugins"]
+        self.assertEqual((root / plugin["source"]).resolve(), SCRIPTS.parent.resolve())
+        self.assertEqual(package_skill.validate(root / plugin["source"]), plugin["name"])
+        self.assertNotIn("version", plugin)  # so that each commit is an update
+        readme = (root / "README.md").read_text(encoding="utf-8")
+        self.assertIn(f"claude plugin install {plugin['name']} --marketplace alvaro-cuesta/", readme)
+        self.assertIn(f"claude plugin update {plugin['name']}@{catalogue['name']}", readme)
 
     def skill(self, front):
         folder = self.dir / "my-skill"

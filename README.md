@@ -35,10 +35,9 @@ It also remembers: the lessons from each game are written down, with how often y
 
 ### In a chat app (Claude, ChatGPT)
 
-Download the `.skill` file from the [latest release](https://github.com/alvaro-cuesta/chess-study-skill/releases/latest) and upload it as a skill. It's a ZIP file: if the app doesn't accept it, change its extension to `.zip`.
-
-- **Claude:** first turn on code execution and network access in the settings. Then upload the file where you manage your skills ([instructions](https://support.claude.com/en/articles/12512180-use-skills-in-claude)).
-- **ChatGPT** (not tested yet): Plugins > Skills > Add > Upload from your computer. OpenAI lists skills for Business, Enterprise, Healthcare and Edu plans ([instructions](https://help.openai.com/en/articles/20001066-skills-in-chatgpt)).
+- **Claude:** first turn on code execution and network access in the settings. Then, on the web or in the desktop app, go to Plugins > Add > Add marketplace > Add from a repository, enter `alvaro-cuesta/chess-study-skill`, and add `chess-study` ([instructions](https://support.claude.com/en/articles/13837440-use-plugins-in-claude)). It's saved to your account, so you also get it in Claude Code when you sign in with the same one.
+- **ChatGPT** (not tested yet): download the `.skill` file from the [latest release](https://github.com/alvaro-cuesta/chess-study-skill/releases/latest), and upload it in Plugins > Skills > Add > Upload from your computer. OpenAI lists skills for Business, Enterprise, Healthcare and Edu plans ([instructions](https://help.openai.com/en/articles/20001066-skills-in-chatgpt)).
+- **Other apps, or if that doesn't work:** upload the same `.skill` file as a skill. It's a ZIP file: if the app doesn't accept it, change its extension to `.zip`.
 
 The skill then runs on the app's servers, on a temporary machine:
 - **Your files don't carry over to other chats.** Before you leave one, ask for a ZIP file of your `games/`, `knowledge/` and `players/` folders, and upload it at the start of the next. Without it, the skill still works, but it doesn't remember you or your lessons.
@@ -47,7 +46,14 @@ The skill then runs on the app's servers, on a temporary machine:
 
 ### On your computer (Claude Code, Codex, Gemini CLI, Cursor...)
 
-You need [Python](https://www.python.org/) 3.10 or later and python-chess:
+**The easy way:** paste this into your agent.
+
+```text
+Install the chess-study skill for me from https://github.com/alvaro-cuesta/chess-study-skill
+Read "On your computer" in its README and follow the steps for the agent you are. Check first what I already have, and ask me before you install anything. When you finish, tell me how to start using it and how to update it.
+```
+
+**By hand:** you need [Python](https://www.python.org/) 3.10 or later and python-chess:
 
 ```sh
 python -m pip install --user chess
@@ -55,26 +61,34 @@ python -m pip install --user chess
 
 The agent can install Stockfish for you the first time it's needed.
 
-Then get the skill, with git or as a [ZIP file](https://github.com/alvaro-cuesta/chess-study-skill/archive/HEAD.zip):
+Then get the skill.
 
-```sh
-git clone https://github.com/alvaro-cuesta/chess-study-skill.git
+**In Claude Code**, install it as a plugin, straight from this repo. In a session:
+
+```text
+/plugin install chess-study --marketplace alvaro-cuesta/chess-study-skill
 ```
 
-Copy its `.claude/skills/chess-study/` folder to where your agent looks for skills:
+Or in a terminal, which is also how the agent can do it: `claude plugin install chess-study --marketplace alvaro-cuesta/chess-study-skill`. Then start a new session.
 
-| Agent | Copy it to |
-|---|---|
-| Claude Code | `~/.claude/skills/chess-study/` |
-| Codex, Gemini CLI | `~/.agents/skills/chess-study/` |
-| Cursor | `~/.claude/skills/chess-study/` |
-| Others | See your agent's documentation on skills |
+**In other agents** (Codex, Gemini CLI, Cursor and many more), use the [skills installer](https://github.com/vercel-labs/skills), which needs [Node.js](https://nodejs.org/) 22.20 or later. It asks which agents you want it for:
 
-To try it without copying anything, start Claude Code or Cursor in the folder you cloned: the skill is already in place.
+```sh
+npx skills add alvaro-cuesta/chess-study-skill -g
+```
+
+It sends anonymous usage data to its makers unless you set `DISABLE_TELEMETRY=1`.
+
+**Without any installer**, get the repo with git or as a [ZIP file](https://github.com/alvaro-cuesta/chess-study-skill/archive/HEAD.zip), and copy its `.claude/skills/chess-study/` folder to where your agent looks for skills. For Codex, Gemini CLI and Cursor that's `~/.agents/skills/chess-study/`. For others, see your agent's documentation on skills.
+
+To try it without installing it, start Claude Code or Cursor in a clone of the repo: the skill is already in place.
 
 If your agent runs commands in a sandbox, you may have to allow the sites that the skill uses. Ask it to check the network access, and it will tell you which ones.
 
-**To update it:** run `git pull` in the folder you cloned, or download the ZIP file again, and replace the copied folder with the new one. Your games and notes aren't in it.
+**To update it:** your games and notes aren't in the skill's folder, so nothing of yours is lost.
+- **Claude Code:** run `claude plugin update chess-study@chess-study` in a terminal and start a new session. Or turn on auto-update for `chess-study` in `/plugin` > Marketplaces.
+- **With the skills installer:** `npx skills update chess-study -g`
+- **Copied by hand:** get the repo again and replace the folder.
 
 ### Optional extras
 
