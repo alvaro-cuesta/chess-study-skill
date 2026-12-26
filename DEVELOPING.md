@@ -114,8 +114,8 @@ To find out whether a tool or a piece of documentation earns its place, give two
 
 - One change at a time: show it, wait for the review, and commit only when they say so.
   *Why:* they review every change, and their review often changes it.
-- When a change finishes something in `TODO.md`, remove that entry in the same commit, and leave their other edits to the file out unless they ask.
-  *Why:* the file then lists only open work, and the history shows which change closed what. Other edits are theirs to commit.
+- `TODO.md` is a live document: keep it up to date as you go. In the same commit as a change, remove what it finishes, cut a partly done entry down to what is left, and correct what it made out of date. Leave the user's own edits to the file out of the commit unless they ask.
+  *Why:* the file then lists only open work, and the history shows which change closed what. An entry left behind gets proposed or built again. Other edits are theirs to commit.
 - Large downloads and benchmarks are optional, and always asked for first.
   *Why:* the skill also runs on temporary machines, where a 1 GB download or a 3-minute benchmark is thrown away. So it also needs good defaults without them.
 
