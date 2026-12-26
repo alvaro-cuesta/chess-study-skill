@@ -14,6 +14,12 @@ Do you think we should reorganize the skill for token saving and/or improving ef
 
 ---
 
+Online persistence: my games, notes and preferences should follow me to other computers and to Claude chat
+
+- Simplest start: a private git repo only for the study data, separate from the skill. Claude chat would need something more
+
+---
+
 Review competitors:
 
 - https://www.reddit.com/r/ClaudeCode/comments/1rawjdj/i_gave_claude_17_chess_tools_via_mcp_and_it/
@@ -24,4 +30,3 @@ Review competitors:
 - https://lichess.org/insights/<username>
 - https://gadycosteff.com/cql/index.html
 - https://github.com/philphilphil/blunderbase
-
