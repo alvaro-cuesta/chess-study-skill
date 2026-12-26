@@ -34,6 +34,13 @@
 - README: a picture of the live board
 - Ensure stuff like Lichess login works in Claude Chat
 - Help the SKILL understand if it's running on a persistent or ephemeral environment and behave differently
+- Other affordances for each place where I may be using the skill. They are very different, and some can't use what others can (e.g. the live board's link only opens on the computer where it runs):
+  - Claude Chat
+  - Claude Chat on mobile
+  - Claude Code CLI
+  - Claude Code in VSCode
+  - Claude Code from Claude Chat (e.g. through remote control)
+  - Several of them at the same time, to see and interact with the same conversation: what works in one may not open in another
 
 ---
 
