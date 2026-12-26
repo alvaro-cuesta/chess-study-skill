@@ -21,7 +21,9 @@
 - Local game databases, as another tool for the coach where the files stay (not in chat apps). Never shipped with the skill, and ask before downloading
   - Ajedrez Data - Correspondence (ajedrezdata.com, 1.5 million games, also as PGN; its author offers it for free): what holds up in an opening when both sides have days per move
   - Lumbra's Gigabase (10 million games, free for non-commercial use): only if Lichess's masters database isn't enough
+  - CQLi (cql64.com, a search language for chess games, free): to search them for a pattern, if Python is too slow there
 - A table of all my moves that the coach can question, instead of fixed charts: time spent, clock left, phase, piece, evaluation before and after. Evaluations only exist for the games Lichess analysed, which aren't a random sample
+- Remind the coach in `SKILL.md` that it can search my games for any position or pattern with a few lines of Python, e.g. for other games where a lesson came up. It should say what it searched for: a pattern only finds what it describes
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
 - Render more like Lichess with e.g. marks like "checkmate" and "blunder", etc.
 - Render themes
@@ -47,5 +49,4 @@ Online persistence: my games, notes and preferences should follow me to other co
 
 Review competitors:
 
-- https://gadycosteff.com/cql/index.html
 - https://github.com/philphilphil/blunderbase
