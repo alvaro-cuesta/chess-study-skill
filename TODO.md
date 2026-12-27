@@ -13,6 +13,15 @@
     - What should the opponent play once Lichess has too few games at my level? Stockfish plays too well, and random mistakes to make it weaker don't feel like a person's (maybe Maia-3: `eval_position.py --engine maia3 --elo ...`)
     - See which of the ideas in `COACH.md` work best: waiting after a mistake so that I can take it back, speaking more or less often, going back to an earlier move and playing on from there
   - Maybe an opponent that attacks, to practice defending ("List every check, both sides" is one of my lessons). Patricia didn't attack more than Maia-3 at 1600 (`DEVELOPING.md`). Other ways: the coach picks the sharpest of Stockfish's good moves, or we play on from positions in my games where I was attacked
+  - Analyze my openings over my whole history (tried on 2026-12-27; it worked, but with one-off scripts): where do I score worse or better than expected, and which better moves do I keep missing? What we learned:
+    - Compare each score with what the ratings, the color and the time control predict, not with 50%, and give the margin. Whole ECO volumes showed nothing, while single openings did. With about 100 groups, one or two will stand out by luck
+    - The evaluation after move 10 helps to tell whether the opening itself goes wrong or what comes after it
+    - The most useful part was the list of better moves: check with Stockfish every opening move that I play often and still play, instead of only my bad openings. Some were in openings where I score well (6.e5 in the Scotch), so the scores alone don't show them
+    - It ended in two sections of `lessons.md`, weak openings and moves to learn. Next would be practicing those moves on the live board (see "Practice openings")
+    - `player_games.py stats` can't do any of this. Should it get the expected scores, and should there be a tool for the better moves? Or are a few lines of Python each time enough?
+  - Practice blindfold chess (not tried yet). Some ways: play a game or a few moves only by writing them in the chat, follow a line in my head and say where the pieces end up, or start from a position that I see for a moment
+    - The coach has to keep the real position with a tool, not in its head, and not show it by accident: no diagrams, and links to the board only at the end
+    - The live board can hide the next moves, but not the pieces. Would that help, or is the chat enough?
 - Coaching playbooks, to explore: for each kind of session, which tools help, some ways to run it and what went wrong when we tried it. "Other kinds of coaching" in `COACH.md` is already a short version
   - For: the coach would start from what worked before, and if each one is a separate file, it only reads the one it needs
   - Against: a playbook can turn into a script, and one written before trying the session only says what the coach already knows
