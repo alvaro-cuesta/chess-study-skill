@@ -39,6 +39,8 @@ Notes:
 - Chess.com has no public "game by id" endpoint: the script reads the players and date from
   the site, then finds the PGN in either player's monthly archive. That needs at least one
   player's account to still be open, and the game to be finished.
+- Chess.com event pages (/events/...) can't be downloaded: the error says how to find the same
+  game in Lichess's broadcasts.
 - Errors go to stderr, one line per failed input; the exit code is 1 if any failed, but the
   games that did download are still written.
 """
@@ -277,7 +279,13 @@ def parse_chesscom_path(parts: list[str], raw: str) -> tuple:
         kind = "daily"
     elif "live" in p:
         kind = "live"
-    ident = next((x for x in reversed(p) if x.isdigit()), None)
+    if p and p[0] == "events":
+        raise FetchError("Chess.com event pages can't be downloaded; Lichess broadcasts most big events, so look "
+                         "for the same game there: https://lichess.org/api/broadcast/search?q=<event> gives the "
+                         "tournament's id, /api/broadcast/<tournament id> its rounds, /api/broadcast/-/-/<round id> "
+                         "the games; then fetch https://lichess.org/broadcast/-/-/<round id>/<game id>")
+    # Only right after one of these words: other pages have numbers that aren't game ids.
+    ident = next((x for before, x in zip(p, p[1:]) if before in ("game", "live", "daily") and x.isdigit()), None)
     if ident is None:
         m = re.search(r"[#&?]g=(\d+)", raw)
         ident = m.group(1) if m else None
