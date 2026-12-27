@@ -375,6 +375,18 @@ class Extract(TempDirTest):
         meta = json.loads(Path("games/lichess-game-abcd1234/meta.json").read_text())
         self.assertEqual(meta["orientation"], "black")
 
+    def test_a_lichess_game_that_a_player_left_says_so(self):
+        h = player_games.History("lichess", "Abe")
+        for gid, how in (("abcd1234", "abandoned"), ("efgh5678", "outoftime")):
+            h.append({"id": gid, "game_id": f"lichess-game-{gid}", "site": "lichess", "color": "white", "how": how,
+                      "url": f"https://lichess.org/{gid}", "date": "2026-01-10T10:00:00+00:00",
+                      "file": "games/2026-01.pgn"},
+                     f'[Event "x"]\n[Site "https://lichess.org/{gid}"]\n[Termination "Time forfeit"]\n\n1. e4 1-0')
+        self.assertEqual(run(player_games.main, "extract", "abcd1234", "efgh5678")[0], 0)
+        said = [Path(f"games/lichess-game-{gid}/source.pgn").read_text() for gid in ("abcd1234", "efgh5678")]
+        self.assertIn('[Termination "Abandoned"]', said[0])
+        self.assertIn('[Termination "Time forfeit"]', said[1])
+
 
 if __name__ == "__main__":
     unittest.main()

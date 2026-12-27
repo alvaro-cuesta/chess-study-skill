@@ -191,6 +191,22 @@ class State(BoardTest):
         self.live.play({"moves": "f3 e5 g4 Qh4#"})
         self.assertEqual(self.live.page()["glyphs"], [["e1", "mate", 0]])
 
+    def test_the_end_of_the_game_stays_where_it_was_when_moves_are_added(self):
+        tags = '[Result "0-1"]\n[Termination "Bob won by resignation"]\n'
+        self.game.write_text(PGN.replace("*", "0-1").replace("\n\n", "\n" + tags + "\n", 1), encoding="utf-8")
+
+        def check():
+            page = self.live.page()
+            self.assertEqual((page["glyphs"], page["ended"]), ([["e1", "resign", 0]], "White resigned, 0-1"))
+            self.assertIn("The game ended here: White resigned", self.live.show({})["text"])
+            self.live.play({"moves": "Bc4"})
+            self.assertEqual((self.live.page()["glyphs"], self.live.page()["ended"]), ([], ""))
+
+        self.open(at="end")
+        check()
+        self.live.load({"path": "games/lichess-game-abcd1234/board.pgn", "at": "2b"})  # and when it's opened again
+        check()
+
     def test_hidden_moves_are_not_sent_to_the_page(self):
         self.open(at="1w", hide=True)
         self.assertEqual(self.sans(), ["e4"])

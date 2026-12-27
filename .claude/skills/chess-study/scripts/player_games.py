@@ -90,7 +90,7 @@ from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fetch_game import (DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint, dropped,  # noqa: E402
-                        http_get_json, lichess_token, proxy_denied, save_into)
+                        http_get_json, lichess_token, proxy_denied, save_into, say_abandoned)
 from fetch_user import load_json, my_accounts, parse_user, player_dir, write_json  # noqa: E402
 
 DRAW_CODES = {"agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"}
@@ -742,6 +742,8 @@ def extract(ids: list[str], root: str, into: str) -> int:
             pgn = find_pgns(os.path.join(root, d), [r]).get(r["id"])
             if pgn is None:
                 continue
+            if r["site"] == "lichess" and r.get("how") == "abandoned":
+                pgn = say_abandoned(pgn)
             # Orient the board to the player whose history this is.
             folder = save_into(into, r["game_id"], pgn, f"history:{d}", r["url"].removesuffix("/black"),
                                orientation=r["color"])

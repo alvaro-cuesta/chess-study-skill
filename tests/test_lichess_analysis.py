@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest import mock
 
@@ -16,8 +17,8 @@ class Wait(unittest.TestCase):
             urls.append(url)
             if url in urls[:-1]:
                 raise AssertionError(f"cached: {url}")
-            if "x-chess-pgn" in kw["accept"]:
-                return '[Site "https://lichess.org/abcd1234"]\n\n1. e4 *'
+            if "pgnInJson" in url:
+                return json.dumps({"pgn": '[Site "https://lichess.org/abcd1234"]\n\n1. e4 *'})
             return '{"analysis": [1]}' if len(urls) > 3 else "{}"
 
         with mock.patch("lichess_analysis.time.sleep"), \

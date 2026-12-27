@@ -5,7 +5,8 @@ Positions come from a FEN, or from a PGN at chosen moves. Arrows and marked
 squares can be added on the command line, or per diagram via a JSON spec.
 The last move and checks are highlighted. Arrows and circles already in the PGN ([%cal] /
 [%csl], e.g. from Lichess studies) are drawn automatically, and so are the signs of its moves
-(such as ?? from analyse_game.py), checkmate and stalemate.
+(such as ?? from analyse_game.py), checkmate, stalemate and, after a game's last move, how the
+game ended (resigned, out of time, left, draw). To leave that out, use the position's FEN.
 
 Move selectors (--at):
   start          initial position
@@ -164,6 +165,7 @@ class Diagram:
     show: set = field(default_factory=set)       # names in SHOW
     players: dict = field(default_factory=dict)  # by colour: (title, name, rating)
     clocks: dict = field(default_factory=dict)   # by colour, as text
+    ending: Ending | None = None
     moves: list = field(default_factory=list)    # (number, colour, SAN, signs, from the game)
 
 
@@ -237,10 +239,49 @@ def moved_square(board: chess.Board, move: chess.Move) -> int:
     return move.to_square if board.piece_at(move.to_square) else board.king(not board.turn)
 
 
-def ending(board: chess.Board) -> tuple[str, int] | None:
-    """Chessground's name for how the position ends the game, and the king it's about."""
-    name = "mate" if board.is_checkmate() else "stalemate" if board.is_stalemate() else None
-    return (name, board.king(board.turn)) if name else None
+@dataclass
+class Ending:
+    name: str     # Chessground's
+    text: str
+    kings: list   # their squares: the loser's, or both after a draw
+
+
+def ending(board: chess.Board, node: chess.pgn.GameNode | None = None) -> Ending | None:
+    """How the game ended here: from the position, or from the PGN's tags after the game's last move."""
+    if board.is_checkmate():
+        return Ending("mate", "Checkmate", [board.king(board.turn)])
+    both = [k for k in (board.king(chess.WHITE), board.king(chess.BLACK)) if k is not None]
+    if board.is_stalemate():
+        return Ending("stalemate", "Stalemate", both)
+    if node is None or not is_game_end(node):
+        return None
+    h = node.game().headers
+    result, how = h.get("Result"), h.get("Termination", "").lower()
+    if result == "1/2-1/2":
+        reason = re.search(r"drawn (by .+)", how)  # Chess.com
+        return Ending("draw", f"Draw {reason.group(1)}" if reason else "Draw", both)
+    if result not in ("1-0", "0-1"):
+        return None
+    loser = result == "0-1"
+    if "resign" in how or how == "normal" and re.search(r"lichess\.org/(game/)?\w{8}$", h.get("Site", "")):
+        name, text = "resign", "resigned"  # Lichess's games only say "Normal"
+    elif how == "time forfeit" or "on time" in how:
+        name, text = "outoftime", "lost on time"
+    elif "abandoned" in how:
+        name, text = "abandoned", "left the game"
+    else:
+        name, text = "unknown", "lost"
+    return Ending(name, f"{'White' if loser else 'Black'} {text}", [k for k in both if board.color_at(k) == loser])
+
+
+def is_game_end(node: chess.pgn.GameNode) -> bool:
+    """Whether this is where the game ended. PlyCount says it when more moves were added after it."""
+    if not node.is_mainline():
+        return False
+    count = node.game().headers.get("PlyCount", "")
+    if not count.isdecimal():
+        return node.is_end()
+    return int(count) == node.ply() - node.game().ply()
 
 
 def split_list(values) -> list[str]:
@@ -335,6 +376,7 @@ def diagram_from_node(node: chess.pgn.GameNode) -> Diagram:
     d.arrows = list(node.arrows())
     d.icons = node_icons(node)
     d.comment = clean_comment(node)
+    d.ending = ending(d.board, node)
     add_game_info(d, node)
     return d
 
@@ -345,7 +387,7 @@ def diagram_from_fen(fen: str) -> Diagram:
     except ValueError as e:
         raise RenderError(f"bad FEN: {e}") from None
     side = "White" if board.turn else "Black"
-    return Diagram(board=board, title=f"{side} to move")
+    return Diagram(board=board, title=f"{side} to move", ending=ending(board))
 
 
 def play_from(d: Diagram, line: str) -> Diagram:
@@ -358,7 +400,7 @@ def play_from(d: Diagram, line: str) -> Diagram:
             moves.append((before.fullmove_number, before.turn, before.san(move), "", False))
         before.push(move)
     return Diagram(board=board, lastmove=board.move_stack[-1] if board.move_stack else None,
-                   players=d.players, moves=moves,
+                   players=d.players, moves=moves, ending=ending(board),
                    title=f"{d.title}, then {' '.join(line.replace(',', ' ').split())}")
 
 
@@ -411,14 +453,13 @@ def glyph(name: str) -> tuple[str, str]:
     return found.group(1), found.group(2)
 
 
-def glyphs(board: chess.Board, move: chess.Move | None, signs: list, icons: list) -> list[tuple[int, str, int]]:
+def glyphs(board: chess.Board, move: chess.Move | None, signs: list, icons: list,
+           end: Ending | None) -> list[tuple[int, str, int]]:
     """What to draw: square, Chessground's name, and place. As on Lichess, the first one goes in the
     top right corner of the square, and the others next to it, to the left."""
-    items = [(moved_square(board, move), SYMBOLS.get(s, s)) for s in signs] if move else []
+    items = [(king, end.name) for king in end.kings] if end else []
+    items += [(moved_square(board, move), SYMBOLS.get(s, s)) for s in signs] if move else []
     items += [(square, ICONS[name]) for square, name in icons]
-    end = ending(board)
-    if end:
-        items.append((end[1], end[0]))
     places: dict[int, int] = {}
     out = []
     for square, name in items:
@@ -431,7 +472,7 @@ def glyphs(board: chess.Board, move: chess.Move | None, signs: list, icons: list
 def glyphs_svg(d: Diagram, orientation: bool, margin: float) -> str:
     side = chess.svg.SQUARE_SIZE
     out = []
-    for square, name, place in glyphs(d.board, d.lastmove, d.signs, d.icons):
+    for square, name, place in glyphs(d.board, d.lastmove, d.signs, d.icons, d.ending):
         file, rank = chess.square_file(square), chess.square_rank(square)
         x = margin + side * (file if orientation else 7 - file)
         y = margin + side * (7 - rank if orientation else rank)
@@ -709,10 +750,8 @@ def card_html(d: Diagram, orientation: bool, coords: bool) -> str:
         stats.append(f"Clock <b>{e(d.clock)}</b>")
     side = "White" if d.board.turn else "Black"
     stats.append(f"{side} to move")
-    if d.board.is_checkmate():
-        stats.append("<b>Checkmate</b>")
-    elif d.board.is_stalemate():
-        stats.append("<b>Stalemate</b>")
+    if d.ending:
+        stats.append(f"<b>{e(d.ending.text)}</b>")
     note = f'<p class="note">{e(d.note)}</p>' if d.note else ""
     comment = f'<p class="comment">{e(d.comment)}</p>' if d.comment else ""
     fen = d.board.fen()
