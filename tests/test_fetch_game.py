@@ -93,9 +93,15 @@ class ParseRef(unittest.TestCase):
         for raw in ("https://lichess.org/analysis/standard/8/8/8/8/8/4k3/4p3/4K3_w_-_-_0_1",
                     "https://lichess.org/analysis/pgn/e4?color=black", "https://lichess.org/training/pin",
                     "https://lichess.org/@/someone", "https://lichess.org", "https://example.com/abcd1234",
-                    "https://www.chess.com/member/someone", "not a game", "lichess:123"):
+                    "https://www.chess.com/member/someone", "https://www.chess.com/games/view/123",
+                    "not a game", "lichess:123"):
             with self.subTest(raw), self.assertRaises(fetch_game.FetchError):
                 fetch_game.parse_ref(raw)
+
+    def test_chesscom_event_links_point_to_the_lichess_broadcast(self):
+        # The round number was taken for a game id: "04" was looked up as live game 4.
+        with self.assertRaisesRegex(fetch_game.FetchError, "lichess.org/api/broadcast/search"):
+            fetch_game.parse_ref("https://www.chess.com/events/2026-some-open/04/Doe_Zoe-Roe_Abe")
 
 
 PGN = '[White "Zoe"]\n[Black "Abe"]\n\n1. e4 {[%eval 0.2]} *'
