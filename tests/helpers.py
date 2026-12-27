@@ -44,11 +44,11 @@ FAKE_ENGINE = Path(__file__).with_name("fake_engine.py")
 
 
 @contextlib.contextmanager
-def fake_stockfish():
-    """The tools start fake_engine.py instead of Stockfish, and never ask Lichess's cloud."""
+def fake_engines():
+    """The tools start fake_engine.py instead of any engine, and never ask Lichess's cloud."""
     import chess.engine
     real = chess.engine.SimpleEngine.popen_uci
-    with mock.patch("install_stockfish.find_stockfish", return_value="stockfish"), \
+    with mock.patch("install_engine.engine_command", side_effect=lambda name: [name]), \
             mock.patch("chess.engine.SimpleEngine.popen_uci",
                        lambda command, **kw: real([sys.executable, str(FAKE_ENGINE)], **kw)), \
             mock.patch("chesskit.syzygy_path", return_value=None), \

@@ -3,7 +3,7 @@ import json
 import unittest
 from pathlib import Path
 
-from helpers import TempDirTest, fake_stockfish, run
+from helpers import TempDirTest, fake_engines, run
 import analyze_game
 import chess
 import chess.engine
@@ -35,10 +35,10 @@ class Report(unittest.TestCase):
 
 
 class WholeGame(TempDirTest):
-    def analyze(self, *args):
+    def analyze(self, *args, engine=("--engine", "stockfish")):
         Path("g.pgn").write_text('[White "A"]\n[Black "B"]\n\n1. f3 { a note } e5 2. g4 Qh4# 0-1\n')
-        with fake_stockfish():
-            return run(analyze_game.main, "g.pgn", "--depth", 1, "--workers", 2, *args)
+        with fake_engines():
+            return run(analyze_game.main, "g.pgn", "--depth", 1, "--workers", 2, *engine, *args)
 
     def test_report_annotated_pgn_and_json(self):
         code, out, err = self.analyze("--all", "-o", "out/a.pgn", "--json", "out/a.json")
@@ -58,9 +58,11 @@ class WholeGame(TempDirTest):
         self.assertIn("(Black only)", out)
 
     def test_errors_come_before_the_analysis(self):
-        for args in (["--verify", "--engine", "nobody"], ["--side", "me"], ["--game", "2"]):
+        some = ["--engine", "stockfish"]
+        for args in (["--verify", "--server", "nobody"], ["--engine", "maia3"], [*some, "--side", "me"],
+                     [*some, "--game", "2"], []):
             with self.subTest(args):
-                code, _, err = self.analyze(*args)
+                code, _, err = self.analyze(*args, engine=())
                 self.assertEqual(code, 1)
                 self.assertIn("error: ", err)
                 self.assertNotIn("analyzed", err)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pass a UCI conversation between stdin/stdout and a named engine_server.py engine.
 
-python-chess starts this like an engine executable (chesskit.open_engine(server=NAME)),
+python-chess starts this like an engine executable (chesskit.open_engine(..., server=NAME)),
 so tools talk to the running engine without changes. Not meant to be run by hand.
 """
 

@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
-"""Evaluate one position with the local Stockfish: top lines, or specific candidate moves.
+"""Evaluate one position with an engine: top lines, or specific candidate moves. Or see what a
+player of some rating would play in it.
 
 Use it to check an idea before writing it down: "is 24. Qh5 really winning?",
 "what happens after 18... Ne7 19. Qf3?", "which of these three moves is best?".
 
 Examples:
-  eval_position.py --fen "<FEN>"                          # top 3 lines, 5 seconds
-  eval_position.py game.pgn --at 23b --multipv 5
-  eval_position.py game.pgn --at 23b --moves "Qh5,Nf3,d4"  # compare candidate moves
-  eval_position.py game.pgn --at 23b --line "Qh5 g6"       # play a line first, then evaluate
-  eval_position.py game.pgn --at 23b --movetime 15 --json   # think longer
-  eval_position.py game.pgn --at 23b --depth 20
-  eval_position.py game.pgn --at 11b --compare "O-O,O-O-O" --then "c6 f4"   # like with like
+  eval_position.py --fen "<FEN>" --engine stockfish                   # top 3 lines, 5 seconds
+  eval_position.py game.pgn --at 23b --engine stockfish --multipv 5
+  eval_position.py game.pgn --at 23b --engine stockfish --moves "Qh5,Nf3,d4"  # compare candidate moves
+  eval_position.py game.pgn --at 23b --engine stockfish --line "Qh5 g6"  # play a line first, then evaluate
+  eval_position.py game.pgn --at 23b --engine stockfish --movetime 15 --json   # think longer
+  eval_position.py game.pgn --at 23b --engine stockfish --depth 20
+  eval_position.py game.pgn --at 11b --engine stockfish --compare "O-O,O-O-O" --then "c6 f4"  # like with like
+
+  eval_position.py game.pgn --at 23w --engine lc0                    # how does it judge this one?
+  eval_position.py game.pgn --at 14b --engine maia3 --elo 700,1500   # what would people play?
+  eval_position.py game.pgn --at 14b --engine maia3 --elo 1500 --moves Nf6   # how likely is this move?
+  eval_position.py --fen "<FEN>" --engine maia3 --elo 1500           # a reply in a game with the user
 
 Scores are shown from White's point of view (like Lichess) and as win% for the
 side to move.
@@ -19,15 +25,34 @@ side to move.
 --compare plays each candidate, then the same follow-up (--then), and evaluates both
 points, so candidates are compared like with like rather than each by its own best line.
 
+--engine says which engine; there is no default. Choose by the question: install_engine.py --help
+says what each is good at.
+- Each has its own scale for evals: between engines, compare the moves, not the numbers.
+- Before you teach a move or a claim, check it with the strongest, stockfish.
+
+--elo asks what a player of that rating would play, or several: 1100,1500,1900.
+- maia3 needs it, because its whole answer depends on whose moves you ask about. Its ratings are
+  Lichess's, from 600 to 2600: a Chess.com rating isn't the same number. It shows the likely
+  moves with their chances, and draws one at random with those chances, as if a person had moved:
+  ask again and it can be another one. A rating's likeliest move is stronger than a player of
+  that rating: it is what most of them agree on. It sees the moves before the position too: give
+  it the PGN if you can, not a FEN.
+- The rest play at full strength without it. With stockfish, it lowers that: "would play" is its
+  move at that strength, and the lines above it are what it sees. The rating is on the engine's
+  own scale, only roughly like a person's, and an engine that is made weaker still doesn't err
+  like one. lc0 can't be limited.
+- So the same rating isn't the same strength in two engines: in quick games, Stockfish at 1600
+  was clearly stronger than maia3 at 1600.
+
 Notes:
 - Each line gives the eval, the win%, the depth and the moves in SAN.
-- Several lines cost depth: Stockfish measured 3 lines as clearly weaker than 1 in the same
-  time. When the question is only "what's the best move or eval here?", use --multipv 1.
+- Several lines cost depth: Stockfish's authors measured 3 lines as clearly weaker than 1 in
+  the same time. When the question is only "what's the best move or eval here?", use --multipv 1.
 - --moves takes even bad moves the engine wouldn't list.
-- Also shows Lichess's cloud eval when it has one for the position: a cached deep
-  evaluation (often depth 40-70) that exists mostly for opening and other popular
-  positions; nothing once a game leaves well-trodden lines. It needs lichess.org, and it
-  isn't asked with --moves.
+- With stockfish, also shows Lichess's cloud eval (Stockfish's too) when it has one for the
+  position: a cached deep evaluation (often depth 40-70) that exists mostly for opening and
+  other popular positions; nothing once a game leaves well-trodden lines. It needs lichess.org,
+  and it isn't asked with --moves.
 - Names the opening (see inspect_position.py --help).
 - With --compare, it says where the follow-up stops being legal for a candidate.
 """
@@ -37,27 +62,119 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import random
 import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from chesskit import (ChessError, add_engine_args, add_position_args,  # noqa: E402
-                      cloud_eval, engine_limit, engine_name, fmt_pov, limit_desc, line_san, open_engine,
+from chesskit import (ChessError, add_engine_args, add_position_args, chosen_engine,  # noqa: E402
+                      cloud_eval, engine_limit, engine_name, fmt_pov, limit_desc, limit_strength, line_san, open_engine,
                       opening_name, parse_move, resolve_position, win_percent)
 
 import chess  # noqa: E402
 import chess.engine  # noqa: E402
 
 
-def compare(opts) -> int:
+MAIA3_RATINGS = (600, 2600)  # what its authors use: outside, it answers all the same, but it means little
+MAIA3_MOVES = 20  # the most moves that Maia-3 gives chances for
+POLICY = re.compile(r"policy ([a-h][1-8][a-h][1-8][qrbn]?) ([\d.]+)$")  # what maia3_uci.py adds for each move
+
+
+def moves_of(board: chess.Board, text: str) -> list[chess.Move]:
+    return [parse_move(board, t) for t in re.split(r"[,\s]+", text.strip()) if t]
+
+
+def ratings(text: str) -> list[int]:
+    return [int(x) for x in text.split(",")]
+
+
+def _people(engine, board: chess.Board, only: list[chess.Move] | None, count: int) -> dict:
+    """Maia-3: the chances of the likely moves (or of `only`), and one drawn with them."""
+    texts = []
+    with engine.analysis(board, chess.engine.Limit(nodes=1),
+                         multipv=min(MAIA3_MOVES, board.legal_moves.count())) as analysis:
+        for info in analysis:
+            texts.append(info.get("string", ""))
+    chances = {board.parse_uci(m[1]): float(m[2]) for m in map(POLICY.match, texts) if m}
+    if not chances:
+        raise ChessError("maia3 gave no chances for the moves")
+    ordered = sorted(chances, key=lambda m: -chances[m])
+    shown = only or ordered[:max(count, 5)]
+    played = random.choices(ordered, [chances[m] + 1e-9 for m in ordered])[0]
+    return {"moves": [{"move": board.san(m), "uci": m.uci(),
+                       "chance": round(chances[m], 4) if m in chances else None} for m in shown],
+            "others": round(max(0.0, 1 - sum(chances.get(m, 0) for m in shown)), 4),
+            "least_shown": round(chances[ordered[-1]], 4), "plays": board.san(played)}
+
+
+def _limited(engine, board: chess.Board, limit, only: list[chess.Move] | None, opts) -> dict:
+    """An engine at some strength: the lines it sees, and the move it plays."""
+    count = min(len(only) if only else opts.multipv, board.legal_moves.count())
+    with engine.analysis(board, limit, multipv=count, root_moves=only) as analysis:
+        best = analysis.wait().move
+        infos = analysis.multipv
+    return {"lines": [{"move": board.san(i["pv"][0]), "uci": i["pv"][0].uci(), "eval": fmt_pov(i["score"]),
+                       "depth": i.get("depth"), "line": line_san(board, i["pv"], opts.pv_length)}
+                      for i in infos if i.get("pv") and "score" in i],
+            "plays": board.san(best) if best else None}
+
+
+def _game_over(board: chess.Board) -> bool:
+    """Say so if there is nothing left to ask an engine."""
+    if outcome := board.outcome():
+        print(f"game over: {outcome.termination.name.lower()}, result {outcome.result()}")
+    return bool(outcome)
+
+
+def play_like(opts, kind: str) -> int:
+    """--elo: what a player of each rating would play."""
+    board, _, _ = resolve_position(opts)
+    if _game_over(board):
+        return 0
+    only = moves_of(board, opts.moves) if opts.moves else None
+    limit = engine_limit(opts)
+    answers = []
+    engine = open_engine(kind, opts.threads, opts.hash, opts.server, limit.time)
+    try:
+        name = "Maia-3" if kind == "maia3" else engine_name(engine)
+        for elo in opts.elo:
+            how = limit_strength(engine, kind, elo)
+            answers.append({"elo": elo, "strength": how,
+                            **(_people(engine, board, only, opts.multipv) if kind == "maia3"
+                               else _limited(engine, board, limit, only, opts))})
+    finally:
+        engine.quit()
+
+    sys.stdout.reconfigure(encoding="utf-8")
+    searched = "" if kind == "maia3" else f", {limit_desc(limit)}"
+    if opts.json:
+        print(json.dumps({"fen": board.fen(), "engine": name + searched, "answers": answers},
+                         indent=2, ensure_ascii=False))
+        return 0
+    print(f"FEN: {board.fen()}\n{'White' if board.turn else 'Black'} to move. {name}{searched}."
+          + ("" if kind == "maia3" else " Evals from White's point of view."))
+    for a in answers:
+        print(f"\n{a['strength'].capitalize()}:")
+        for m in a.get("moves", []):
+            print(f"  {m['chance']:6.1%}  {m['move']}" if m["chance"] is not None
+                  else f"  under {a['least_shown']:.1%}  {m['move']}")
+        if a.get("others"):
+            print(f"  {a['others']:6.1%}  other moves")
+        for i, l in enumerate(a.get("lines", []), 1):
+            print(f"{i}. {l['move']:8} {l['eval']:>6}  (d{l['depth']})  {l['line']}")
+        print(f"  would play: {a['plays']}" + (" (drawn at random with these chances)" if kind == "maia3" else ""))
+    return 0
+
+
+def compare(opts, kind: str) -> int:
     """--compare: each candidate, then the same follow-up, evaluated at both points."""
     try:
         board, _, _ = resolve_position(opts)
-        cands = [parse_move(board, t) for t in re.split(r"[,\s]+", opts.compare.strip()) if t]
+        cands = moves_of(board, opts.compare)
         then = [t for t in re.split(r"[,\s]+", (opts.then or "").strip())
                 if t and not re.fullmatch(r"\d+\.+", t)]
         limit = engine_limit(opts)
-        engine = open_engine(opts.threads, opts.hash, opts.engine, limit.time)
+        engine = open_engine(kind, opts.threads, opts.hash, opts.server, limit.time)
         rows = []
         try:
             name = engine_name(engine)
@@ -118,7 +235,7 @@ def _eval_at(engine, b: chess.Board, limit, pv_length: int) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Evaluate a position with Stockfish.",
+        description="Evaluate a position with a local engine.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__.split("\n", 1)[1].strip(),
     )
@@ -127,6 +244,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--multipv", type=int, default=3, help="number of lines (default 3)")
     ap.add_argument("--moves", help="only consider these moves (SAN or UCI, comma separated)")
     ap.add_argument("--pv-length", type=int, default=12, help="moves shown per line (default 12)")
+    ap.add_argument("--elo", type=ratings, metavar="RATING",
+                    help="what a player of this rating would play, or of several: 1100,1500,1900 (maia3 needs it; the "
+                         "rest play at full strength without it)")
     ap.add_argument("--compare", metavar="MOVES",
                     help="candidate moves (comma separated) to compare with the same follow-up")
     ap.add_argument("--then", metavar="LINE",
@@ -137,23 +257,33 @@ def main(argv: list[str] | None = None) -> int:
     opts = ap.parse_args(argv)
     if opts.then and not opts.compare:
         ap.error("--then needs --compare")
+    try:
+        kind = chosen_engine(opts)
+        if opts.compare and (opts.elo or kind == "maia3"):
+            raise ChessError("--compare is for evals: it doesn't go with --elo or maia3")
+        if kind == "maia3" and not opts.elo:
+            raise ChessError("maia3 needs --elo: whose moves do you want to know? Give a Lichess rating, "
+                             "or several: 1100,1500,1900")
+        if kind == "maia3" and not MAIA3_RATINGS[0] <= min(opts.elo) <= max(opts.elo) <= MAIA3_RATINGS[1]:
+            raise ChessError("maia3 is made for Lichess ratings from {} to {}".format(*MAIA3_RATINGS))
+        if opts.elo:
+            return play_like(opts, kind)
+    except (ChessError, chess.engine.EngineError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
     if opts.compare:
-        return compare(opts)
+        return compare(opts, kind)
 
     try:
         board, node, game = resolve_position(opts)
-        if board.is_game_over():
-            outcome = board.outcome()
-            print(f"game over: {outcome.termination.name.lower()}, result {outcome.result()}")
+        if _game_over(board):
             return 0
-        root_moves = None
-        if opts.moves:
-            root_moves = [parse_move(board, t) for t in re.split(r"[,\s]+", opts.moves.strip()) if t]
+        root_moves = moves_of(board, opts.moves) if opts.moves else None
         multipv = len(root_moves) if root_moves else opts.multipv
         multipv = min(multipv, board.legal_moves.count())
 
         limit = engine_limit(opts)
-        engine = open_engine(opts.threads, opts.hash, opts.engine, limit.time)
+        engine = open_engine(kind, opts.threads, opts.hash, opts.server, limit.time)
         try:
             infos = engine.analyse(board, limit, multipv=multipv, root_moves=root_moves)
             name = engine_name(engine)
@@ -179,7 +309,7 @@ def main(argv: list[str] | None = None) -> int:
         })
 
     # Lichess's cached deep evaluation (popular positions only), next to the local search.
-    cloud = None if (opts.no_cloud or root_moves) else cloud_eval(board, min(opts.multipv, 5))
+    cloud = None if (opts.no_cloud or root_moves or kind != "stockfish") else cloud_eval(board, min(opts.multipv, 5))
     cloud_lines = [{"move": board.san(c["pv"][0]), "uci": c["pv"][0].uci(), "eval": fmt_pov(c["score"]),
                     "win_side_to_move": round(win_percent(c["score"].pov(board.turn)), 1),
                     "depth": c["depth"], "line": line_san(board, c["pv"], opts.pv_length)}

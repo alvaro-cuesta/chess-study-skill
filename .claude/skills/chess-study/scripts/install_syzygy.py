@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Download Syzygy endgame tablebases for the local Stockfish (optional).
+"""Download Syzygy endgame tablebases for the local engines that can read them (optional).
 
-With them, Stockfish knows the exact result of every position with 5 pieces or fewer
+With them, an engine knows the exact result of every position with 5 pieces or fewer
 that its search reaches, so it judges simplifications into such endgames correctly.
 tablebase.py reads them too, for positions with 5 pieces or fewer, offline (it asks
 Lichess for more).
 
 Downloads the 3-4-5 piece WDL tables (win/draw/loss, 145 files, about 400 MB) from
 tablebase.lichess.org into .engines/syzygy/ under the current directory; --dtz adds the
-DTZ tables (about 590 MB more), which Stockfish only uses for the position it is
+DTZ tables (about 590 MB more), which an engine only uses for the position it is
 asked about. The engine tools find them through .engines/syzygy/syzygy.json.
 Interrupted downloads resume: files already complete are skipped. Standard library only.
 
@@ -65,7 +65,7 @@ def _manifest(dest: Path = DEFAULT_DEST) -> dict:
 
 
 def find_syzygy(dest: Path | str = DEFAULT_DEST) -> str | None:
-    """Absolute path of the installed tables, for Stockfish's SyzygyPath, or None."""
+    """Absolute path of the installed tables, for the engine's SyzygyPath, or None."""
     dest = Path(dest)
     info = _manifest(dest)
     path = dest / info.get("path", TABLES)
@@ -155,7 +155,7 @@ def install(dest: Path, dtz: bool) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Download Syzygy endgame tablebases for the local Stockfish (optional).",
+        description="Download Syzygy endgame tablebases for the local engines (optional).",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__.split("\n", 1)[1].strip(),
     )

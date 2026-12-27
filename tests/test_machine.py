@@ -7,6 +7,7 @@ from unittest import mock
 
 from helpers import TempDirTest
 import chesskit
+import install_engine
 import machine
 
 
@@ -50,14 +51,14 @@ class Settings(TempDirTest):
     def setUp(self):
         super().setUp()
         for name, value in (("available_cpus", lambda: 8), ("free_memory_mb", lambda: self.free),
-                            ("installed_engine", lambda: {"tag": "sf_1"}), ("_note", lambda text: None)):
+                            ("installed_engine", lambda kind: {"tag": {"stockfish": "sf_1"}.get(kind, "1")}), ("_note", lambda text: None)):
             p = mock.patch(f"chesskit.{name}", value)
             p.start()
             self.addCleanup(p.stop)
         self.free = 16000
 
     def test_all_cpus_but_one(self):
-        s = chesskit.engine_settings()
+        s = chesskit.engine_settings("stockfish")
         self.assertEqual((s["analysis_workers"], s["analysis_threads"], s["single_threads"]), (7, 1, 7))
 
     def test_a_benchmark_counts_only_for_the_same_engine_and_cpu(self):
@@ -68,18 +69,28 @@ class Settings(TempDirTest):
                                     ({"single": None}, False)):
             with self.subTest(change):
                 chesskit.MACHINE_FILE.write_text(json.dumps({**bench, **change}))
-                s = chesskit.engine_settings()
+                s = chesskit.engine_settings("stockfish")
                 self.assertEqual((s["benchmarked"], s["single_threads"]), (benchmarked, 4 if benchmarked else 7))
 
+    def test_a_benchmark_of_one_engine_is_not_used_for_the_rest(self):
+        Path("knowledge").mkdir()
+        chesskit.MACHINE_FILE.write_text(json.dumps(
+            {"engine_tag": "sf_1", "logical_cpus": 8, "analysis": {"workers": 3, "threads": 2},
+             "single": {"threads": 4, "hash_mb_per_second": 10}}))
+        with mock.patch("chesskit._note") as note:
+            used = {k: chesskit.engine_settings(k)["benchmarked"] for k in install_engine.ENGINES}
+        self.assertEqual(used, {"stockfish": True, "lc0": False, "maia3": False})
+        self.assertFalse(note.called)  # nothing is wrong with the file: it's just another engine's
+
     def test_hash_grows_with_the_search_and_shrinks_with_the_memory(self):
-        self.assertEqual(chesskit.hash_size(1), chesskit.ANALYSIS_HASH)
-        self.assertEqual(chesskit.hash_size(7, 5), 256)
-        self.assertEqual(chesskit.hash_size(7, 15), 512)
+        self.assertEqual(chesskit.hash_size("stockfish", 1), chesskit.ANALYSIS_HASH)
+        self.assertEqual(chesskit.hash_size("stockfish", 7, 5), 256)
+        self.assertEqual(chesskit.hash_size("stockfish", 7, 15), 512)
         self.free = 700
-        self.assertEqual(chesskit.hash_size(7, 15), 128)
+        self.assertEqual(chesskit.hash_size("stockfish", 7, 15), 128)
         self.free = 10
-        self.assertEqual(chesskit.hash_size(7, 15), chesskit.MIN_HASH)
-        self.assertEqual(chesskit.engine_settings()["analysis_workers"], 1)
+        self.assertEqual(chesskit.hash_size("stockfish", 7, 15), chesskit.MIN_HASH)
+        self.assertEqual(chesskit.engine_settings("stockfish")["analysis_workers"], 1)
 
 
 if __name__ == "__main__":

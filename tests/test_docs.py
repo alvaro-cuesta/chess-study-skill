@@ -6,9 +6,10 @@ import sys
 import unittest
 
 from helpers import SCRIPTS, run
+from install_engine import ENGINES
 
 SKILL = SCRIPTS.parent
-MODULES = {"chesskit", "machine", "engine_relay"}  # not run by hand
+MODULES = {"chesskit", "machine", "engine_relay", "maia3_uci"}  # not run by hand
 TOOLS = sorted(p.stem for p in SCRIPTS.glob("*.py") if p.stem not in MODULES)
 SUBCOMMANDS = {"player_games": ["sync", "stats", "list", "extract"], "lessons": ["list", "add", "new", "recount"],
                "engine_server": ["start", "stop", "clear", "list"],
@@ -64,6 +65,18 @@ class Docs(unittest.TestCase):
                     for option in OPTION.findall(rest):
                         with self.subTest(name, command=tool + rest):
                             self.assertIn(option, self.options[tool])
+
+    def test_examples_name_the_engine(self):
+        """No tool has a default engine, so an example without one would fail."""
+        for name in TOOLS:
+            for line in re.findall(r"^  (\w+\.py .*)$", sys.modules[name].__doc__.replace("\\\n", " "), re.M):
+                with self.subTest(name, example=line):
+                    if re.match(r"(eval_position|analyze_game|benchmark_engine)\.py|engine_server\.py start", line):
+                        self.assertRegex(line, r"--(engine|server|show)\b")
+                    if "--engine maia3" in line:
+                        self.assertIn("--elo", line)
+                    if line.startswith("install_engine.py"):
+                        self.assertRegex(line, rf"--list|\b({'|'.join(ENGINES)})\b")
 
     def test_every_option_mentioned_exists_somewhere(self):
         for name, text in DOCS.items():

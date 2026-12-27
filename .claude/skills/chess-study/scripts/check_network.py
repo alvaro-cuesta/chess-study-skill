@@ -37,7 +37,13 @@ PROBES = {
     "api.chess.com": "https://api.chess.com/pub/player/hikaru",
     "api.github.com": "https://api.github.com/repos/official-stockfish/Stockfish/releases/latest",
     "github.com": "https://github.com/official-stockfish/Stockfish",
+    "codeload.github.com": "https://codeload.github.com/CSSLab/maia3/zip/HEAD",
     "release-assets.githubusercontent.com": "https://release-assets.githubusercontent.com/",
+    "raw.githubusercontent.com": "https://raw.githubusercontent.com/CallOn84/LeelaNets/HEAD/README.md",
+    "storage.lczero.org": "https://storage.lczero.org/",
+    "huggingface.co": "https://huggingface.co/api/models/UofTCSSLab/Maia3-5M",
+    "us.aws.cdn.hf.co": "https://us.aws.cdn.hf.co/",
+    "download.pytorch.org": "https://download.pytorch.org/whl/cpu/torch/",
     "pypi.org": "https://pypi.org/simple/chess/",
     "files.pythonhosted.org": "https://files.pythonhosted.org/",
 }
@@ -46,11 +52,17 @@ FEATURES = {
     "lichess": ("Lichess games, studies, broadcasts, players, histories, server analysis, cloud evals",
                 ["lichess.org"]),
     "explorer": ("Opening explorer (explorer.py)", ["explorer.lichess.org"]),
-    "tablebase": ("Endgame tablebase (tablebase.py), and downloading tables for Stockfish "
+    "tablebase": ("Endgame tablebase (tablebase.py), and downloading endgame tables "
                   "(install_syzygy.py)", ["tablebase.lichess.org"]),
     "chesscom": ("Chess.com games, players and histories", ["www.chess.com", "api.chess.com"]),
-    "stockfish": ("Installing / updating Stockfish (install_stockfish.py)",
+    "stockfish": ("Installing Stockfish (install_engine.py stockfish)",
                   ["api.github.com", "github.com", "release-assets.githubusercontent.com"]),
+    "maia3": ("Installing Maia-3 (install_engine.py maia3)",
+              ["github.com", "codeload.github.com", "huggingface.co", "us.aws.cdn.hf.co", "download.pytorch.org",
+               "pypi.org", "files.pythonhosted.org"]),
+    "lc0": ("Installing Leela (install_engine.py lc0)",
+            ["api.github.com", "github.com", "release-assets.githubusercontent.com",
+             "storage.lczero.org", "raw.githubusercontent.com"]),
     "python-chess": ("Installing python-chess with pip (only if it's missing)",
                      ["pypi.org", "files.pythonhosted.org"]),
 }

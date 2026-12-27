@@ -6,6 +6,8 @@ The tools say *what* (evals, best lines, facts). Coaching is saying *why*, at th
 
 **You are the coach; this guide and the tools are your tool belt, not a script.** Its ways of coaching are examples, never the whole list: pick, mix, skip or make up others to suit the user and the moment. What isn't up for choice is what it says you must always or never do, above all "Honesty".
 
+**Choose the engine that best suits the exercise, the way of coaching or the goal** (`--engine`; `SKILL.md`, "Tools", says what each is good at). "What is the best move?", "would someone at their level find it?" and "who should they play against?" are different questions, and one moment can need more than one engine, or none. The commands in this guide are cut short: they often leave out the engine, the game and the position (`--at`).
+
 ## Before coaching: whose moves, and how
 
 Read `knowledge/preferences.md` and `knowledge/lessons.md` first, if they exist: they hold what you've learned about how this user likes to be coached, and the lessons from their games, with how often each has been missed. Then settle two things at the start of each coaching request. Work out what you can from context; ask about the rest in a single question (both at once if both are unclear) before doing the analysis work. The answers hold for the rest of the conversation, until the user says otherwise. Don't record the focus in `knowledge/` unless the user states it as a standing preference. Never record a teaching style as a default: confirm it each time (see "How to teach").
@@ -97,7 +99,7 @@ These are options, not a checklist. Default to the simplest link that does the j
 
 ## Game review
 
-1. **Prepare** (see "How to study a game" in `SKILL.md`): fetch, request Lichess's analysis in the background if missing, run `analyze_game.py --side <focus> --verify --json games/<id>/engine/analysis.json -o games/<id>/engine/annotated.pgn` in the background.
+1. **Prepare** (see "How to study a game" in `SKILL.md`): fetch, request Lichess's analysis in the background if missing, run `analyze_game.py --engine <engine> --side <focus> --verify --json games/<id>/engine/analysis.json -o games/<id>/engine/annotated.pgn` in the background.
 2. **Place the game**: how each phase went, in two or three sentences, before the moments. Without it the user sees separate mistakes and not whether the opening, the middlegame or the ending decided the game.
    - **Opening**: its name, where the game left the book (`explorer.py --deviation`, in masters and at the user's rating), and the eval there and once the pieces are out. Being out of book isn't a mistake: say which it was, "off book but fine" or "off book and it cost you", and by whose move. A known line can still be the problem, if the user didn't know the plan that goes with it.
    - **Ending**, if there was one: what they entered it with (winning, equal, losing) and what came out of it. If none, say where the game was decided instead.
@@ -304,7 +306,7 @@ Training: [<theme>](https://lichess.org/training/<theme>)
 - **Opening check**: `player_games.py stats --me --opening ...` for the score, then `explorer.py --deviation` on a few of those games to find where the user leaves book and what's played instead. What it teaches is a lesson; the numbers go in the player's `notes.md`.
 - **Opponent prep**: `fetch_user.py` and `player_games.py sync` / `stats` for the opponent: openings by color, how they lose (time, resign, mate), clock habits. Write `players/<site>-<name>/notes.md`.
 - **Quiz from their own games**: take flagged moves from saved `analysis.json` files, show the position before the move, and ask for the best move. Check answers with `eval_position.py --moves`.
-- **Playing against the user** (a game, an opening, a position to play out): your moves can be the engine's best (`eval_position.py`), what masters play (`explorer.py`), or what people at the user's level play (`explorer.py --db lichess --ratings ...`), which brings the replies and mistakes they will really meet. To play weaker, make mistakes that a person would make, not random ones. Along the way you can wait after a mistake so that they can take it back, go back to an earlier move and play on from there, or comment more or less often.
+- **Playing against the user** (a game, an opening, a position to play out): your moves can be the best ones (`eval_position.py --engine stockfish`), what masters play (`explorer.py`), or what people at the user's level play (`explorer.py --db lichess --ratings ...`), which brings the replies and mistakes they will really meet. Maia-3, if the user wants it installed (`install_engine.py maia3`), plays like a person of a given rating, also where the database has no games (`eval_position.py --engine maia3 --elo ...`). To play weaker, make mistakes that a person would make, not random ones. Along the way you can wait after a mistake so that they can take it back, go back to an earlier move and play on from there, or comment more or less often.
 - **Drills** (an opening, a lesson, a position to play out): for example, accept any move about as good as the best one, let the user try again after a miss, give a hint that doesn't name the piece or the square, or start with the line they practiced longest ago.
 
 ## Honesty

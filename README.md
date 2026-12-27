@@ -2,7 +2,7 @@
 
 A skill for AI agents that helps you learn from your chess games. Give your agent a Lichess or Chess.com link, and it goes through the game with you: where it turned, why a move was bad, and how you could have found a better one.
 
-Stockfish says *what* went wrong. The skill makes the agent work out *why*, check it with the engine before telling you, and explain it at your level.
+A chess engine says *what* went wrong. The skill makes the agent work out *why*, check it with the engine before telling you, and explain it at your level.
 
 It follows the open [Agent Skills](https://agentskills.io/) format, so it isn't tied to one AI: any agent that supports the format, can run Python and has network access should be able to use it. You can use it in a chat app, with nothing to install on your computer, or with an agent that runs on your computer. Claude is supported both ways, in its chats and in Claude Code; other agents haven't been tested yet.
 
@@ -66,7 +66,7 @@ It also remembers: the lessons from each game are written down, with how often y
 
 ## What you need
 
-An AI that can use skills. The chess side costs nothing: Stockfish, and the games from Lichess and Chess.com, are free.
+An AI that can use skills. The chess side costs nothing: the chess engines, and the games from Lichess and Chess.com, are free.
 
 - **Claude's chats:** skills work on every plan, including the free one.
 - **Claude Code:** needs a paid Claude plan or an API account.
@@ -85,7 +85,7 @@ A review can be a long conversation, so on a plan with low limits you may run ou
 
 The skill then runs on the app's servers, on a temporary machine:
 - **Your files don't carry over to other chats.** Before you leave one, ask for a ZIP file of your `games/`, `knowledge/` and `players/` folders, and upload it at the start of the next. Without it, the skill still works, but it doesn't remember you or your lessons.
-- **Stockfish is installed again in each chat**, and may be slower than on your computer.
+- **The chess engines are installed again in each chat**, and may be slower than on your computer.
 - **It can only reach the sites that the app allows**, which can depend on your plan. Ask it to check the network access, and it will tell you what is blocked and what won't work.
 
 ### On your computer (Claude Code, Codex, Gemini CLI, Cursor...)
@@ -103,7 +103,7 @@ Read "On your computer" in its README and follow the steps for the agent you are
 python -m pip install --user chess
 ```
 
-The agent can install Stockfish for you the first time it's needed.
+The agent also needs a chess engine, and can install it for you: see [Chess engines](#chess-engines).
 
 Then get the skill.
 
@@ -134,6 +134,14 @@ If your agent runs commands in a sandbox, you may have to allow the sites that t
 - **With the skills installer:** `npx skills update chess-study -g`
 - **Copied by hand:** get the repo again and replace the folder.
 
+### Chess engines
+
+The agent chooses the engine for each question, and asks you before it downloads one. You need at least one, and Stockfish is a good first choice:
+
+- **Stockfish** (110 MB): the strongest, and the one Lichess uses. For the best moves, and to check what the agent tells you.
+- **Maia** (200 MB, 850 MB on disk): plays like people of a given rating. Which mistakes are normal at your level, or an opponent like the ones you meet. Not for Macs with an Intel processor.
+- **Leela** (61 MB): known for positional play. It works without a graphics card, only slower. On Linux and macOS you install it yourself.
+
 ### Optional extras
 
 - **Access to Lichess with your account**, to see what players at your level play in an opening. The masters' database works without it. There are two ways, and in a chat app you have to repeat either one in each chat:
@@ -151,7 +159,7 @@ On your computer, everything is saved in the folder where you start the agent, s
 | `games/` | One folder per game: the PGN, engine analysis, diagrams and review |
 | `knowledge/` | What the agent has learned about you: your accounts, lessons, strengths and preferences |
 | `players/` | Profiles and game histories, yours and other players' |
-| `.engines/` | Stockfish, and the endgame tables if you downloaded them |
+| `.engines/` | The chess engines and endgame tables you downloaded |
 | `.board/` | The live board's address and log |
 | `.secrets/` | Your Lichess token, if you use one |
 
@@ -167,4 +175,4 @@ Copyright © 2026 Álvaro Cuesta. [GPL 3.0](LICENSE) or later: you can use, chan
 
 The live board uses [Chessground](https://github.com/lichess-org/chessground), the board of lichess.org (GPL 3.0 or later). The opening names come from Lichess's [chess-openings](https://github.com/lichess-org/chess-openings) (CC0). The chess pieces, on the board and in the example, are by [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) (GFDL, BSD and GPL).
 
-[python-chess](https://github.com/niklasf/python-chess) and [Stockfish](https://stockfishchess.org/) are installed separately, under their own licenses (GPL). This project isn't affiliated with Lichess, Chess.com or any AI company.
+[python-chess](https://github.com/niklasf/python-chess) and the chess engines are installed separately, under their own licenses (GPL or AGPL). This project isn't affiliated with Lichess, Chess.com or any AI company.

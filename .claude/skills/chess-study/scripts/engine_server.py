@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Keep a Stockfish running between tool calls, so related searches share its memory.
+"""Keep an engine running between tool calls, so related searches share its memory.
 
-Every engine tool normally starts its own Stockfish (about 2 s) with an empty hash, and
+Every engine tool normally starts its own engine (about 2 s) with an empty hash, and
 that is the normal way to work. A named engine started here stays up, keeps its hash, and is
-used by eval_position.py and analyze_game.py --verify when given `--engine NAME`. Searches
+used by eval_position.py and analyze_game.py --verify when given `--server NAME`. Searches
 on related positions (one game, one line) then start from what earlier searches found. Use
 one engine per job: mixing games only fills the hash with positions that don't help each
 other.
@@ -19,14 +19,16 @@ hash on purpose. Thread count and hash size are fixed at `start`; any other opti
 sets goes back to its default when the tool is done.
 
 Examples:
-  engine_server.py start game1                  # threads and hash chosen for this computer
-  engine_server.py start game1 --hash 512 --idle 1200
-  eval_position.py games/<id>/source.pgn --at 16w --engine game1
+  engine_server.py start game1 --engine stockfish   # threads and hash chosen for this computer
+  engine_server.py start game1 --engine stockfish --hash 512 --idle 1200
+  eval_position.py games/<id>/source.pgn --at 16w --server game1
   engine_server.py list
   engine_server.py clear game1                  # empty its hash
   engine_server.py stop game1                   # or: stop --all
 
 Notes:
+- `start` needs --engine (install_engine.py --help says what each is good at). Tools then take
+  it from --server NAME.
 - Worth it for a burst of calls on related positions (checking all the key moments of one
   game, or one line in depth). Not for a few calls, and not for --verify on its own, which
   already uses one engine throughout.
@@ -85,7 +87,7 @@ def connect(name: str, timeout: float = 5.0) -> socket.socket:
     """An authenticated connection to a running engine (raises OSError if there is none)."""
     st = read_state(name)
     if not st:
-        raise OSError(f"no engine named {name!r} is running (engine_server.py start {name})")
+        raise OSError(f"no engine named {name!r} is running (engine_server.py start {name} --engine ...)")
     s = socket.create_connection(("127.0.0.1", st["port"]), timeout=timeout)
     s.sendall(f"{st['token']}\n".encode())
     return s
@@ -112,17 +114,17 @@ def ping(name: str) -> str:
 # --------------------------------------------------------------------------- the server
 
 class Server:
-    def __init__(self, name: str, threads: int, hash_mb: int, idle: int):
-        from chesskit import syzygy_path
-        from install_stockfish import find_stockfish
-        path = find_stockfish()
-        if not path:
-            raise SystemExit("Stockfish not found: run install_stockfish.py first")
+    def __init__(self, name: str, kind: str, threads: int, hash_mb: int, idle: int):
+        from chesskit import engine_options
+        from install_engine import engine_command, missing
+        command = engine_command(kind)
+        if not command:
+            raise SystemExit(missing(kind))
         self.name, self.idle = name, idle
         # The server has no console, so on Windows a console program it starts would get a
         # window of its own: CREATE_NO_WINDOW prevents that.
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-        self.proc = subprocess.Popen([path], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        self.proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, text=True, bufsize=1, creationflags=flags)
         self.client: socket.socket | None = None
         self.client_lock = threading.Lock()
@@ -136,14 +138,13 @@ class Server:
         threading.Thread(target=self._read_engine, daemon=True).start()
         self.send("uci")
         self.sync()
-        options = {"Threads": threads, "Hash": hash_mb}
-        tables = syzygy_path()
-        if tables:
-            options["SyzygyPath"] = tables
+        has = {k for k in ("Threads", "Hash", "SyzygyPath") if k.lower() in self.defaults}
+        options = engine_options(kind, has, threads, hash_mb, None)
         for k, v in options.items():
             self.send(f"setoption name {k} value {v}")
         self.sync()
-        self.setup = {"threads": threads, "hash": hash_mb, "syzygy": bool(tables)}
+        self.setup = {"kind": kind, "threads": options.get("Threads"), "hash": options.get("Hash"),
+                      "syzygy": "SyzygyPath" in options}
 
     def send(self, line: str) -> None:
         self.proc.stdin.write(line + "\n")
@@ -298,7 +299,7 @@ class Server:
 
 # --------------------------------------------------------------------------- commands
 
-def start(name: str, threads: int | None, hash_mb: int | None, idle: int) -> dict:
+def start(name: str, kind: str, threads: int | None, hash_mb: int | None, idle: int) -> dict:
     st = read_state(name)
     if st:
         state = ping(name)
@@ -308,8 +309,11 @@ def start(name: str, threads: int | None, hash_mb: int | None, idle: int) -> dic
             raise SystemExit(f"engine {name!r} (process {st['pid']}) isn't answering; use another name")
         state_file(name).unlink(missing_ok=True)  # left over from a crash
     from chesskit import engine_settings, hash_size
-    threads = threads or engine_settings()["single_threads"]
-    hash_mb = hash_mb or hash_size(threads, 5)
+    from install_engine import engine_command, missing
+    if not engine_command(kind):
+        raise SystemExit(missing(kind))
+    threads = threads or engine_settings(kind)["single_threads"]
+    hash_mb = hash_mb or hash_size(kind, threads, 5)
     SERVERS.mkdir(parents=True, exist_ok=True)
     log = open(SERVERS / f"{name}.log", "a", encoding="utf-8")
     kwargs: dict = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": log, "close_fds": True}
@@ -319,7 +323,7 @@ def start(name: str, threads: int | None, hash_mb: int | None, idle: int) -> dic
     else:
         kwargs["start_new_session"] = True
     subprocess.Popen([sys.executable, os.path.abspath(__file__), "serve", name, "--threads",
-                      str(threads), "--hash", str(hash_mb), "--idle", str(idle)],
+                      str(threads), "--hash", str(hash_mb), "--idle", str(idle), "--engine", kind],
                      cwd=os.getcwd(), **kwargs)
     deadline = time.time() + 60
     while time.time() < deadline:
@@ -330,9 +334,16 @@ def start(name: str, threads: int | None, hash_mb: int | None, idle: int) -> dic
     raise SystemExit(f"engine {name!r} did not start; see {SERVERS / (name + '.log')}")
 
 
+def sizes(st: dict) -> str:
+    """Its threads and hash, for the engines that let us set them."""
+    return ((f", {st['threads']} threads" if st.get("threads") else "")
+            + (f", {st['hash']} MB hash" if st.get("hash") else ""))
+
+
 def main(argv: list[str] | None = None) -> int:
+    from install_engine import ENGINES
     ap = argparse.ArgumentParser(
-        description="Keep a named Stockfish running between tool calls.",
+        description="Keep a named engine running between tool calls.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__.split("\n", 1)[1].strip(),
     )
@@ -341,6 +352,7 @@ def main(argv: list[str] | None = None) -> int:
     for cmd in ("start", "serve"):
         p = sub.add_parser(cmd, **({"help": "start an engine"} if cmd == "start" else {}))
         p.add_argument("name")
+        p.add_argument("--engine", choices=ENGINES, required=True, help="which engine")
         p.add_argument("--threads", type=int, help="engine threads (default: chosen for this computer)")
         p.add_argument("--hash", type=int, metavar="MB",
                        help="hash (default: enough for 5 s searches, if the memory is free)")
@@ -354,11 +366,11 @@ def main(argv: list[str] | None = None) -> int:
     opts = ap.parse_args(argv)
 
     if opts.cmd == "serve":
-        Server(opts.name, opts.threads, opts.hash, opts.idle).serve()
+        Server(opts.name, opts.engine, opts.threads, opts.hash, opts.idle).serve()
         return 0
     if opts.cmd == "start":
-        st = start(opts.name, opts.threads, opts.hash, opts.idle)
-        print(f"started {st['name']}: {st['engine']}, {st['threads']} threads, {st['hash']} MB hash"
+        st = start(opts.name, opts.engine, opts.threads, opts.hash, opts.idle)
+        print(f"started {st['name']}: {st['engine']}{sizes(st)}"
               f"{', endgame tables' if st.get('syzygy') else ''}; stops after {st['idle']} s idle")
         return 0
     if opts.cmd == "list":
@@ -371,7 +383,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{n}: not answering (process {st['pid'] if st else '?'})")
             elif st and state == "running":
                 running += 1
-                print(f"{n}: {st['threads']} threads, {st['hash']} MB hash, idle limit {st['idle']} s, "
+                print(f"{n}: {st['engine']}{sizes(st)}, idle limit {st['idle']} s, "
                       f"started {st['started']}")
             else:
                 state_file(n).unlink(missing_ok=True)
