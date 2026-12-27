@@ -29,7 +29,9 @@ Examples:
 
 Notes:
 - The engine tools print a note while the status is missing, as a reminder.
-- A proved win or loss shows as +TB / -TB in the tools' evals.
+- stockfish and lc0 read them. maia3 doesn't: it predicts what people play, mistakes included.
+- With stockfish, a proved win or loss shows as +TB / -TB in the tools' evals. lc0 only gives a
+  very high or low number: for the exact result, use tablebase.py.
 - .engines/syzygy/ is gitignored.
 """
 
