@@ -28,14 +28,37 @@ From Morphy's famous "Opera Game" (Paris, 1858). **Why was 9...b5 bad?**
 
 ## What you can ask
 
+Anything you'd ask a coach sitting next to you. There are no commands to learn, and these are only examples, many of them based on real sessions.
+
+**About a game**
 - "Review my last game: `<link>`"
+- "How did I lose this?"
 - "Why is 15...Qxb5 bad here?"
-- "Show me where I went wrong, but let me find the moves myself."
+- "My idea was to attack the king. What did I miss?"
+- "Explain 23.Bf4 in this grandmaster game: `<link>`"
+
+**To work it out yourself**
+- "Go over my last game with me, but ask me questions instead of giving me the answers."
+- "Don't tell me the move yet, just give me a hint."
+- "I understand it now, but I'd never see it during a game. What should I look for?"
+
+**About how you play**
 - "What do I keep getting wrong in my games?"
+- "Find a recent rapid game that I lost because of my plans, not a blunder or the clock, and teach me its lesson."
+- "Castling into the pawn storm was fine in this game, but bad in the last one. What's the difference?"
 - "Which openings and endgames do I do worst in?"
-- "Let's go over this game on a board." (only with an agent on your computer: it gives you a link to a board where you can both move the pieces, draw arrows and add notes)
+- "Why do I play worse on Chess.com than on Lichess?"
 - "What do people at my level play in this position?" (needs your [Lichess account](#optional-extras))
-- "Show me the position after move 23."
+
+**On a board you share** (only with an agent on your computer: it gives you a link to a board where you can both move the pieces, draw arrows and add notes)
+- "Let's go over this game on the board."
+- "Let's practice the Scotch Game."
+- "I'll play some moves, and you comment as I go."
+- "Take me back to before 24.g3. What if I'd doubled my rooks instead?"
+
+You can also change direction at any point: say what you were thinking, follow a side question and come back, or ask it to teach you in another way.
+
+**And argue with it.** It checks its moves with the engine, but its explanations are sometimes wrong. If something doesn't add up, say so.
 
 It works with games, Lichess studies and broadcasts, PGN files and single positions (FEN).
 
