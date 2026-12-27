@@ -102,8 +102,8 @@ PGN = '[White "Zoe"]\n[Black "Abe"]\n\n1. e4 {[%eval 0.2]} *'
 
 
 class SaveInto(TempDirTest):
-    def fetch(self, raw):
-        with mock.patch("fetch_game.http_get", return_value=PGN):
+    def fetch(self, raw, pgn=PGN, status="resign"):
+        with mock.patch("fetch_game.http_get", return_value=json.dumps({"pgn": pgn, "status": status})):
             code, out, err = run(fetch_game.main, raw, "--into", "games")
         self.assertEqual(code, 0, err)
         return json.loads((Path(out.strip()) / "meta.json").read_text())
@@ -116,6 +116,13 @@ class SaveInto(TempDirTest):
                          ("lichess-game-abcd1234", "https://lichess.org/abcd1234", True,
                           ["abcd1234", "https://lichess.org/abcd1234"]))
         self.assertNotIn("orientation", meta)
+
+    def test_a_player_who_left_did_not_run_out_of_time(self):
+        # Lichess's PGN says "Time forfeit" for both; only its JSON tells them apart.
+        for status, how in (("timeout", "Abandoned"), ("outoftime", "Time forfeit")):
+            with self.subTest(status):
+                self.fetch("abcd1234", '[Termination "Time forfeit"]\n' + PGN, status)
+                self.assertIn(f'[Termination "{how}"]', Path("games/lichess-game-abcd1234/source.pgn").read_text())
 
     def test_orientation_from_the_link_or_the_users_side(self):
         self.assertEqual(self.fetch("https://lichess.org/abcd1234/black#4")["orientation"], "black")

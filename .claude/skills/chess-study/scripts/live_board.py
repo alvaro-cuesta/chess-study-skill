@@ -60,7 +60,7 @@ Notes:
   with nothing it erases it. With --at it only draws if that position is still on the board.
 - `note` with only --sign leaves the note as it is, and without --sign it leaves the signs.
   --sign "" removes them. Signs already in the PGN (such as ?? from analyse_game.py), checkmate
-  and stalemate are shown too.
+  and stalemate are shown too, and after the game's last move, how it ended.
 - --title is the heading of the note, next to the board, in the colour of the move's sign.
 - --hide hides the moves after that position until the user finds them, presses "Show the
   moves", or you use `go` without --hide. A note on a hidden move appears when they find it.
@@ -97,7 +97,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chesskit import (ChessError, find_node, line_san, load_game, move_label,  # noqa: E402
                       opening_name, parse_move, user_color)
 from links import analysis_link, game_meta  # noqa: E402
-from render_board import (SIGNS, SYMBOLS, Arrow, clean_comment, glyphs, node_icons,  # noqa: E402
+from render_board import (SIGNS, SYMBOLS, Arrow, clean_comment, ending, glyphs, node_icons,  # noqa: E402
                           node_signs, node_title, parse_annotation, parse_icon, parse_signs, split_list)
 
 import chess  # noqa: E402
@@ -180,6 +180,9 @@ class Tree:
         if type(game.board()) is not chess.Board:
             raise ChessError("only standard chess and Chess960 are supported")
         self.game = game
+        if game.headers.get("Result", "*") != "*" and "PlyCount" not in game.headers:
+            # So that render_board.ending still knows where the game ended when moves are added after it.
+            game.headers["PlyCount"] = str(sum(1 for _ in game.mainline()))
         self.nodes: dict[str, chess.pgn.GameNode] = {}
         self.names: dict[chess.pgn.GameNode, str] = {}
         self.boards: dict[str, chess.Board] = {}
@@ -641,7 +644,7 @@ class Live:
                               "signs": "".join(SYMBOLS.get(s, s) for s in node_signs(nd)), "user": n in tree.user,
                               "note": bool(clean_comment(nd) or node_title(nd)),
                               "order": nd.parent.variations.index(nd)})
-        outcome = board.outcome()
+        outcome, end = board.outcome(), ending(board, node)
         signs = node_signs(node)
         arrows, icons = self.pointed
         return {
@@ -654,10 +657,10 @@ class Live:
             "drawn": [shape(a) for a in self.drawn],
             "sign": SYMBOLS.get(signs[0], signs[0]) if signs else "",
             "glyphs": [[chess.square_name(s), name, place] for s, name, place in
-                       glyphs(board, node.move, signs, [*node_icons(node), *icons])],
+                       glyphs(board, node.move, signs, [*node_icons(node), *icons], end)],
             "opening": f"{opening['eco']} {opening['name']}" if opening else "",
-            "ended": "" if outcome is None else f"{outcome.termination.name.capitalize().replace('_', ' ')}, "
-                                                f"{outcome.result()}",
+            "ended": f"{outcome.termination.name.capitalize().replace('_', ' ')}, {outcome.result()}" if outcome
+                     else f"{end.text}, {h['Result']}" if end else "",
             "hidden": bool(self.hidden), "can_delete": tree.can_delete(name), "ask": self.ask,
             "watching": self.watching(),
             "lichess": analysis_link(node.board(), self.orientation == "white"),
@@ -681,6 +684,8 @@ class Live:
                 out.append(f"Title of the note: {node_title(node)}")
             if node_signs(node):
                 out.append(f"Signs: {' '.join(node_signs(node))}")
+            if end := ending(board, node):
+                out.append(f"The game ended here: {end.text}")
             if any(self.pointed):
                 out.append(f"You point at: {' '.join([*map(shape, self.pointed[0]), *map(icon, self.pointed[1])])}")
             if self.drawn:

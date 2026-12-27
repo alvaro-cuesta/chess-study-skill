@@ -297,8 +297,14 @@ def lichess_export(game_id: str, accept: str, **params: str) -> str:
 
 
 def fetch_lichess_game(game_id: str, opts) -> str:
-    return lichess_export(game_id, "application/x-chess-pgn", clocks=str(opts.clocks).lower(),
-                          evals=str(opts.evals).lower(), opening="true", literate="false")
+    game = json.loads(lichess_export(game_id, "application/json", pgnInJson="true", clocks=str(opts.clocks).lower(),
+                                     evals=str(opts.evals).lower(), opening="true", literate="false"))
+    return say_abandoned(game["pgn"]) if game.get("status") == "timeout" else game["pgn"]
+
+
+def say_abandoned(pgn: str) -> str:
+    """For a Lichess game that a player left: its PGN says "Time forfeit", as when the time runs out."""
+    return pgn.replace('[Termination "Time forfeit"]', '[Termination "Abandoned"]', 1)
 
 
 def fetch_lichess_study(study_id: str, chapter_id: str | None, opts) -> str:

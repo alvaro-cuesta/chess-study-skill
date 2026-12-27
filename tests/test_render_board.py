@@ -102,8 +102,8 @@ class Annotations(unittest.TestCase):
 
     def test_every_sign_icon_and_ending_has_a_drawing(self):
         names = [render_board.SYMBOLS.get(s, s) for s in render_board.SIGNS]
-        names += [*render_board.ICONS.values(), "mate", "stalemate"]
-        self.assertEqual(len({render_board.glyph(name) for name in names}), 32)
+        names += [*render_board.ICONS.values(), "mate", "stalemate", "draw", "resign", "outoftime", "abandoned", "unknown"]
+        self.assertEqual(len({render_board.glyph(name) for name in names}), 37)
 
 
 class Signs(unittest.TestCase):
@@ -159,7 +159,8 @@ class Signs(unittest.TestCase):
 
     def test_mate_is_shown_on_the_king_and_a_sign_needs_a_move(self):
         self.assertIn(render_board.glyph("mate")[1], self.svg({"fen": self.MATE}))
-        self.assertEqual(render_board.ending(chess.Board(self.MATE)), ("mate", chess.E1))
+        self.assertEqual(render_board.ending(chess.Board(self.MATE)),
+                         render_board.Ending("mate", "Checkmate", [chess.E1]))
         with self.assertRaises(render_board.RenderError):
             self.svg({"fen": self.MATE, "sign": "??"})
 
@@ -167,6 +168,56 @@ class Signs(unittest.TestCase):
         board = chess.Board("4k3/8/8/8/8/8/8/4K2R w H - 0 1", chess960=True)
         move = board.push_san("O-O")
         self.assertEqual((move.to_square, render_board.moved_square(board, move)), (chess.H1, chess.G1))
+
+
+class HowItEnded(unittest.TestCase):
+    LICHESS = "https://lichess.org/game/abcd1234"
+
+    def game(self, result, how="", site="", moves="1. e4 e5 2. Ke2", **tags):
+        tags = {"Site": site, "Result": result, "Termination": how, **tags}
+        return chess.pgn.read_game(io.StringIO("".join(f'[{k} "{v}"]\n' for k, v in tags.items()) + f"\n{moves} {result}"))
+
+    def ended(self, *args, **kwargs):
+        end = render_board.build_diagram({"at": "end"}, self.game(*args, **kwargs)).ending
+        return end and (end.name, end.text, [chess.square_name(k) for k in end.kings])
+
+    def test_the_tags_of_each_site(self):
+        self.assertEqual(self.ended("0-1", "Normal", self.LICHESS), ("resign", "White resigned", ["e2"]))
+        self.assertEqual(self.ended("1-0", "Time forfeit", self.LICHESS), ("outoftime", "Black lost on time", ["e8"]))
+        self.assertEqual(self.ended("1-0", "Abandoned", self.LICHESS), ("abandoned", "Black left the game", ["e8"]))
+        self.assertEqual(self.ended("1/2-1/2", "Normal", self.LICHESS), ("draw", "Draw", ["e2", "e8"]))
+        self.assertEqual(self.ended("1-0", "Bea won by resignation"), ("resign", "Black resigned", ["e8"]))
+        self.assertEqual(self.ended("0-1", "Bea won on time"), ("outoftime", "White lost on time", ["e2"]))
+        self.assertEqual(self.ended("0-1", "Bea won - game abandoned"), ("abandoned", "White left the game", ["e2"]))
+        self.assertEqual(self.ended("1/2-1/2", "Game drawn by repetition"),
+                         ("draw", "Draw by repetition", ["e2", "e8"]))
+
+    def test_it_does_not_guess_what_the_pgn_does_not_say(self):
+        for how in ("", "Normal"):  # from other sites, "Normal" can be anything
+            self.assertEqual(self.ended("1-0", how, "Paris"), ("unknown", "Black lost", ["e8"]))
+        for result in ("*", "?"):
+            self.assertIsNone(self.ended(result, "Unterminated", self.LICHESS))
+
+    def test_the_position_says_it_first(self):
+        mate = "1. f3 e5 2. g4 Qh4#"
+        self.assertEqual(self.ended("0-1", "Normal", self.LICHESS, mate), ("mate", "Checkmate", ["e1"]))
+        d = render_board.build_diagram({"fen": "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"}, None)
+        self.assertEqual((d.ending.name, d.ending.kings), ("stalemate", [chess.G6, chess.H8]))
+
+    def test_only_where_the_game_ended(self):
+        game = self.game("0-1", "Normal", self.LICHESS, "1. e4 e5 (1... c5) 2. Ke2")
+        for item in ({"at": "1b"}, {"at": "end", "line": "Nc6"}, {"at": "end", "line": "pass"}):
+            with self.subTest(item):
+                self.assertIsNone(render_board.build_diagram(item, game).ending)
+        self.assertIsNone(render_board.ending(game.next().variations[1].board(), game.next().variations[1]))
+        self.assertIsNone(self.ended("0-1", "Normal", self.LICHESS, PlyCount="2"))  # more moves were added after it
+        self.assertIsNotNone(self.ended("0-1", "Normal", self.LICHESS, PlyCount="3"))
+
+    def test_it_is_drawn_first_and_said_on_the_card(self):
+        d = render_board.build_diagram({"at": "end", "sign": "??"}, self.game("0-1", "Normal", self.LICHESS))
+        self.assertEqual(render_board.glyphs(d.board, d.lastmove, d.signs, d.icons, d.ending),
+                         [(chess.E2, "resign", 0), (chess.E2, "??", 1)])
+        self.assertIn("<b>White resigned</b>", render_board.card_html(d, True, True))
 
 
 class AroundTheBoard(TempDirTest):

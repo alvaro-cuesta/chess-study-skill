@@ -25,9 +25,7 @@
 - A table of all my moves that the coach can question, instead of fixed charts: time spent, clock left, phase, piece, evaluation before and after. Evaluations only exist for the games Lichess analysed, which aren't a random sample
 - Remind the coach in `SKILL.md` that it can search my games for any position or pattern with a few lines of Python, e.g. for other games where a lesson came up, or "have I been here before?", by any move order. It should say what it searched for: a pattern only finds what it describes
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
-- Render more like Lichess: Lichess's signs (`??`, zugzwang, attack...) and icons (pinned, undefended, trapped...), checkmate and a title on the note work in the renders and on the live board. Still to do:
-  - How a game ended when the board doesn't show it, such as resigning or running out of time. Chessground has marks for them too
-  - Links to Lichess's analysis board can't carry marks: it only reads the moves (checked 2026-12-26). Maybe through a Lichess study, which keeps signs and comments, but needs a token that can write studies
+- Lichess's signs in links: links to its analysis board can't carry them, because it only reads the moves (checked 2026-12-26). Maybe through a Lichess study, which keeps signs and comments, but needs a token that can write studies
 - Render themes
 - Setup helper for initializing the skill and its dependencies
 - README: a picture of the live board
