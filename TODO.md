@@ -10,15 +10,15 @@
     - Maybe: list the common replies at my level that I don't have an answer to yet
   - Practice my own mistakes: show the position from my game with the next moves hidden, the least recently practiced lesson first. That needs a record of what I practiced and when: `lessons.md` can hold dated notes, but is that enough?
   - Play against me and explain at the same time (tried on 2026-12-27, from a position in one of my games)
-    - What should the opponent play once Lichess has too few games at my level? Stockfish plays too well, and random mistakes to make it weaker don't feel like a person's (maybe Maia, below)
+    - What should the opponent play once Lichess has too few games at my level? Stockfish plays too well, and random mistakes to make it weaker don't feel like a person's (maybe Maia-3: `eval_position.py --engine maia3 --elo ...`)
     - See which of the ideas in `COACH.md` work best: waiting after a mistake so that I can take it back, speaking more or less often, going back to an earlier move and playing on from there
+  - Maybe an opponent that attacks, to practice defending ("List every check, both sides" is one of my lessons). Patricia didn't attack more than Maia-3 at 1600 (`DEVELOPING.md`). Other ways: the coach picks the sharpest of Stockfish's good moves, or we play on from positions in my games where I was attacked
 - Coaching playbooks, to explore: for each kind of session, which tools help, some ways to run it and what went wrong when we tried it. "Other kinds of coaching" in `COACH.md` is already a short version
   - For: the coach would start from what worked before, and if each one is a separate file, it only reads the one it needs
   - Against: a playbook can turn into a script, and one written before trying the session only says what the coach already knows
-- Engines other than Stockfish: each has different strengths, so compare them on real positions before adding one
-  - Maia (plays like people at a given rating): as my opponent, and to tell which mistakes are normal at my level, by comparing what several ratings would play. Start with Maia-3 (github.com/CSSLab/maia3): one model for many ratings, and the 5M one runs without a graphics card. AGPL, so installed separately
-  - Leela (a neural network, known for positional play, slow without a graphics card): a second opinion on quiet positions
-  - Maybe Komodo Dragon: it can play in styles such as aggressive, positional or human, so as an opponent, not to check moves
+- The engines (`install_engine.py`):
+  - Maybe show, for every move of a game, how many players at my rating would play it and how many would find the better move (Maia-3). It would tell slips from things I still have to learn. The coach can already ask about one position at a time (`eval_position.py`), and on 8 of my missed moves that worked (2026-12-27). Is that enough, or is the whole game worth it?
+  - Is Leela worth keeping? In a small trial it often chose another move than Stockfish, almost as good (`DEVELOPING.md`). Does that help to explain a quiet position, or is it only different? Also try its NVIDIA build (`--build`), which may choose differently because it sees more
 - Local game databases, as another tool for the coach where the files stay (not in chat apps). Never shipped with the skill, and ask before downloading
   - Ajedrez Data - Correspondence (ajedrezdata.com, 1.5 million games, also as PGN; its author offers it for free): what holds up in an opening when both sides have days per move
   - Lumbra's Gigabase (10 million games, free for non-commercial use): only if Lichess's masters database isn't enough
@@ -32,7 +32,7 @@
 - README: a picture of the live board
 - Ensure stuff like Lichess login works in Claude Chat, and installing the skill from the repo (Plugins > Add marketplace)
 - **Help the skill understand which environment it's running on**, persistent or ephemeral, so that it can behave differently. Today `SKILL.md` mentions temporary machines, but never says how to tell
-  - Why it matters: on an ephemeral one, my files are lost with the chat (only the README says so, and the coach should offer me a ZIP before I leave), Stockfish has to be installed again, large downloads and benchmarks are wasted, and the live board can't be opened
+  - Why it matters: on an ephemeral one, my files are lost with the chat (only the README says so, and the coach should offer me a ZIP before I leave), the engines have to be installed again, large downloads and benchmarks are wasted, and the live board can't be opened
   - How, to explore: what the coach can already tell by itself, a tool that reports the signs (a container, a `knowledge/` folder from before...), or asking me when it isn't clear. A wrong guess can lose my notes, so it should say what it assumed
 - Other affordances for each place where I may be using the skill, and sometimes several at the same time on the same conversation, so what works in one may not open in another. Then say in `SKILL.md` what to use where. What is known (2026-12-26, from the docs except where it says tried):
 

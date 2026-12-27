@@ -1,14 +1,17 @@
-"""install_stockfish.py and install_syzygy.py."""
+"""install_engine.py and install_syzygy.py, without downloading anything."""
 
 import json
+import re
+import sys
 import time
 import unittest
 import zipfile
 from pathlib import Path
 from unittest import mock
 
-from helpers import RawServer, TempDirTest, run
-import install_stockfish
+from helpers import FAKE_ENGINE, SCRIPTS, RawServer, TempDirTest, run
+import check_network
+import install_engine
 import install_syzygy
 from fetch_game import FetchError
 
@@ -16,9 +19,9 @@ CUT = b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nxxxxx"
 
 
 class Downloads(TempDirTest):
-    def test_stockfish_cut_short_is_an_error(self):
+    def test_an_engine_cut_short_is_an_error(self):
         with RawServer(CUT) as s, self.assertRaises(FetchError):
-            install_stockfish.download(s.url, self.dir / "sf.zip")
+            install_engine.download(s.url, self.dir / "sf.zip")
 
     def test_tables_leave_no_partial_file(self):
         for name, answer in (("dropped", b""), ("cut short", CUT)):
@@ -28,27 +31,239 @@ class Downloads(TempDirTest):
                 self.assertEqual(list(self.dir.iterdir()), [])
 
 
-class Stockfish(TempDirTest):
-    def test_picks_the_build_for_this_computer(self):
+def release(*files):
+    return {"tag_name": "v1", "assets": [{"name": f, "browser_download_url": f"https://x/{f}",
+                                          "digest": "sha256:" + "0" * 64} for f in files]}
+
+
+class Catalog(unittest.TestCase):
+    def test_the_docs_name_every_engine(self):
+        skill = (SCRIPTS.parent / "SKILL.md").read_text(encoding="utf-8")
+        engines = set(install_engine.ENGINES)
+        self.assertEqual(set(re.findall(r"^- `(\w+)`", skill.split("\n## Tools")[1], re.M)), engines)
+        self.assertEqual(set(re.findall(r"^  (\w+) {3,}\S", install_engine.__doc__, re.M)), engines)
+        self.assertLessEqual(engines, set(check_network.FEATURES))
+
+    def test_what_each_system_can_install(self):
+        for system, missing in (("windows-x86-64", set()), ("linux-x86-64", {"lc0"}),
+                                ("macos-arm64", {"lc0"}), ("macos-x86-64", {"lc0", "maia3"})):
+            with self.subTest(system), mock.patch("install_engine.system", return_value=system), \
+                    mock.patch("install_engine.shutil.which", return_value=None):
+                self.assertEqual({n for n in install_engine.ENGINES if not install_engine.available(n)}, missing)
+
+
+class Builds(TempDirTest):
+    def pick(self, name, system, files, **kw):
+        with mock.patch("install_engine.system", return_value=system), \
+                mock.patch("install_engine.http_get_json", return_value=release(*files)):
+            return [url.rsplit("/", 1)[1] for url, _ in install_engine.candidates(name, **kw)[1]]
+
+    def test_the_best_build_first_and_only_this_systems(self):
         names = ["stockfish-windows-x86-64-avx2.zip", "stockfish-windows-x86-64-universal.zip",
                  "stockfish-linux-arm64.tar", "stockfish-macos-universal.tar"]
-        release = {"tag_name": "sf_1", "assets": [{"name": n} for n in names]}
-        for system, machine, expected in (("Windows", "AMD64", names[1]), ("Linux", "aarch64", names[2]),
-                                          ("Darwin", "arm64", names[3])):
+        self.assertEqual(self.pick("stockfish", "windows-x86-64", names), [names[1], names[0]])
+        self.assertEqual(self.pick("stockfish", "linux-arm64", names), [names[2]])
+        self.assertEqual(self.pick("stockfish", "macos-arm64", names), [names[3]])
+        with self.assertRaisesRegex(FetchError, "no file for linux-riscv64"):
+            self.pick("stockfish", "linux-riscv64", names)
+        names = ["lc0-windows-cpu-openblas.zip", "lc0-windows-gpu-nvidia-cuda12.zip", "lc0-windows-cpu-dnnl.zip"]
+        self.assertEqual(self.pick("lc0", "windows-x86-64", names), [names[2], names[0]])
+
+    def test_the_system_of_this_computer(self):
+        for system, machine, expected in (("Windows", "AMD64", "windows-x86-64"), ("Linux", "aarch64", "linux-arm64"),
+                                          ("Darwin", "arm64", "macos-arm64")):
             with mock.patch("platform.system", return_value=system), \
                     mock.patch("platform.machine", return_value=machine):
-                self.assertEqual(install_stockfish.pick_asset(release)["name"], expected)
-        with mock.patch("platform.system", return_value="Linux"), \
-                mock.patch("platform.machine", return_value="riscv64"), self.assertRaises(FetchError):
-            install_stockfish.pick_asset(release)
+                self.assertEqual(install_engine.system(), expected)
+
+    def test_another_build_by_name(self):
+        files = ["lc0-windows-cpu-dnnl.zip", "lc0-windows-gpu-nvidia-cuda12.zip"]
+        self.assertEqual(self.pick("lc0", "windows-x86-64", files, build="cuda12.zip"), [files[1]])
+        with self.assertRaisesRegex(FetchError, "no file for vulkan"):
+            self.pick("lc0", "windows-x86-64", files, build="vulkan")
+
+    def test_a_changed_file_is_refused(self):
+        with mock.patch("install_engine.download", side_effect=lambda url, to: Path(to).write_bytes(b"other")):
+            install_engine.fetch("https://x/a", self.dir / "a")
+            with self.assertRaisesRegex(FetchError, "isn't the expected file"):
+                install_engine.fetch("https://x/a", self.dir / "a", "0" * 64)
 
     def test_an_archive_cannot_write_outside_its_folder(self):
         with zipfile.ZipFile("bad.zip", "w") as z:
             z.writestr("../escaped.txt", "x")
         Path("in").mkdir()
         with self.assertRaises(FetchError):
-            install_stockfish.safe_extract(Path("bad.zip"), Path("in"))
+            install_engine.safe_extract(Path("bad.zip"), Path("in"))
         self.assertFalse(Path("escaped.txt").exists())
+
+
+class Install(TempDirTest):
+    def install(self, *args, runs=lambda exe: True, system="windows-x86-64", tag="v1", on_path=None):
+        """Install without downloading; `runs` says whether a program works on this computer."""
+        def fetch(url, to, sha256=None):
+            if str(to).endswith(".zip"):
+                with zipfile.ZipFile(to, "w") as z:
+                    z.writestr(f"sub/{Path(to).name.split('-')[0]}.exe", "x")
+            else:
+                Path(to).write_text(url)
+
+        def check(command):
+            if not runs(Path(command[0]).name):
+                raise FetchError("illegal instruction")
+            return "Checked 1"
+
+        files = {"LeelaChessZero/lc0": ["lc0-v1-windows-cpu-openblas.zip", "lc0-v1-windows-cpu-dnnl.zip"],
+                 "official-stockfish/Stockfish": ["stockfish-windows-x86-64-universal.zip"]}
+        with mock.patch("install_engine.system", return_value=system), \
+                mock.patch("install_engine.http_get_json", side_effect=lambda url: {
+                    **release(*files[url.split("/repos/")[1].split("/releases")[0]]), "tag_name": tag}), \
+                mock.patch("install_engine.fetch", side_effect=fetch) as self.fetched, \
+                mock.patch("install_engine.shutil.which", return_value=on_path), \
+                mock.patch("install_engine.check", side_effect=check):
+            return run(install_engine.main, *args)
+
+    def test_an_update_replaces_the_old_version(self):
+        with mock.patch.dict("os.environ", STOCKFISH=""):
+            self.assertEqual(self.install("stockfish")[0], 0)
+            old = Path(install_engine.engine_command("stockfish")[0])
+            self.assertEqual(old.relative_to(Path(".engines/stockfish").resolve()).as_posix(), "v1/sub/stockfish.exe")
+            self.assertIn("already installed", self.install("stockfish")[2])
+            self.assertFalse(self.fetched.called)
+            self.assertEqual(self.install("stockfish", tag="v2")[0], 0)
+            self.assertFalse(old.exists())
+            self.assertTrue(Path(install_engine.engine_command("stockfish")[0]).exists())
+            self.assertEqual(install_engine.installed_info("stockfish")["tag"], "v2")
+
+    def test_falls_back_to_a_build_for_older_processors(self):
+        code, out, _ = self.install("lc0", runs=mock.Mock(side_effect=[False, True]))
+        self.assertEqual((code, json.loads(out)["asset"]), (0, "lc0-v1-windows-cpu-openblas.zip"))
+        self.assertTrue(Path(install_engine.engine_command("lc0")[0]).exists())
+
+    def test_a_failed_update_keeps_the_engine_there_was(self):
+        self.install("lc0")
+        before = sorted(p.name for p in Path(".engines/lc0").iterdir())
+        code, _, err = self.install("lc0", "--force", runs=lambda exe: False)
+        self.assertEqual(code, 1)
+        self.assertIn("no build of lc0 runs here", err)
+        self.assertTrue(Path(install_engine.engine_command("lc0")[0]).exists())
+        self.assertEqual(sorted(p.name for p in Path(".engines/lc0").iterdir()), before)
+
+    def test_leela_comes_with_a_network_and_can_be_removed(self):
+        self.assertEqual(self.install("lc0")[0], 0)
+        program, weights = install_engine.engine_command("lc0")
+        self.assertTrue(Path(program).exists() and Path(weights.removeprefix("--weights=")).exists())
+        self.install("lc0", "--net", "elite")
+        self.assertIn("Elite", install_engine.engine_command("lc0")[1])
+        self.assertEqual(sorted(p.name for p in Path(".engines/lc0").iterdir()), ["engine.json", "v1-elite"])
+        self.assertEqual(run(install_engine.main, "lc0", "--remove")[0], 0)
+        self.assertFalse(Path(".engines/lc0").exists())
+        self.assertIsNone(install_engine.engine_command("lc0"))
+
+    def test_leela_from_homebrew(self):
+        program = self.dir / "lc0"
+        program.write_text("x")
+        code, out, err = self.install("lc0", system="macos-arm64", on_path=str(program))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["path"], str(program))
+        command = install_engine.engine_command("lc0")
+        self.assertEqual(command[0], str(program.resolve()))
+        self.assertTrue(Path(command[1].removeprefix("--weights=")).exists())
+
+    def install_maia3(self, *args, system="windows-x86-64"):
+        """Install without downloading; returns also the pip commands."""
+        def ran(command, **kw):
+            if "venv" in command:
+                for python in ("Scripts/python.exe", "bin/python"):
+                    Path(command[-1], python).parent.mkdir(parents=True)
+                    Path(command[-1], python).write_text("x")
+            return mock.Mock(returncode=0)
+
+        with mock.patch("install_engine.system", return_value=system), \
+                mock.patch("install_engine.subprocess.run", side_effect=ran) as runs, \
+                mock.patch("install_engine.fetch",
+                           side_effect=lambda url, to, sha: Path(to).write_text("x")) as self.fetched, \
+                mock.patch("install_engine.check"):
+            code, _, err = run(install_engine.main, "maia3", *args)
+        return code, err, [c.args[0] for c in runs.call_args_list if "pip" in c.args[0]]
+
+    def test_maia3_is_not_downloaded_again(self):
+        self.assertEqual(self.install_maia3()[0], 0)
+        code, err, installs = self.install_maia3()
+        self.assertEqual((code, installs, self.fetched.called), (0, [], False))
+        self.assertIn("already installed", err)
+        _, _, installs = self.install_maia3("--net", "23m")  # another model, with the same packages
+        self.assertEqual((installs, self.fetched.call_count), ([], 1))
+        _, _, installs = self.install_maia3("--net", "23m", "--force")
+        self.assertEqual((len(installs), self.fetched.call_count), (2, 1))
+
+    def test_maia3_says_at_once_that_a_system_will_not_do(self):
+        code, err, installs = self.install_maia3(system="macos-x86-64")
+        self.assertEqual((code, installs, self.fetched.called), (1, [], False))
+        self.assertIn("maia3 doesn't work on macos-x86-64", err)
+
+    def test_maia3_leaves_nothing_outside_its_folder(self):
+        """pip would keep a copy of the packages, hundreds of MB, in the user's cache."""
+        code, err, installs = self.install_maia3()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(len(installs), 2)
+        for command in installs:
+            self.assertIn("--no-cache-dir", command)
+            self.assertTrue(command[0].startswith(str(Path(".engines/maia3"))))
+        self.assertEqual(sorted(p.name for p in Path(".engines/maia3").iterdir()),
+                         ["engine.json", "maia3-5m.pt", "python"])
+
+    def test_there_is_no_default_engine(self):
+        for args in ((), ("--which",), ("--check",), ("--remove",), ("--force",)):
+            with self.subTest(args):
+                code, _, err = self.install(*args)
+                self.assertEqual(code, 2)
+                self.assertIn("stockfish, maia3, lc0", err)
+                self.assertFalse(self.fetched.called)
+
+    def test_never_touches_a_folder_with_other_things_in_it(self):
+        Path("tools/mine").mkdir(parents=True)
+        code, _, err = self.install("stockfish", "--dest", "tools")
+        self.assertEqual(code, 1)
+        self.assertIn("has other things in it", err)
+        self.assertEqual(self.install("stockfish", "--dest", "tools", "--remove")[0], 1)
+        self.assertTrue(Path("tools/mine").exists())
+        self.assertEqual(self.install("stockfish", "--dest", "tools/new")[0], 0)
+        self.assertEqual(self.install("stockfish", "--dest", "tools/new", tag="v2")[0], 0)
+        self.assertEqual(self.install("stockfish", "--dest", "tools/new", "--remove")[0], 0)
+        self.assertEqual([p.name for p in Path("tools").iterdir()], ["mine"])
+
+    def test_what_a_failed_install_left_can_be_removed(self):
+        Path(".engines/maia3/python").mkdir(parents=True)
+        self.assertEqual(self.install("maia3", "--remove")[0], 0)
+        self.assertFalse(Path(".engines/maia3").exists())
+        self.assertEqual(self.install("maia3", "--remove")[0], 1)
+
+    def test_what_cannot_be_installed(self):
+        code, _, err = self.install("lc0", system="linux-x86-64")
+        self.assertEqual(code, 1)
+        self.assertIn("lc0 has no download for linux-x86-64", err)
+        self.assertIn("on PATH", err)
+        self.assertIn("small, medium, large, elite", self.install("lc0", "--net", "huge")[2])
+        self.assertIn("stockfish has no --net small", self.install("stockfish", "--net", "small")[2])
+        with mock.patch("install_engine.system", return_value="macos-x86-64"):
+            out = run(install_engine.main, "--list")[1]
+        self.assertRegex(out, r"maia3 +not for macos-x86-64")
+        self.assertRegex(out, r"lc0 +no download, see --help")  # it can come from Homebrew
+        self.assertIn("200 MB to download, 850 MB on disk", install_engine.missing("maia3"))
+
+    def test_an_engine_that_plays_and_one_that_does_not(self):
+        self.assertEqual(install_engine.check([sys.executable, str(FAKE_ENGINE)]), "Fake 1")
+        with self.assertRaisesRegex(FetchError, "didn't answer as an engine: oops"):
+            install_engine.check([sys.executable, "-c", "print('oops')"])
+
+    def test_an_engine_that_only_obeys_a_time_limit(self):
+        """Some ignore `go nodes` and search forever (Patricia did)."""
+        engine = ("import sys\n"
+                  "for line in sys.stdin:\n"
+                  "    word = line.split()[0]\n"
+                  "    answer = {'uci': 'uciok', 'isready': 'readyok', 'go': 'movetime' in line and 'bestmove e2e4'}\n"
+                  "    if answer.get(word): print(answer[word], flush=True)\n")
+        install_engine.check([sys.executable, "-c", engine], seconds=5)
 
 
 class Tables(TempDirTest):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark the local Stockfish on this computer and save the best settings.
+"""Benchmark an engine on this computer and save the best settings.
 
 Optional: without it the tools choose settings from the CPUs and free memory (see
 chesskit.engine_settings and hash_size). Worth running once on a computer that is used
@@ -21,16 +21,16 @@ keeping it the same keeps reports comparable.
 
 Engine start-up is included in the analysis timings, as in a real run.
 Results go to knowledge/machine.json, which chesskit.engine_settings() reads.
-The file records the engine version; tools ignore it (and say so) when it was made
-for a different engine or CPU. Takes about
-3 minutes (--quick: about 1).
+It holds one engine's settings, the last one measured, and its version: tools ignore it (and
+say so) with a different engine or CPU. Takes about 3 minutes (--quick: about 1).
 
 Examples:
-  benchmark_engine.py
-  benchmark_engine.py --quick              # fewer configurations, shallower
-  benchmark_engine.py --show               # print the saved settings
+  benchmark_engine.py --engine stockfish
+  benchmark_engine.py --engine stockfish --quick   # fewer configurations, shallower
+  benchmark_engine.py --show                       # print the saved settings
 
 Notes:
+- Only for stockfish: lc0 chooses its own threads, and maia3 doesn't search.
 - Not needed. Without it, the engine tools choose their settings from the CPUs and free
   memory this process may use, container limits included:
     threads  all but one. The whole-game pass uses that many one-thread engines, or fewer if
@@ -64,7 +64,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from chesskit import (ANALYSIS_HASH, MACHINE_FILE, ChessError, hash_size, installed_engine,  # noqa: E402
+from chesskit import (ANALYSIS_HASH, MACHINE_FILE, TUNABLE, ChessError, hash_size, installed_engine,  # noqa: E402
                       open_engine, open_engines, play_line)
 from machine import available_cpus  # noqa: E402
 
@@ -128,7 +128,7 @@ def cpu_name() -> str:
     return platform.processor() or platform.machine()
 
 
-def run_analysis(boards, workers: int, threads: int, depth: int, hash_mb: int) -> float:
+def run_analysis(kind: str, boards, workers: int, threads: int, depth: int, hash_mb: int) -> float:
     """Wall time to search every board to `depth` with `workers` engines of `threads` each.
 
     Includes starting the engines, as a real analyze_game.py run does.
@@ -137,7 +137,7 @@ def run_analysis(boards, workers: int, threads: int, depth: int, hash_mb: int) -
     for b in boards:
         todo.put(b)
     t0 = time.perf_counter()
-    engines = open_engines(workers, threads, hash_mb)
+    engines = open_engines(kind, workers, threads, hash_mb)
 
     def work(e):
         while True:
@@ -158,9 +158,9 @@ def run_analysis(boards, workers: int, threads: int, depth: int, hash_mb: int) -
     return elapsed
 
 
-def run_single(boards, threads: int, seconds: float, hash_mb: int) -> int:
+def run_single(kind: str, boards, threads: int, seconds: float, hash_mb: int) -> int:
     """Average nodes per second of a fixed-time search with `threads` threads."""
-    e = open_engine(threads, hash_mb)
+    e = open_engine(kind, threads, hash_mb)
     e.analyse(chess.Board(), chess.engine.Limit(depth=1))
     nps = []
     for b in boards:
@@ -173,10 +173,10 @@ def run_single(boards, threads: int, seconds: float, hash_mb: int) -> int:
     return int(sum(nps) / len(nps)) if nps else 0
 
 
-def run_fill(boards, threads: int, seconds: float) -> float:
+def run_fill(kind: str, boards, threads: int, seconds: float) -> float:
     """MB of hash filled per second by a search with `threads` threads."""
-    hash_mb = hash_size(threads, seconds)
-    e = open_engine(threads, hash_mb)
+    hash_mb = hash_size(kind, threads, seconds)
+    e = open_engine(kind, threads, hash_mb)
     rates = []
     for b in boards:
         info = e.analyse(b, chess.engine.Limit(time=seconds), game=id(b))
@@ -197,10 +197,11 @@ def analysis_configs(logical: int, physical: int) -> list[tuple[int, int]]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Benchmark Stockfish on this computer and save the best settings.",
+        description="Benchmark an engine on this computer and save the best settings.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__.split("\n", 1)[1].strip(),
     )
+    ap.add_argument("--engine", choices=TUNABLE, help="which engine, needed unless you give --show")
     ap.add_argument("--quick", action="store_true", help="fewer configurations, shallower search")
     ap.add_argument("--show", action="store_true", help="print the saved settings and exit")
     ap.add_argument("--out", default=str(MACHINE_FILE), help=f"output file (default {MACHINE_FILE})")
@@ -212,7 +213,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
-        engine = installed_engine()
+        if not opts.engine:
+            raise ChessError(f"which engine? Give --engine {' or '.join(TUNABLE)}")
+        engine = installed_engine(opts.engine)
         logical = available_cpus()
         physical = min(logical, physical_cores() or max(1, logical // 2))
         boards = test_positions()
@@ -228,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
             configs = [c for c in configs if c[1] in (1, 2) or c == (1, physical)]
         analysis = []
         for w, t in configs:
-            secs = run_analysis(boards, w, t, depth, ANALYSIS_HASH)
+            secs = run_analysis(opts.engine, boards, w, t, depth, ANALYSIS_HASH)
             analysis.append({"workers": w, "threads": t, "seconds": round(secs, 2)})
             print(f"  {w:>2} engines x {t:>2} threads: {secs:6.1f}s", file=sys.stderr)
         best_a = min(analysis, key=lambda r: r["seconds"])
@@ -238,13 +241,13 @@ def main(argv: list[str] | None = None) -> int:
         candidates = sorted({1, 2, 4, physical, logical} & set(range(1, logical + 1)))
         single = []
         for t in candidates:
-            nps = run_single(sample, t, 1.0 if opts.quick else 2.0, 256)
+            nps = run_single(opts.engine, sample, t, 1.0 if opts.quick else 2.0, 256)
             single.append({"threads": t, "nps": nps})
             print(f"  {t:>2} threads: {nps:>12,} nps", file=sys.stderr)
         top = max(r["nps"] for r in single)
         best_s = min((r for r in single if r["nps"] >= 0.95 * top), key=lambda r: r["threads"])
 
-        fill = run_fill(sample, best_s["threads"], 3.0 if opts.quick else 5.0)
+        fill = run_fill(opts.engine, sample, best_s["threads"], 3.0 if opts.quick else 5.0)
         print(f"  hash filled with {best_s['threads']} threads: {fill:.0f} MB/s", file=sys.stderr)
     except (ChessError, chess.engine.EngineError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -254,6 +257,7 @@ def main(argv: list[str] | None = None) -> int:
         "cpu": cpu_name(),
         "logical_cpus": logical,
         "physical_cores": physical,
+        "kind": opts.engine,
         "engine": engine["name"],
         "engine_tag": engine.get("tag"),
         "benchmarked": dt.date.today().isoformat(),

@@ -23,9 +23,9 @@ class EngineServer(TempDirTest):
     def start(self, name="e", idle=60):
         with mock.patch("engine_server.subprocess.Popen",
                         side_effect=lambda cmd, **kw: real_popen([sys.executable, str(FAKE_ENGINE)], **kw)), \
-                mock.patch("install_stockfish.find_stockfish", return_value="fake"), \
+                mock.patch("install_engine.engine_command", return_value=["fake"]), \
                 mock.patch("chesskit.syzygy_path", return_value=None):
-            server = engine_server.Server(name, 1, 16, idle)
+            server = engine_server.Server(name, "stockfish", 1, 16, idle)
         thread = threading.Thread(target=server.serve, daemon=True)
         thread.start()
         def end():  # a real server's pipes close with its process
@@ -45,7 +45,7 @@ class EngineServer(TempDirTest):
 
     def busy(self, name="e"):
         """A tool in the middle of an endless search."""
-        engine = chesskit.open_engine(server=name)
+        engine = chesskit.open_engine("stockfish", server=name)
         search = engine.analysis(chess.Board())
         search.get()
 
@@ -63,10 +63,10 @@ class EngineServer(TempDirTest):
         sent = []
         send = server.send
         server.send = lambda line: (sent.append(line), send(line))
-        first = chesskit.open_engine(server="e")
+        first = chesskit.open_engine("stockfish", server="e")
         self.assertEqual(self.lines(first, multipv=3), 3)
         first.quit()
-        second = chesskit.open_engine(server="e")
+        second = chesskit.open_engine("stockfish", server="e")
         sent.clear()
         infos = second.analysis(chess.Board(), chess.engine.Limit(depth=1))
         infos.wait()
@@ -78,7 +78,7 @@ class EngineServer(TempDirTest):
         first, search = self.busy()
         got = []
         with mock.patch("chess.engine.SimpleEngine.popen_uci", wraps=chess.engine.SimpleEngine.popen_uci) as popen:
-            t = threading.Thread(target=lambda: got.append(chesskit.open_engine(server="e")))
+            t = threading.Thread(target=lambda: got.append(chesskit.open_engine("stockfish", server="e")))
             t.start()
             time.sleep(1)
             self.assertEqual(got, [])
@@ -123,10 +123,23 @@ class EngineServer(TempDirTest):
         self.assertEqual(code, 1)
         self.assertIn("another tool", err)
 
+    def test_tools_take_the_engine_from_the_server(self):
+        self.start()
+        opts = mock.Mock(server="e", engine=None)
+        self.assertEqual(chesskit.chosen_engine(opts), "stockfish")
+        opts.engine = "lc0"
+        with self.assertRaisesRegex(chesskit.ChessError, "'e' is stockfish, not lc0"):
+            chesskit.chosen_engine(opts)
+
+    def test_starting_one_needs_an_engine(self):
+        code, _, err = run(engine_server.main, "start", "e")
+        self.assertEqual(code, 2)
+        self.assertIn("--engine", err)
+
     def test_clear_and_list_when_free(self):
         self.start()
         self.assertEqual(run(engine_server.main, "clear", "e")[0], 0)
-        self.assertIn("e: 1 threads", run(engine_server.main, "list")[1])
+        self.assertIn("e: Fake 1, 1 threads", run(engine_server.main, "list")[1])
 
     def test_stops_when_idle_but_not_while_in_use(self):
         _, thread = self.start(idle=0.5)
@@ -147,7 +160,7 @@ class EngineServer(TempDirTest):
         with RawServer(b"HTTP/1.1 400 Bad Request\r\n") as other:  # another program has the port now
             self.leftover(other.sock.getsockname()[1])
             with self.assertRaisesRegex(chesskit.ChessError, "engine_server.py start z"):
-                chesskit.open_engine(server="z")
+                chesskit.open_engine("stockfish", server="z")
             self.assertIn("no engines running", run(engine_server.main, "list")[1])
         self.assertIsNone(engine_server.read_state("z"))
 

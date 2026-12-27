@@ -26,12 +26,14 @@ class Benchmark(TempDirTest):
                 mock.patch("chesskit.free_memory_mb", return_value=16000), \
                 mock.patch("benchmark_engine.physical_cores", return_value=2), \
                 mock.patch("benchmark_engine.cpu_name", return_value="CPU"), \
-                mock.patch("benchmark_engine.run_analysis", side_effect=lambda b, w, t, d, h: abs(w - 2) + t), \
-                mock.patch("benchmark_engine.run_single", side_effect=lambda b, t, s, h: min(t, 2) * 1000 + t), \
+                mock.patch("benchmark_engine.run_analysis", side_effect=lambda k, b, w, t, d, h: abs(w - 2) + t), \
+                mock.patch("benchmark_engine.run_single", side_effect=lambda k, b, t, s, h: min(t, 2) * 1000 + t), \
                 mock.patch("benchmark_engine.run_fill", return_value=12.0):
-            self.assertEqual(run(benchmark_engine.main)[0], 0)
-            s = chesskit.engine_settings()
+            self.assertEqual(run(benchmark_engine.main)[0], 1)  # which engine?
+            self.assertEqual(run(benchmark_engine.main, "--engine", "stockfish")[0], 0)
+            s = chesskit.engine_settings("stockfish")
         self.assertEqual(json.loads(Path("knowledge/machine.json").read_text())["engine_tag"], "sf_1")
+        self.assertEqual(json.loads(Path("knowledge/machine.json").read_text())["kind"], "stockfish")
         # 2 threads are within 5% of the fastest, 4.
         self.assertEqual((s["benchmarked"], s["analysis_workers"], s["analysis_threads"], s["single_threads"]),
                          (True, 2, 1, 2))

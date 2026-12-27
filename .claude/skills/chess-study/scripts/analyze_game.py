@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Analyze a whole game with the local Stockfish, Lichess-style.
+"""Analyze a whole game with a local engine, Lichess-style.
 
 Evaluates every position in the main line, then for every move computes the
 mover's win% drop, a Lichess judgment (inaccuracy ?! >= 5, mistake ? >= 10,
@@ -12,17 +12,18 @@ Prints a readable report to stdout. Optionally writes an annotated PGN
 and existing comments kept) and a JSON file with every number.
 
 Examples:
-  analyze_game.py games/<id>/source.pgn
-  analyze_game.py games/<id>/source.pgn --side me --depth 20 \\
+  analyze_game.py games/<id>/source.pgn --engine stockfish
+  analyze_game.py games/<id>/source.pgn --engine stockfish --side me --depth 20 \\
       -o games/<id>/engine/annotated.pgn --json games/<id>/engine/analysis.json
-  analyze_game.py game.pgn --all            # list every move, not only flagged ones
-  analyze_game.py game.pgn --side me --verify   # re-search flagged moves deeper
+  analyze_game.py game.pgn --engine stockfish --all   # list every move, not only flagged ones
+  analyze_game.py game.pgn --engine stockfish --side me --verify   # re-search flagged moves deeper
 
 --verify:
 - Re-searches the positions before and after every flagged move, and every move within 3 win%
   points of being flagged, with one engine on all threads: to --verify-depth, at most
   --verify-time per search. Positions with a deeper Lichess cloud eval (the opening, usually)
-  take that instead. Latest positions go first, so refutations carry back through the hash.
+  take that instead, with stockfish, which made them. Latest positions go first, so
+  refutations carry back through the hash.
 - A search that visited fewer positions than the first pass and got no deeper is tried once
   more, then dropped if still smaller; the report says how many. (Reported depth alone is no
   guide: it isn't comparable between one thread and many, or a cold and a warm hash.)
@@ -33,13 +34,24 @@ Examples:
   reproducible, because its searches are limited by time and use several threads.
 - It takes the whole game, not one move. To look deeper at a single move, or when a verified
   mark is still in doubt, give the move played and the best one a long search:
-  eval_position.py ... --moves "O-O-O,O-O" --movetime 60 (from the position before the move).
+  eval_position.py ... --engine stockfish --moves "O-O-O,O-O" --movetime 60 (from the position
+  before the move).
+
+--engine says which engine; there is no default (install_engine.py --help says what each is good
+at). maia3 gives no evals, so it can't be used here.
+- The marks are that engine's own opinion, on its own scale. stockfish's compare with Lichess's,
+  which uses it too. lc0 may judge quiet positions differently: compare which moves they mark, not
+  the numbers, and check one with stockfish before you teach it.
+- lc0's marks come out too harsh: its evals grow faster in a good position, and the thresholds
+  are Lichess's. In a test game it gave ?? to three moves that another engine only gave ?!.
+- lc0 gets 5 s per position instead of a depth, because its depth doesn't compare, and one
+  position at a time, so a game takes several minutes.
 
 Notes:
 - The report lists the flagged moves with an --at selector for each, evals and win% before
   and after, time spent on the move and clock left (from [%clk]), and the best line.
 - The first pass runs several engines in parallel (benchmark_engine.py --help says how
-  many): about 35 s for a 75-ply game at depth 20 on a 6-core CPU.
+  many): about 35 s for a 75-ply game at depth 20 with stockfish on a 6-core CPU.
 - The same game at the same depth and hash gives the same report. The hash size (shown in
   the report) can tip a borderline judgment, so don't read much into a mark near a
   threshold.
@@ -67,7 +79,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from chesskit import (ChessError, add_engine_args, check_server, cloud_eval, cp_of, engine_limit, engine_name,  # noqa: E402
+from chesskit import (ChessError, add_engine_args, chosen_engine, cloud_eval, cp_of, engine_limit, engine_name,  # noqa: E402
                       fmt_pov, game_accuracy, limit_desc, judge, line_san, load_game, move_accuracy,
                       move_label, open_engine, open_engines, engine_settings, hash_size, parse_side, selector, win_percent)
 
@@ -91,7 +103,7 @@ CHUNK = 8    # positions per work unit
 WARMUP = 2   # extra later positions searched first (results discarded) to seed the hash
 
 
-def analyze(game: chess.pgn.Game, limit: chess.engine.Limit, workers: int, threads: int,
+def analyze(kind: str, game: chess.pgn.Game, limit: chess.engine.Limit, workers: int, threads: int,
             hash_mb: int) -> list[dict]:
     """Evaluate every main-line position, spread over `workers` engines of `threads` each.
 
@@ -142,7 +154,7 @@ def analyze(game: chess.pgn.Game, limit: chess.engine.Limit, workers: int, threa
                 errors.append(e)
                 return
 
-    engines = open_engines(max(1, min(workers, todo.qsize())), threads, hash_mb)
+    engines = open_engines(kind, max(1, min(workers, todo.qsize())), threads, hash_mb)
     try:
         ts = [threading.Thread(target=work, args=(e,)) for e in engines]
         for t in ts:
@@ -165,7 +177,7 @@ def _moves_to_check(report: dict, side) -> list[int]:
             and (side is None or m["color"] == ("white" if side else "black"))]
 
 
-def verify(game, infos: list[dict], report: dict, depth: int, seconds: float, hash_mb: int | None,
+def verify(kind: str, game, infos: list[dict], report: dict, depth: int, seconds: float, hash_mb: int | None,
            side, server: str | None = None) -> dict:
     """Re-search the positions around flagged moves deeper, in place: to `depth`, at most
     `seconds` each (twice that when the first try is a smaller search than the first
@@ -183,16 +195,17 @@ def verify(game, infos: list[dict], report: dict, depth: int, seconds: float, ha
     depths: list[int] = []
     kept_first = 0
     pending = {p for k in _moves_to_check(report, side) for p in (k, k + 1)}
-    # Lichess's cached deep evals cover the opening: use them where deeper than the target.
+    # Lichess's cached deep evals cover the opening: use them where deeper than the target. They are
+    # Stockfish's, so they don't mix with another engine's scale.
     # Ask in game order and stop at the first position Lichess doesn't have.
     cloud: dict[int, dict] = {}
-    for p in sorted(pending):
+    for p in sorted(pending) if kind == "stockfish" else ():
         c = cloud_eval(boards[p]) if terminal_info(boards[p]) is None else None
         if not c:
             break
         if (c[0]["depth"] or 0) > depth:
             cloud[p] = c[0]
-    engine = open_engine(None, hash_mb, server, seconds)
+    engine = open_engine(kind, None, hash_mb, server, seconds)
     t0 = time.time()
     try:
         for _ in range(VERIFY_ROUNDS):
@@ -397,7 +410,7 @@ def print_report(game, report: dict, engine_desc: str, side, show_all: bool) -> 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Analyze a game with Stockfish, Lichess-style.",
+        description="Analyze a game with a local engine, Lichess-style.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__.split("\n", 1)[1].strip(),
     )
@@ -428,24 +441,27 @@ def main(argv: list[str] | None = None) -> int:
         side = parse_side(opts.side, game)
         if not list(game.mainline_moves()):
             raise ChessError("the game has no moves")
+        kind = chosen_engine(opts)  # checks the server now, not after the first pass
+        if kind == "maia3":
+            raise ChessError("maia3 gives no evals; ask it about one position: eval_position.py --engine maia3 --elo ...")
         limit = engine_limit(opts)
-        if opts.verify and opts.engine:
-            check_server(opts.engine)  # now, not after the first pass
-        probe = open_engine(1, 16)
+        if kind == "lc0" and not (opts.depth or opts.movetime):
+            limit = chess.engine.Limit(time=5)
+        probe = open_engine(kind, 1, 16)
         name = engine_name(probe)
         probe.quit()
         desc = f"{name}, {limit_desc(limit)}" + ("/position" if limit.time else "")
-        settings = engine_settings()
-        workers = opts.workers or settings["analysis_workers"]
+        settings = engine_settings(kind)
+        workers = opts.workers or (1 if kind == "lc0" else settings["analysis_workers"])
         threads = opts.threads or settings["analysis_threads"]
-        hash_mb = opts.hash or hash_size(threads, engines=workers)
+        hash_mb = opts.hash or hash_size(kind, threads, engines=workers)
         desc += f", {hash_mb} MB hash"  # it can tip a borderline judgment
-        infos = analyze(game, limit, workers, threads, hash_mb)
+        infos = analyze(kind, game, limit, workers, threads, hash_mb)
         report = build_report(game, infos)
         verification = None
         if opts.verify:
-            verification = verify(game, infos, report, opts.verify_depth, opts.verify_time,
-                                  opts.verify_hash, side, opts.engine)
+            verification = verify(kind, game, infos, report, opts.verify_depth, opts.verify_time,
+                                  opts.verify_hash, side, opts.server)
             desc += (f"; flagged moves re-searched to depth {opts.verify_depth} "
                      f"(at most {opts.verify_time:g}s/position)")
         sys.stdout.reconfigure(encoding="utf-8")

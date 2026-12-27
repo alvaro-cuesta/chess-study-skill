@@ -1,13 +1,13 @@
 ---
 name: chess-study
-description: Toolkit for studying chess games and coaching. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, wants to learn from their games or improve, asks about a position, wants to see a chess position or diagram, or wants to go over moves on an interactive board. Provides scripts that fetch games (and get Lichess server analysis for them), player profiles and whole game histories (with stats on results, openings and time trouble), analyze games and positions with a local Stockfish, list the facts of a position, query the opening explorer and endgame tablebase, render positions as SVG, PNG, or HTML analysis sheets, and share a live board with the user in their browser; plus a coaching guide for level-appropriate game reviews.
+description: Toolkit for studying chess games and coaching. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, wants to learn from their games or improve, asks about a position, wants to see a chess position or diagram, or wants to go over moves on an interactive board. Provides scripts that fetch games (and get Lichess server analysis for them), player profiles and whole game histories (with stats on results, openings and time trouble), analyze games and positions with local chess engines, list the facts of a position, query the opening explorer and endgame tablebase, render positions as SVG, PNG, or HTML analysis sheets, and share a live board with the user in their browser; plus a coaching guide for level-appropriate game reviews.
 license: GPL-3.0-or-later
-compatibility: Needs Python 3.10+ and python-chess. Engine analysis needs Stockfish (an installer script is included). PNG output needs cairosvg or Chrome/Edge. Needs network access to Lichess and Chess.com for games, openings and endgames, and to GitHub and PyPI for installing.
+compatibility: Needs Python 3.10+ and python-chess. Engine analysis needs a chess engine (an installer script is included). PNG output needs cairosvg or Chrome/Edge. Needs network access to Lichess and Chess.com for games, openings and endgames, and to GitHub, PyPI and a few other sites for installing.
 ---
 
 # Chess study toolkit
 
-A set of small, composable command-line tools for working with chess games. All scripts live in `scripts/` next to this file and need Python 3.10+. `fetch_game.py`, `fetch_user.py`, `player_games.py`, `lichess_login.py`, `install_stockfish.py` and `check_network.py` use only the standard library (`player_games.py stats` leaves out the endgames and winning chances without python-chess). The rest need python-chess (`python -m pip install --user chess`), and the engine tools need Stockfish (`install_stockfish.py`). `chesskit.py` is a shared module, not a tool.
+A set of small, composable command-line tools for working with chess games. All scripts live in `scripts/` next to this file and need Python 3.10+. `fetch_game.py`, `fetch_user.py`, `player_games.py`, `lichess_login.py`, `install_engine.py` and `check_network.py` use only the standard library (`player_games.py stats` leaves out the endgames and winning chances without python-chess). The rest need python-chess (`python -m pip install --user chess`), and the engine tools need a chess engine (`install_engine.py`). `chesskit.py` is a shared module, not a tool.
 
 Position-based tools (`eval_position`, `inspect_position`, `links`, `tablebase`, `explorer`, `render_board`) share the same way of choosing a position: `--fen FEN`, or a PGN file plus `--at` (`start`, `end`, `12w` / `12.` = after White's 12th move, `12b` / `12...` = after Black's 12th, or a ply number). `--line "Qh5 g6"` plays moves from there first, to look at a hypothetical position; `pass` in a line passes the turn, which shows what the opponent threatens (`eval_position.py --at 21w --line pass`).
 
@@ -23,21 +23,23 @@ The tools talk to these domains. Sandboxes such as Claude's code execution only 
 |---|---|
 | Lichess games, studies, broadcasts, players, histories, server analysis, cloud evals | `lichess.org` |
 | Opening explorer | `explorer.lichess.org` |
-| Endgame tablebase, and downloading tables for Stockfish (optional) | `tablebase.lichess.org` |
+| Endgame tablebase, and downloading endgame tables (optional) | `tablebase.lichess.org` |
 | Chess.com games, players, histories | `www.chess.com`, `api.chess.com` |
-| Installing Stockfish | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
+| Installing the `stockfish` engine | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
+| Installing the `maia3` engine | `github.com`, `codeload.github.com`, `huggingface.co`, `us.aws.cdn.hf.co`, `download.pytorch.org`, `pypi.org`, `files.pythonhosted.org` |
+| Installing the `lc0` engine | `api.github.com`, `github.com`, `release-assets.githubusercontent.com`, `storage.lczero.org`, `raw.githubusercontent.com` |
 | Installing python-chess, if missing | `pypi.org`, `files.pythonhosted.org` |
 
 - When a tool fails with a network error or a "blocked" message (they mention `check_network.py`), run `python scripts/check_network.py`. It probes every domain and prints which features are blocked and the exact domains to allow. `--only explorer,tablebase` checks just some features. In a sandboxed environment, running it once at the start of a session avoids surprises.
 - Then tell the user which domains to add and what each one unlocks, and that they're added in their environment's network allowlist (in Claude apps, the code execution settings). Ask them to tell you when it's done, and re-run the check.
-- Don't work around a block: no mirrors, other hosts or proxies. Carry on with what works (e.g. local Stockfish analysis without the explorer) and say what is missing.
+- Don't work around a block: no mirrors, other hosts or proxies. Carry on with what works (e.g. local engine analysis without the explorer) and say what is missing.
 
 ## How to study a game
 
 1. Fetch it into its folder: `fetch_game.py --into games <link>`.
    - **Lichess game without server analysis** (`meta.json` has `"has_evals": false`): by default, get Lichess's analysis too. Run `lichess_analysis.py <folder> --open --wait --into games` in the background, and tell the user that a browser tab is open and they need to click "Request a computer analysis" (Lichess doesn't let API tokens request it). Carry on with the next steps meanwhile. When it finishes, `source.pgn` has Lichess's evals; use them as a second opinion next to the local engine. Skip this if the user says not to bother.
    - Chess.com games: no Lichess analysis unless the user explicitly asks to import the game.
-2. If `install_syzygy.py --status` says `missing`, ask the user whether to download the endgame tables first (see `install_syzygy.py`). Then run `analyze_game.py` on `source.pgn` (`--side me` if it's the user's game) with `--verify`, in the background (it takes a few minutes), and save the annotated PGN and JSON in `games/<id>/engine/`. Judge moves by the verified report.
+2. If `install_syzygy.py --status` says `missing`, ask the user whether to download the endgame tables first (see `install_syzygy.py`). Then run `analyze_game.py` on `source.pgn` (`--side me` if it's the user's game) with `--verify` and the engine you choose (usually `--engine stockfish`, so that its marks compare with Lichess's), in the background (it takes a few minutes), and save the annotated PGN and JSON in `games/<id>/engine/`. Judge moves by the verified report.
 3. The flagged moves are where to start, not the full list: go through the game yourself too. For each critical moment, find out *why* before saying anything. Look at the position and form your own explanation first, then test it (`coach/COACH.md`, "Think first, then check"): `inspect_position.py` for the facts, `eval_position.py` for the candidate moves and lines you want to talk about, `explorer.py --deviation` for the opening, and `tablebase.py` for endgames with 8 or fewer pieces. When no short tactic explains a moment, don't stop at "it's a long engine line": decide whether it is positional or engine-deep, and for a positional one work out the plan (`coach/COACH.md`, "Positional moments").
 4. Show the moments with `render_board.py` (an HTML sheet for the user, PNGs for yourself). When you mention a move in text, add its links from `links.py`.
 
@@ -66,7 +68,7 @@ Correct a note when the discussion changes it. Leave out the answer to an exerci
   {"accounts": {"lichess": "<username>", "chesscom": "<username>"}, "updated": "YYYY-MM-DD"}
   ```
   Everything about those accounts (ratings, game history) lives in `players/`, like any other player's. `fetch_user.py <accounts> --set-me` writes it. Never guess a username; ask for it. Tools use the accounts to tell which side the user played (`--side me`, `--me`) and to show the user's games from their side.
-- **`knowledge/machine.json`** (optional) holds the engine settings measured on this computer by `benchmark_engine.py`. The engine tools read it; don't edit it by hand.
+- **`knowledge/machine.json`** (optional) holds an engine's settings, measured on this computer by `benchmark_engine.py`. The engine tools read it; don't edit it by hand.
 - **Markdown files for everything else**, one topic per file: `lessons.md` (rules for the board drawn from reviewed games, each with the games where it was missed or applied; a lesson missed in several games is a weakness; format in `coach/COACH.md`; edit it with `lessons.py`), `strengths.md`, `preferences.md` (how they like to be coached and to work: style, format, language; never what they struggle with or are good at, which goes in `lessons.md` and `strengths.md`).
 - Keep entries short and dated. Correct or remove facts that turn out to be wrong rather than piling up contradictions.
 - Record what the user says about themselves in their own terms. Don't add degree or ranking they didn't give ("the most", "especially", "often").
@@ -108,8 +110,13 @@ Getting games and players:
 
 Engine:
 - **`analyze_game.py`**: every move of a game, with Lichess's judgments and best lines. Flagged moves are a starting list: no mark means no big drop in win% at this depth, not that nothing happened. `--verify` re-searches the flagged ones deeper.
-- **`eval_position.py`**: the best lines in a position, the eval of particular moves or lines, and two candidates compared with the same follow-up. Its default search is no deeper than `analyze_game.py`'s, so it isn't a second opinion on it.
+- **`eval_position.py`**: the best lines in a position, the eval of particular moves or lines, and two candidates compared with the same follow-up. Its default search is no deeper than `analyze_game.py`'s, so it isn't a second opinion on it. With `--engine maia3 --elo 1500` it says what people of that rating would play.
 - **`tablebase.py`**: exact result and best moves with 7 or fewer pieces, and for many positions with 8.
+
+The tools that use an engine have no default one: say which with `--engine`. Choose by what you want to know, and use one, several or none as the moment asks. Their strengths are mainly what their authors or users say, with only small trials of our own:
+- `stockfish` is the strongest, and the one Lichess analyzes with, so the evals can be compared. It's usually the one for the best moves and lines, and for checking a move or a claim before you teach it, also when it comes from one of the rest.
+- `maia3` predicts what players of a given rating would play, with the chance of each move, mistakes included: which mistakes are normal at the user's level, or an opponent for them. It gives no evals.
+- `lc0` (Leela) learned by playing itself, and is known for positional play and long-term plans: another view of quiet positions. It works without a graphics card, only slower.
 
 Position facts and openings:
 - **`inspect_position.py`**: counts and lists from the rules, no engine: safe to quote, but it doesn't look for tactics or plans, or judge what it lists.
@@ -121,11 +128,11 @@ Showing and recording:
 - **`live_board.py`**: a board in the user's browser that you both control, for going over moves together: positions, side lines, what-ifs (take a piece off, pass), notes, arrows, signs, icons, pauses, a button to say "got it", and their questions. How to pace it: `coach/COACH.md`, "Teaching on the live board". Only when you run on the user's own computer.
 - **`lessons.py`**: adds games and lessons to `knowledge/lessons.md` and keeps its counts. What goes in: `coach/COACH.md`, "Remembering lessons".
 
-Setup, all optional except Stockfish itself:
-- **`install_stockfish.py`**: the local engine. If an engine tool can't find it, install it rather than judging a position yourself.
-- **`install_syzygy.py`**: endgame tables for Stockfish. **Never download them without asking the user.** Before the first engine use in a session run `--status`; if it says `missing`, ask.
+Setup, all optional except having an engine:
+- **`install_engine.py`**: installs the engines above. **Never without asking the user, with the size** that `--list` shows. If the one you need isn't there, offer to install it rather than judging a position yourself.
+- **`install_syzygy.py`**: endgame tables for the engines that can read them. **Never download them without asking the user.** Before the first engine use in a session run `--status`; if it says `missing`, ask.
 - **`lichess_login.py`**: gets a Lichess token by logging in from the browser, for the Lichess opening database and private studies. The user chooses: this, or a token they create and give you.
-- **`benchmark_engine.py`**: measures the fastest engine settings. The defaults are fine without it; offer it once on a computer used again and again, never on a temporary one.
+- **`benchmark_engine.py`**: measures the fastest settings for an engine. The defaults are fine without it; offer it once on a computer used again and again, never on a temporary one.
 - **`engine_server.py`**: keeps one engine running, for a burst of calls on related positions.
 - **`check_network.py`**: which domains are blocked (see "Network access").
 
