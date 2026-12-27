@@ -6,6 +6,16 @@ Stockfish says *what* went wrong. The skill makes the agent work out *why*, chec
 
 It follows the open [Agent Skills](https://agentskills.io/) format, so it isn't tied to one AI: any agent that supports the format, can run Python and has network access should be able to use it. You can use it in a chat app, with nothing to install on your computer, or with an agent that runs on your computer. Claude is supported both ways, in its chats and in Claude Code; other agents haven't been tested yet.
 
+## Why?
+
+"Analyze your games" is the advice everyone gets for improving at chess. But as a beginner or intermediate player, you often don't know *what* to analyze, and an engine may not help much: it shows you a better move, but you can't yet see why it's better. Engines help most with mistakes at your own level: the ones you understand as soon as you see them, because you were short of time or just missed something. To improve, you also need to understand the ones a level above yours, and those are hard to find by definition: you don't know what you don't know. The lower your rating, the more of the bigger picture you miss.
+
+I used to skim through my games and miss most of the lessons in them. Now, after an interesting one, I spend 30 to 60 minutes on it and come away with lots of lessons I would have missed.
+
+That's what this skill is for: it helps you find the moments worth your time, explains them at your level, and lets you keep asking until they make sense.
+
+Obviously it won't replace a real coach... but no coach will go over every game you lose at 1:00AM!
+
 ## Example
 
 From Morphy's famous "Opera Game" (Paris, 1858). **Why was 9...b5 bad?**
