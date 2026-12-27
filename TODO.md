@@ -22,9 +22,12 @@
   - Practice blindfold chess (not tried yet). Some ways: play a game or a few moves only by writing them in the chat, follow a line in my head and say where the pieces end up, or start from a position that I see for a moment
     - The coach has to keep the real position with a tool, not in its head, and not show it by accident: no diagrams, and links to the board only at the end
     - The live board can hide the next moves, but not the pieces. Would that help, or is the chat enough?
-- Coaching playbooks, to explore: for each kind of session, which tools help, some ways to run it and what went wrong when we tried it. "Other kinds of coaching" in `COACH.md` is already a short version
+- Coaching playbooks (or routines), to explore: for each kind of session, which tools help, some ways to run it and what went wrong when we tried it. "Other kinds of coaching" in `COACH.md` is already a short version
   - For: the coach would start from what worked before, and if each one is a separate file, it only reads the one it needs
   - Against: a playbook can turn into a script, and one written before trying the session only says what the coach already knows
+  - Whatever form they take, present them clearly as IDEAS: a ledger of what worked, open to interpretation, that the player or the coach can override at will. Never steps to follow
+  - Players can create their own routines too. To explore: where they are kept (in the player's own files, not in the skill, so that an update doesn't touch them) and how the coach finds them
+  - Say in the README that this is possible: some example routines, and that you can make your own
 - The engines (`install_engine.py`):
   - Maybe show, for every move of a game, how many players at my rating would play it and how many would find the better move (Maia-3). It would tell slips from things I still have to learn. The coach can already ask about one position at a time (`eval_position.py`), and on 8 of my missed moves that worked (2026-12-27). Is that enough, or is the whole game worth it?
   - Is Leela worth keeping? In a small trial it often chose another move than Stockfish, almost as good (`DEVELOPING.md`). Does that help to explain a quiet position, or is it only different? Also try its NVIDIA build (`--build`), which may choose differently because it sees more
