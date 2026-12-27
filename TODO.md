@@ -41,7 +41,7 @@
   | Claude Chat, web and desktop app | a temporary machine | no | file, or drawn in the conversation | no |
   | Claude Chat on the phone | a temporary machine | no | file | no |
 
-  - The coach can't always tell where I'm reading: when I moved from the computer to the phone (2026-12-27), nothing told it until I did. Find out whether it can, or have it show things in a way that works in all of them
+  - The coach can't always tell where I'm reading: when I moved from the computer to the phone via Claude Code Remote Control (2026-12-27), nothing told it until I did. Find out whether it can, or have it show things in a way that works in all of them
 
 ---
 
