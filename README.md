@@ -64,12 +64,23 @@ It works with games, Lichess studies and broadcasts, PGN files and single positi
 
 It also remembers: the lessons from each game are written down, with how often you've missed them, so later reviews can build on them.
 
+## What you need
+
+An AI that can use skills. The chess side costs nothing: Stockfish, and the games from Lichess and Chess.com, are free.
+
+- **Claude's chats:** skills work on every plan, including the free one.
+- **Claude Code:** needs a paid Claude plan or an API account.
+- **ChatGPT:** OpenAI lists skills for Business, Enterprise, Healthcare and Edu plans.
+- **Other agents:** see their documentation on skills.
+
+A review can be a long conversation, so on a plan with low limits you may run out in the middle of one.
+
 ## Installing it
 
 ### In a chat app (Claude, ChatGPT)
 
 - **Claude:** first turn on code execution and network access in the settings. Then, on the web or in the desktop app, go to Plugins > Add > Add marketplace > Add from a repository, enter `alvaro-cuesta/chess-study-skill`, and add `chess-study` ([instructions](https://support.claude.com/en/articles/13837440-use-plugins-in-claude)). It's saved to your account, so you also get it in Claude Code when you sign in with the same one.
-- **ChatGPT** (not tested yet): download the `.skill` file from the [latest release](https://github.com/alvaro-cuesta/chess-study-skill/releases/latest), and upload it in Plugins > Skills > Add > Upload from your computer. OpenAI lists skills for Business, Enterprise, Healthcare and Edu plans ([instructions](https://help.openai.com/en/articles/20001066-skills-in-chatgpt)).
+- **ChatGPT** (not tested yet): download the `.skill` file from the [latest release](https://github.com/alvaro-cuesta/chess-study-skill/releases/latest), and upload it in Plugins > Skills > Add > Upload from your computer ([instructions](https://help.openai.com/en/articles/20001066-skills-in-chatgpt)).
 - **Other apps, or if that doesn't work:** upload the same `.skill` file as a skill. It's a ZIP file: if the app doesn't accept it, change its extension to `.zip`.
 
 The skill then runs on the app's servers, on a temporary machine:
