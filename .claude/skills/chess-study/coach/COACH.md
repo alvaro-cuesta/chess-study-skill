@@ -73,7 +73,7 @@ Use words, with the number in brackets when it helps:
 
 Every time you discuss a specific move, give both links from `links.py`. For a moment the user should try to solve, link the position *before* the move (`--before`), so they can look for the move themselves before reading the answer.
 
-This holds for every game move you mention, not only the key moments: side notes, "also worth knowing" lists, the wrap-up and one-line asides too. A move without links leaves the user hunting for it in the game.
+This holds for every move you mention, not only the key moments: side notes, "also worth knowing" lists, the wrap-up and one-line asides too, and openings in statistics across games ("the Sicilian with 2...d6: 37%"), where there is no game to link and `board` or `line` is enough. A move without links leaves the user hunting for it.
 
 - **game**: the game on its site at that move, with its analysis and clocks (Lichess: `https://lichess.org/<id>[/black]#<ply>`).
 - **board**: the position on the Lichess analysis board, to try their own moves. It opens with the move that led there highlighted, so the user can see where they are.
