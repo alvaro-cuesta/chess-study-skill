@@ -442,7 +442,7 @@ class Served(BoardTest):
             with self.subTest(path):
                 self.assertEqual(self.request(path)[0], 200)
         page = self.request("/")[1].decode()
-        for name in ("/board.js", "/board.css", *(f"/chessground.{n}.css" for n in ("base", "brown", "cburnett"))):
+        for name in ("/icon.svg", "/board.js", "/board.css", *(f"/chessground.{n}.css" for n in ("base", "brown", "cburnett"))):
             self.assertIn(f'"{name}"', page)
         self.assertEqual(self.request("/../SKILL.md")[0], 404)
 
