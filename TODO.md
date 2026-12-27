@@ -1,15 +1,20 @@
 - Interactive board: the shared board works (`live_board.py`). Still to do:
-  - Practice openings on it (the Scotch was tried briefly on 2026-12-25, up to move 5: go on with it, to see what it needs)
-    - Maybe: list the common replies at my level that I don't have an answer to yet
-  - Short answers next to the board, so that I don't have to look away. Explore the options first: the chat is a strength, and the conversation shouldn't be lost from it
-  - Practice my own mistakes: show the position from my game with the next moves hidden, the least recently practiced lesson first (needs a record of what I practiced and when)
   - Explore Claude Code channels, which push what I do on the board straight to Claude, without the 30-minute limit of `watch`. They are a research preview and need a special start option; check whether they work in VS Code
   - Later: read the coach's comments aloud
   - Maybe also make it Claude-chat ready with an interface that allows interactive coaching like e.g. widgets or whatever...
     - Explore the options before building one. A page (artifact) can hold a board to play on, as ChessDrive's do, but pages can feel awkward
     - A published page can also keep data that Claude reads and writes, and has a button-like way to send something to the Claude Code session that published it (from the docs on 2026-12-26, not tried). So one page could be the shared board everywhere, phone included. To test: does it work in the phone app, how fast does Claude hear a move, and can Claude Chat read the data too?
     - In Claude Chat on the web and the desktop app, Claude can draw inside the conversation, and a click there can send it a message. Not in the phone apps
-  - Or maybe just render boards inline, have a way to render via unicode or whatever, maybe illustrate images and tell the coach to use them more...
+- Kinds of session to explore, by trying them for real: is the skill missing any tools or affordances for them? What we learn could also go into a playbook (next entry)
+  - Practice openings on the live board: go on with the Scotch (tried briefly on 2026-12-25, up to move 5), to see what it needs. For example, should the coach remember which openings I play, and which lines I've practiced?
+    - Maybe: list the common replies at my level that I don't have an answer to yet
+  - Practice my own mistakes: show the position from my game with the next moves hidden, the least recently practiced lesson first. That needs a record of what I practiced and when: `lessons.md` can hold dated notes, but is that enough?
+  - Play against me and explain at the same time (tried on 2026-12-27, from a position in one of my games)
+    - What should the opponent play once Lichess has too few games at my level? Stockfish plays too well, and random mistakes to make it weaker don't feel like a person's (maybe Maia, below)
+    - See which of the ideas in `COACH.md` work best: waiting after a mistake so that I can take it back, speaking more or less often, going back to an earlier move and playing on from there
+- Coaching playbooks, to explore: for each kind of session, which tools help, some ways to run it and what went wrong when we tried it. "Other kinds of coaching" in `COACH.md` is already a short version
+  - For: the coach would start from what worked before, and if each one is a separate file, it only reads the one it needs
+  - Against: a playbook can turn into a script, and one written before trying the session only says what the coach already knows
 - Engines other than Stockfish: each has different strengths, so compare them on real positions before adding one
   - Maia (plays like people at a given rating): as my opponent, and to tell which mistakes are normal at my level, by comparing what several ratings would play. Start with Maia-3 (github.com/CSSLab/maia3): one model for many ratings, and the 5M one runs without a graphics card. AGPL, so installed separately
   - Leela (a neural network, known for positional play, slow without a graphics card): a second opinion on quiet positions
@@ -22,10 +27,13 @@
 - Remind the coach in `SKILL.md` that it can search my games for any position or pattern with a few lines of Python, e.g. for other games where a lesson came up, or "have I been here before?", by any move order. It should say what it searched for: a pattern only finds what it describes
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
 - Lichess's signs in links: links to its analysis board can't carry them, because it only reads the moves (checked 2026-12-26). Maybe through a Lichess study, which keeps signs and comments, but needs a token that can write studies
-- Render themes
+- Render themes: let the player customize the colors etc. of the diagrams, and maybe of the live board
+- Setup helper for initializing the skill and its dependencies. There are separate pieces (the install prompt in the README, the installers, the network check, the Lichess login), but nothing that takes a new player through them. It could also set up the folder for their chess (see "Online persistence")
 - README: a picture of the live board
 - Ensure stuff like Lichess login works in Claude Chat, and installing the skill from the repo (Plugins > Add marketplace)
-- Help the SKILL understand if it's running on a persistent or ephemeral environment and behave differently
+- **Help the skill understand which environment it's running on**, persistent or ephemeral, so that it can behave differently. Today `SKILL.md` mentions temporary machines, but never says how to tell
+  - Why it matters: on an ephemeral one, my files are lost with the chat (only the README says so, and the coach should offer me a ZIP before I leave), Stockfish has to be installed again, large downloads and benchmarks are wasted, and the live board can't be opened
+  - How, to explore: what the coach can already tell by itself, a tool that reports the signs (a container, a `knowledge/` folder from before...), or asking me when it isn't clear. A wrong guess can lose my notes, so it should say what it assumed
 - Other affordances for each place where I may be using the skill, and sometimes several at the same time on the same conversation, so what works in one may not open in another. Then say in `SKILL.md` what to use where. What is known (2026-12-26, from the docs except where it says tried):
 
   | Place | The skill runs on | Files stay | Showing a picture | Live board |
@@ -37,10 +45,11 @@
   | Claude Chat on the phone | a temporary machine | no | file | no |
 
   - The coach can't always tell where I'm reading: when I moved from the computer to the phone via Claude Code Remote Control (2026-12-27), nothing told it until I did. Find out whether it can, or have it show things in a way that works in all of them
+  - Maybe render boards inline in the conversation, as text (unicode) or as pictures, and tell the coach to use them more. The coach can already write one as text without a tool (only tried in VS Code, on 2026-12-27); it should work everywhere, phone included
 
 ---
 
-Efficiency: should we reorganize the skill so that the coach reads less at the start of a session? It would save tokens and keep the context cleaner. Or would it be counter-productive, because the coach would have less context? Ideas to explore, none decided:
+Efficiency: should we reorganize the skill so that the coach reads less, at the start of a session or during it? It would save tokens and keep the context cleaner. Or would it be counter-productive, because the coach would have less context? Ideas to explore, none decided:
 
 - A shorter `COACH.md` (on hold)
   - For: every coaching session reads all of it. In a small test (2026-12-23, 3 games), a shorter draft did as well as the full one
@@ -55,4 +64,7 @@ Online persistence: my games, notes and preferences should follow me to other co
 
 - Simplest start: a private git repo only for the study data, separate from the skill. Claude chat would need something more
 - To explore for Claude chat: a small server of my own that Claude connects to (MCP), as blunderbase has. It could hold the data and the live board, but it has to run on the internet
-- Maybe the folder shouldn't be the same as the skill development folder? Or maybe yes?
+- Where should the study data live by default? Today it's whatever folder the agent is started in, so starting in another one means that the coach doesn't find my lessons. The README says to use the same folder each time, but nothing helps with it. To explore:
+  - A default folder of its own, the same wherever the agent is started. Against: the notes are harder to come across, and an agent in a sandbox may not be allowed to write there
+  - Encouraging the player to set up a folder or a project for their chess, and helping them do it the first time. Against: one more step before the first game
+  - For me: should it be the same folder as the skill's development, or not? Together, the coach can fix the skill while we use it (`CLAUDE.md`). Apart, I'd use it as everyone else does, and my data wouldn't sit inside a public repo's folder
