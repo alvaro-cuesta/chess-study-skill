@@ -1,12 +1,12 @@
 - Try the coaching flow on real games and tune COACH.md
 - Interactive board: the shared board works (`live_board.py`). Still to do:
-  - Practise openings on it (try the Scotch first, to see what it needs)
+  - Practice openings on it (try the Scotch first, to see what it needs)
     - Maybe: list the common replies at my level that I don't have an answer to yet
   - Play against me and explain at the same time
     - Opponent: the moves people at my level play while Lichess has enough games, then an engine. No random moves to make it weaker
     - Ideas to explore, as things the coach can do and not as modes: the opponent waits after a mistake, so that I can take it back; the coach speaks more or less often; we go back to an earlier move and play on from there
   - Short answers next to the board, so that I don't have to look away. Explore the options first: the chat is a strength, and the conversation shouldn't be lost from it
-  - Practise my own mistakes: show the position from my game with the next moves hidden, the least recently practised lesson first (needs a record of what I practised and when)
+  - Practice my own mistakes: show the position from my game with the next moves hidden, the least recently practiced lesson first (needs a record of what I practiced and when)
   - Explore Claude Code channels, which push what I do on the board straight to Claude, without the 30-minute limit of `watch`. They are a research preview and need a special start option; check whether they work in VS Code
   - Later: read the coach's comments aloud
   - Maybe also make it Claude-chat ready with an interface that allows interactive coaching like e.g. widgets or whatever...
@@ -22,7 +22,7 @@
   - Ajedrez Data - Correspondence (ajedrezdata.com, 1.5 million games, also as PGN; its author offers it for free): what holds up in an opening when both sides have days per move
   - Lumbra's Gigabase (10 million games, free for non-commercial use): only if Lichess's masters database isn't enough
   - CQLi (cql64.com, a search language for chess games, free): to search them for a pattern, if Python is too slow there
-- A table of all my moves that the coach can question, instead of fixed charts: time spent, clock left, phase, piece, evaluation before and after. Evaluations only exist for the games Lichess analysed, which aren't a random sample
+- A table of all my moves that the coach can question, instead of fixed charts: time spent, clock left, phase, piece, evaluation before and after. Evaluations only exist for the games Lichess analyzed, which aren't a random sample
 - Remind the coach in `SKILL.md` that it can search my games for any position or pattern with a few lines of Python, e.g. for other games where a lesson came up, or "have I been here before?", by any move order. It should say what it searched for: a pattern only finds what it describes
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
 - Lichess's signs in links: links to its analysis board can't carry them, because it only reads the moves (checked 2026-12-26). Maybe through a Lichess study, which keeps signs and comments, but needs a token that can write studies

@@ -27,7 +27,7 @@ What each section lists:
 - structure: open and half-open files; pawns no pawn can ever protect (and whether they sit
   on a file the opponent can use); squares on the 4th to 6th rank that no enemy pawn can
   ever attack; pawn breaks within 2 moves (a pawn that would hit an enemy pawn; a piece in
-  its way is named); majorities by wing; each bishop's own pawns on its colour and own pawns
+  its way is named); majorities by wing; each bishop's own pawns on its color and own pawns
   blocking it. "Never" means by pawn advances; a pawn capture can change it.
 - piece activity, for each piece but pawns and the king: the squares it can move to and how
   many are safe (no enemy pawn or cheaper piece attacks it, and it isn't attacked while
@@ -124,7 +124,7 @@ def pawn_structure(board: chess.Board) -> dict:
     return out
 
 
-WINGS = {"queenside (a-c)": range(0, 3), "centre (d-e)": range(3, 5), "kingside (f-h)": range(5, 8)}
+WINGS = {"queenside (a-c)": range(0, 3), "center (d-e)": range(3, 5), "kingside (f-h)": range(5, 8)}
 
 
 def _forward(c: chess.Color) -> int:
@@ -210,16 +210,16 @@ def structure(board: chess.Board) -> dict:
             theirs = sum(1 for s in pawns[enemy] if chess.square_file(s) in files)
             if mine > theirs:
                 majorities.append(f"{wing} {mine} vs {theirs}")
-        # bishops: own pawns on the bishop's colour, own pawns blocking its diagonals next
+        # bishops: own pawns on the bishop's color, own pawns blocking its diagonals next
         bishops = []
         for b in board.pieces(chess.BISHOP, c):
-            colour = chess.BB_LIGHT_SQUARES if chess.BB_SQUARES[b] & chess.BB_LIGHT_SQUARES else chess.BB_DARK_SQUARES
-            same = sum(1 for s in pawns[c] if chess.BB_SQUARES[s] & colour)
+            color = chess.BB_LIGHT_SQUARES if chess.BB_SQUARES[b] & chess.BB_LIGHT_SQUARES else chess.BB_DARK_SQUARES
+            same = sum(1 for s in pawns[c] if chess.BB_SQUARES[s] & color)
             ahead = [s for s in board.attacks(b) & pawns[c]
                      if _behind(c, chess.square_rank(s), chess.square_rank(b))]
             blockers = sorted(SQ(s) for s in ahead)
-            bishops.append(f"B{SQ(b)} ({'light' if colour == chess.BB_LIGHT_SQUARES else 'dark'}): "
-                           f"own pawns on its colour {same}/{len(pawns[c])}"
+            bishops.append(f"B{SQ(b)} ({'light' if color == chess.BB_LIGHT_SQUARES else 'dark'}): "
+                           f"own pawns on its color {same}/{len(pawns[c])}"
                            + (f"; blocked by own pawns {', '.join(blockers)}" if blockers else ""))
         out[COLOR[c].lower()] = {"half_open_files": half_open, "unprotectable_pawns": sorted(unprotectable),
                                  "squares_no_enemy_pawn_can_attack": holes, "pawn_breaks": breaks,

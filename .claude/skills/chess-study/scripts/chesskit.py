@@ -3,7 +3,7 @@
 - PGN loading and move selectors (start, end, 12w, 12b, 12..., ply numbers)
 - Picking a position from --fen / PGN --at command-line arguments
 - Engine startup (local Stockfish) and score formatting
-- Lichess win% / accuracy maths
+- Lichess win% / accuracy math
 - Profile lookups (which side the user played) and the Lichess API token
 """
 
@@ -388,7 +388,7 @@ def fmt_pov(pov: chess.engine.PovScore) -> str:
     return fmt_score(pov.white())
 
 
-# --------------------------------------------------------------------------- Lichess maths
+# --------------------------------------------------------------------------- Lichess math
 # Ported from lila (modules/analyse, AccuracyPercent / WinPercent / Advice).
 
 def cp_of(score: chess.engine.Score) -> int:

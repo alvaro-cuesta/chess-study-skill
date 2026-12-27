@@ -82,9 +82,9 @@ Notes:
   nothing: for showing what you mean while you talk. Each `point` replaces the one before, and
   with nothing it erases it. With --at it only draws if that position is still on the board.
 - `note` with only --sign leaves the note as it is, and without --sign it leaves the signs.
-  --sign "" removes them. Signs already in the PGN (such as ?? from analyse_game.py), checkmate
+  --sign "" removes them. Signs already in the PGN (such as ?? from analyze_game.py), checkmate
   and stalemate are shown too, and after the game's last move, how it ended.
-- --title is the heading of the note, next to the board, in the colour of the move's sign.
+- --title is the heading of the note, next to the board, in the color of the move's sign.
 - --hide hides the moves after that position until the user finds them, presses "Show the
   moves", or you use `go` without --hide. A note on a hidden move appears when they find it.
   Lines added with `play` can be seen, except from a hidden move: those stay hidden too, and the

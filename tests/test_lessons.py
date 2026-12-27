@@ -64,7 +64,7 @@ class Lessons(TempDirTest):
         self.assertEqual(len(rows), 1)
         self.assertEqual(lessons.split_row(rows[0])[5], "Lost e5. Better: 2... Nc6 / d6")
 
-    def test_counts_and_not_learnt_yet(self):
+    def test_counts_and_not_learned_yet(self):
         self.new("Look first")
         self.new("Another one")
         for gid, date in (("aaaa1111", "2026.01.10"), ("bbbb2222", "2026.01.20")):
@@ -78,6 +78,14 @@ class Lessons(TempDirTest):
         self.ok("add", "--lesson", "look", "--game", self.game("cccc3333", "2026.02.01"), "--at", "2b",
                 "--applied", "--what", "w")
         self.assertIn("| (none) | | | |", self.text())
+
+    def test_the_table_with_its_old_spelling_is_renamed_not_repeated(self):
+        self.new("Look first")
+        path = Path("knowledge/lessons.md")
+        path.write_text(self.text().replace("## Not learned yet", "## Not learnt yet"), encoding="utf-8")
+        self.ok("recount")
+        self.assertEqual(self.text().count("## Not learned yet"), 1)
+        self.assertNotIn("learnt", self.text())
 
     def test_recount_changes_nothing_when_nothing_changed(self):
         self.new("Look first")

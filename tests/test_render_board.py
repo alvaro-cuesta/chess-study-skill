@@ -146,7 +146,7 @@ class Signs(unittest.TestCase):
         self.assertNotIn(render_board.glyph("undefended")[1], self.svg({"at": "end", "pgn_arrows": False}, pgn))
         self.assertNotIn("<b>", self.svg({"at": "end"}, pgn))
 
-    def test_a_title_takes_the_colour_of_a_sign_given_with_it(self):
+    def test_a_title_takes_the_color_of_a_sign_given_with_it(self):
         pgn = "1. e4 e5 2. Ke2 $4 { [%title King <walk>] Why? }"
         game = render_board.chess.pgn.read_game(io.StringIO(pgn))
         for item, heading, colored in (({}, "?? King &lt;walk&gt;", True), ({"title": "The game"}, "The game", False),

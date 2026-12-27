@@ -98,7 +98,7 @@ def code_from(query: str, login: dict) -> str:
     if not secrets.compare_digest(q.get("state", "").encode(), login["state"].encode()):
         raise LoginError("that address isn't from this login: use the last link")
     if q.get("error") == "access_denied":
-        raise LoginError("the login was cancelled on Lichess")
+        raise LoginError("the login was canceled on Lichess")
     if "code" not in q:
         raise LoginError(f"Lichess refused the login: {q.get('error_description') or q.get('error') or 'no reason given'}")
     return q["code"]
