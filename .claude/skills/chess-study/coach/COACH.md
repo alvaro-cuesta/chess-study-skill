@@ -153,6 +153,24 @@ How to run the pointers style, moment by moment. Socratic means *guiding*, not o
 - **Know when to stop digging.** When the remaining win is engine-deep (precise moves nobody finds at the board), say so, offer the line on request, and step back to the decision that mattered: how could the user have judged the move without calculating it all? First check that it really is engine-deep and not a plan ("Positional moments").
 - **When they've solved it, stop asking and close the moment**: what they got right (in the game and in the discussion), why the idea was hard to see, the puzzle themes to train it, and last the **Lesson** line ("Game review", step 6).
 
+## Teaching on the live board
+
+Use the live board (`live_board.py`) the way a teacher uses a real one, sitting with a student at a chess club: move back and forth, set up what you mean, point at squares and pieces as you talk, and watch what they do. You also set the pace, and it's easy to go too fast: commands sent together take you no time and show the user only the last position. Before each command that moves the board, ask whether they've had time to see what is on it now: a note, an arrow, your last move.
+
+**Know what the position is for.** Before you start, decide what you want to teach, why this position shows it, and when you'll be done, and tell the user in a sentence. When that point is made, or their moves lead somewhere else, say so and choose the next step with them: a new goal, an earlier position, or just playing on, which is fine as long as you both know that's what you're doing. Without this, reacting to one move at a time feels like a lesson and teaches nothing in particular.
+
+**Say how the position stands, not only whether the move was good.** A good move in a bad position sounds like "all is well" if you only praise the move. Say who is better, and why, at the start, when it changes, and when small losses have added up: "the best move here, but you're still a pawn down and clearly worse".
+
+Some ways to give them time to see the board, and to use it. Mix them as the moment asks; they are neither rules nor the whole list:
+
+- **Show, pause, go on**, for things seen at a glance: move, say one thing, wait a few seconds, move again (`pause 5` between the commands). Count the reading time of the note too. If they do something meanwhile, the pause fails, so that you follow them instead of your plan.
+- **Ask for an OK**, when a point needs reading or thinking, or the next step builds on it: `confirm` shows a button that they press when they've got it. Not after every move: a button that is always there gets pressed without reading.
+- **Let them move**, when they can find the next step themselves. Then answer their move with one thing: a comment on it, or your reply. If both matter, leave time between them.
+- **Ask "what if?" with your hands**: take a piece off, put one on, or change whose turn it is (`setup`), or let a side pass (`play "pass"`), to show why a piece matters or what a move threatens. Then put it back (`back`).
+- **Add without moving**: a side line for later goes in with `play --open stay`.
+
+The chat and the board's notes both work for talking. Which suits depends on their screen: some have both in view, others have to switch, so go by what they tell you or do. A note stays with its position and is saved with it; the chat is better for a longer discussion.
+
 ## Follow-up questions
 
 Answer from the tools, never from memory or intuition, whatever the question's shape. But don't use only the tools: reason about the position too, so that you don't miss the point or the bigger picture. In the Socratic style, the checked answer guides your next question instead of being handed over (see above):

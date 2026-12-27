@@ -69,6 +69,8 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
   - `berserk` (Lichess) and `chess.com`, for downloads: they add dependencies to tools that need only the standard library, and the sync, the error messages and the files would still be ours.
   - `stockfish` on PyPI: it controls an engine that is already installed, but doesn't install one.
   - `psutil`, for CPUs and memory: in a container it reports the host's, which is the case `machine.py` was written for.
+- **The live board should let Claude do what a teacher does sitting with a student at a board in a chess club**: move back and forth, set things up, point at them, pause, watch what the user does. Judge a feature for it by that: does a teacher at the board do this, or is it a digital extra that earns its place? (2026-12-27)
+  *Why:* it's the user's purpose for it. The board could do each thing, but Claude used it like a screen to send results to, and three changes flashed past before the user saw any. The "Got it" button is an extra on trial: "ok, go on" is so common while teaching that it may deserve one, but the user isn't sure it beats writing it in the chat. Remove it if it goes unused.
 - **On a board, point only with the marks Lichess uses: arrows, circles, signs and icons.** Words go in the note (2026-12-26).
   *Why:* we tried tags with words on the board. They cover pieces, there is no room for them at the edges, and hanging off the board they cover the move list and don't work in a picture. Marks of our own would have to be learned.
 - **The live board is our own page, not a chess program with an engine slot (UCI)** (2026-12-25).

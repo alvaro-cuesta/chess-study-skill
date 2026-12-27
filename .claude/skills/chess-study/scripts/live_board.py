@@ -18,7 +18,12 @@ Examples:
   live_board.py play "Qh5 g6 Qxe5+" --at 14b --open start   # add a line, and show its start
   live_board.py note "The queen attacks e5 and h7." --at n87 --arrow h5e5 --arrow h5h7:red
   live_board.py note "The pin is gone, so the knight can move." --at 15w --sign "?" --title "Missed chance"
+  live_board.py play "pass Nxc7" --at 14b               # what if they do nothing?
+  live_board.py setup --remove d5,f7 --put Nf5          # what if? The same position with changes...
+  live_board.py back                                    # ...and back to the game and its lines
   live_board.py point --arrow c4f7 --icon f7:undefended   # while you talk: not saved
+  live_board.py pause 6 && live_board.py go 15w         # time to look, then the next position
+  live_board.py confirm                                 # a "Got it" button: the user says when to go on
   live_board.py close
 
 `open` prints the address and doesn't open a browser: give it to the user as a link, and they
@@ -30,22 +35,40 @@ too. Without --at, commands apply to the position on the board.
 
 Hearing from the user: `watch` prints one line for each thing they do: ASK (a question), MOVE,
 GO (stepping through the moves), DRAW, DELETE, LOAD (they opened something else), REVEAL (the
-hidden moves), FLIP, and PAGE (opened or closed). Moves, steps and arrows wait until they stop
-for a second or more, so that several come together, and steps in a row make one line. Run it so
-that each line reaches you as it is printed (in Claude Code, the Monitor tool with a timeout of
-30 minutes). It ends by itself after 29 minutes, or when the board closes, and says which. What
-the user does meanwhile isn't lost: the next `watch` or `show` prints it. Without a way to watch,
-tell the user to write in the chat when they want you to look, and run `show`.
+hidden moves), OK (they pressed your button), BACK (from a what-if to the game), FLIP, and PAGE
+(opened or closed). Moves, steps and arrows wait until they stop for a second or more, so that
+several come together, and steps in a row make one line. Run it so that each line reaches you as
+it is printed (in Claude Code, the Monitor tool with a timeout of 30 minutes). It ends by itself
+after 29 minutes, or when the board closes, and says which. What the user does meanwhile isn't
+lost: the next `watch` or `show` prints it. Without a way to watch, tell the user to write in
+the chat when they want you to look, and run `show`.
 
 What is saved, and where:
 - For a PGN in games/<id>/: games/<id>/board.pgn, or board-2.pgn and so on if there is one
   already. The PGN you open is never changed, except a board*.pgn, which is carried on.
 - For another PGN or a position: the folder in games/ that SKILL.md gives it.
+- For a what-if (`setup`): what-if.pgn, what-if-2.pgn..., in the same folder.
 - Nothing is saved until something is added. The user's drawings aren't saved, yours are.
 
 Notes:
 - Both of you see the same position, so `go`, `play` and `open` move the user's board too.
-  `note` and `point` don't.
+  `note`, `point` and `play --open stay` don't.
+- `play` takes "pass" as a move, for either side, except in check.
+- `setup` changes the pieces as you would with your hands: --remove squares, --put pieces (as in a
+  FEN: N is a white knight, n a black one), --turn, or a whole --fen. It opens a second board, whose
+  positions are called x0, x1... The game waits behind it with all its lines, and `back`, or the
+  user's button, returns to where it was. Another `setup` starts from the changed position.
+  Castling rights that no longer make sense go. It takes more pieces than a game can have, which
+  the engine tools refuse, but both kings must be there, and the side not to move not in check.
+- Commands sent together reach the user within a second, and they only see the last position. A
+  note on a move that you leave at once, by replying to it, say, goes unseen. `pause` and
+  `confirm` give them time, and `play --open stay` adds a line for later.
+- `pause SECONDS` ends early if the user presses the button. If they do something else (play, step,
+  draw, ask), it stops at once and fails, so that what follows after && doesn't take the board away
+  from them: read what they did (`watch` or `show`), and go on from there.
+- `confirm` shows a button under the note, "Got it" or the words you give. It stays while they look
+  around, and goes when they press it (`watch` says OK) or when you move the board. It doesn't
+  wait. With `pause 20` after it, the board goes on when they press it, or after 20 seconds.
 - `note` replaces the note at that move, with its title, arrows and icons, with what you give. The
   PGN's own comments are shown as notes. Give nothing to remove it.
 - Pointing at things, as Lichess does: --arrow, --mark (a circle on a square), --icon on a piece
@@ -94,8 +117,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from chesskit import (ChessError, find_node, line_san, load_game, move_label,  # noqa: E402
-                      opening_name, parse_move, user_color)
+from chesskit import (ChessError, find_node, load_game, move_label, opening_name,  # noqa: E402
+                      parse_move, user_color)
 from links import analysis_link, game_meta  # noqa: E402
 from render_board import (SIGNS, SYMBOLS, Arrow, clean_comment, ending, glyphs, node_icons,  # noqa: E402
                           node_signs, node_title, parse_annotation, parse_icon, parse_signs, split_list)
@@ -120,8 +143,12 @@ WATCH_MINUTES = 29     # just under the 30 that Claude Code lets a monitor run
 SETTLE = 1.2           # seconds without playing, stepping or drawing before the agent hears of it
 PAUSE = 4              # seconds between those, because an agent can be told only so often
 KEPT = 100             # events kept while nobody watches (questions always are)
-OWN_FILE = re.compile(r"board(-\d+)?\.pgn")
+OWN_FILE = re.compile(r"(board|what-if)(-\d+)?\.pgn")
 MAX_BODY = 5_000_000
+MAX_BUTTON = 40
+# No game gets there, but a what-if may: an extra knight, say. The names depend on python-chess's version.
+IMPOSSIBLE = {"TOO_MUCH_MATERIAL", "TOO_MANY_WHITE_PAWNS", "TOO_MANY_BLACK_PAWNS", "TOO_MANY_WHITE_PIECES",
+              "TOO_MANY_BLACK_PIECES", "TOO_MANY_CHECKERS", "IMPOSSIBLE_CHECK"}
 MAX_TITLE = 60
 
 
@@ -176,7 +203,8 @@ def pointers(req: dict) -> tuple[list, list]:
 class Tree:
     """A game with a name for each position: n1, n2... along the main line, then the rest."""
 
-    def __init__(self, game: chess.pgn.Game):
+    def __init__(self, game: chess.pgn.Game, letter: str = "n"):
+        self.letter = letter
         if type(game.board()) is not chess.Board:
             raise ChessError("only standard chess and Chess960 are supported")
         self.game = game
@@ -201,13 +229,13 @@ class Tree:
                 todo.append(child)
 
     def register(self, node: chess.pgn.GameNode) -> str:
-        name = f"n{self.count}"
+        name = f"{self.letter}{self.count}"
         self.count += 1
         if node.parent is None:
             self.boards[name] = node.board()
         else:
             before = self.boards[self.names[node.parent]]
-            self.sans[name] = before.san(node.move)
+            self.sans[name] = before.san(node.move) if node.move else "pass"
             board = before.copy(stack=False)
             board.push(node.move)
             self.boards[name] = board
@@ -216,8 +244,11 @@ class Tree:
 
     def find(self, at: str) -> str:
         at = at.strip().lower()
-        if re.fullmatch(r"n\d+", at):
+        if re.fullmatch(r"[nx]\d+", at):
             if at not in self.nodes:
+                if at[0] != self.letter:
+                    raise ChessError(f"{at} is on the {'game' if at[0] == 'n' else 'what-if'} board, which isn't "
+                                     "the one showing" + (": live_board.py back" if at[0] == "n" else ""))
                 raise ChessError(f"no position is called {at} (live_board.py show lists them)")
             return at
         return self.names[find_node(self.game, at)]
@@ -263,15 +294,20 @@ class Tree:
     def label(self, name: str) -> str:
         node = self.nodes[name]
         return "the first position" if node.parent is None else move_label(
-            self.boards[self.names[node.parent]], node.move)
+            self.boards[self.names[node.parent]], node.move).replace("--", "pass")
 
     def path(self, name: str) -> str:
         """The moves from the first position to this one."""
-        moves, node = [], self.nodes[name]
+        nodes, node = [], self.nodes[name]
         while node.parent is not None:
-            moves.insert(0, node.move)
+            nodes.insert(0, node)
             node = node.parent
-        return line_san(self.game.board(), moves)
+        return self.line(nodes)
+
+    def line(self, nodes: list[chess.pgn.GameNode]) -> str:
+        """Moves in a row, numbered. python-chess's own refuses a pass."""
+        return " ".join(self.label(name) if i == 0 or self.boards[self.names[node.parent]].turn else self.sans[name]
+                        for i, node in enumerate(nodes) for name in [self.names[node]])
 
 
 # --------------------------------------------------------------------------- where it is saved
@@ -294,11 +330,11 @@ def save_folder(path: Path | None, text: str | None, fen: str) -> Path:
     return games / f"position-{sha(fen)}"
 
 
-def free_file(folder: Path) -> Path:
-    n, path = 1, folder / "board.pgn"
+def free_file(folder: Path, name: str = "board") -> Path:
+    n, path = 1, folder / f"{name}.pgn"
     while path.exists():
         n += 1
-        path = folder / f"board-{n}.pgn"
+        path = folder / f"{name}-{n}.pgn"
     return path
 
 
@@ -308,6 +344,46 @@ def games_in(path: Path) -> int:
         while chess.pgn.read_headers(f) is not None:
             n += 1
     return n
+
+
+def read_fen(fen: str) -> chess.Board:
+    try:
+        return chess.Board(fen)
+    except ValueError as e:
+        raise ChessError(f"bad FEN: {e}") from None
+
+
+def check_legal(board: chess.Board, allowed: set[str] = frozenset()) -> None:
+    status = board.status()
+    problems = [f.name.lower() for f in chess.Status if f and f in status and f.name not in allowed]
+    if problems:
+        raise ChessError(f"illegal position: {', '.join(problems)}"
+                         + (" (the side that isn't to move is in check: see --turn)"
+                            if "opposite_check" in problems else ""))
+
+
+def changed_board(board: chess.Board, req: dict) -> chess.Board:
+    """The position with the changes that `setup` asks for."""
+    board = read_fen(req["fen"]) if req.get("fen") else board.copy(stack=False)
+    remove, put = split_list(req.get("remove")), split_list(req.get("put"))
+    if not (remove or put or req.get("turn") or req.get("fen")):
+        raise ChessError("say what to change: --remove, --put, --turn or --fen")
+    for square in remove:
+        if square.lower() not in chess.SQUARE_NAMES:
+            raise ChessError(f"{square!r} isn't a square")
+        if board.remove_piece_at(chess.parse_square(square.lower())) is None:
+            raise ChessError(f"there is nothing on {square}")
+    for item in put:
+        if not re.fullmatch(r"[KQRBNPkqrbnp][a-h][1-8]", item):
+            raise ChessError(f"{item!r} isn't a piece and its square, like Nf5 (white) or nf5 (black)")
+        board.set_piece_at(chess.parse_square(item[1:]), chess.Piece.from_symbol(item[0]))
+    if req.get("turn"):
+        board.turn = req["turn"] == "white"
+    board.castling_rights = board.clean_castling_rights()
+    if not board.has_legal_en_passant():
+        board.ep_square = None
+    check_legal(board, IMPOSSIBLE)
+    return board
 
 
 # --------------------------------------------------------------------------- the board
@@ -325,6 +401,8 @@ class Live:
         self.watch_seen = 0.0
         self.printed = 0.0             # when the watcher last printed something
         self.last_user = time.time()   # when the user last did something
+        self.button = ""               # the label of the button that asks if they have got it
+        self.acts = self.presses = 0   # what interrupts a pause, and what ends it early
         self.load({})
 
     # ---- what the user and the agent do
@@ -355,13 +433,8 @@ class Live:
         else:
             game = chess.pgn.Game()
             if fen:
-                try:
-                    board = chess.Board(fen)
-                except ValueError as e:
-                    raise ChessError(f"bad FEN: {e}") from None
-                if not board.is_valid():
-                    problems = [f.name.lower() for f in chess.Status if f and f in board.status()]
-                    raise ChessError(f"illegal position: {', '.join(problems)}")
+                board = read_fen(fen)
+                check_legal(board)
                 game.setup(board)
         tree = Tree(game)
         # The board starts where asked; from a game with no --at, at the beginning.
@@ -369,6 +442,7 @@ class Live:
         folder = file.parent if file else save_folder(path, text, game.board().fen())
         with self.changed:
             self.tree, self.current, self.hidden = tree, current, set()
+            self.behind: tuple | None = None  # the game, while a what-if is on the board
             self.file = file or free_file(folder)
             self.earlier = sorted(p.as_posix() for p in folder.glob("board*.pgn") if p != self.file)
             self.drawn: list[Arrow] = []
@@ -379,12 +453,53 @@ class Live:
             self.orientation = ("black" if req.get("flip") else
                                 game_meta(str(path) if path else None).get("orientation") or default)
             self.ask = None
+            self.button = ""
             if req.get("hide"):
                 self.hidden = set(tree.below(current))
             if req.get("by") == "user":
                 self.event("load", "they opened something else: earlier names such as n5 are gone")
             self.bump()
         return {}
+
+    def title(self) -> str:
+        h = self.tree.game.headers
+        if h.get("Event", "?").startswith("What if"):
+            return h["Event"]
+        players = [h.get(k, "?") for k in ("White", "Black")]
+        return " – ".join(players) if players != ["?", "?"] else "Board"
+
+    def setup(self, req: dict) -> dict:
+        """A second board, with the pieces changed. The game waits behind it."""
+        with self.changed:
+            name = self.tree.find(req["at"]) if req.get("at") else self.current
+            board = changed_board(self.tree.boards[name], req)
+            game = chess.pgn.Game()
+            game.setup(board)
+            game.headers["Event"] = (self.title() if self.behind else
+                                     f"What if: {self.title()}, {self.tree.label(name)}")
+            if not self.behind:
+                self.behind = (self.tree, self.current, self.hidden, self.file, self.earlier)
+            file = free_file(self.file.parent, "what-if")
+            self.tree, self.hidden, self.file, self.earlier = Tree(game, "x"), set(), file, []
+            self.show_other("x0")
+        return {}
+
+    def back(self, req: dict) -> dict:
+        with self.changed:
+            if not self.behind:
+                raise ChessError("there is no other board to go back to")
+            self.tree, current, self.hidden, self.file, self.earlier = self.behind
+            self.behind = None
+            self.show_other(current)
+            if req.get("by") == "user":
+                self.event("back", "from the what-if to the game")
+                self.changed.notify_all()
+        return {}
+
+    def show_other(self, name: str) -> None:
+        self.current, self.drawn, self.pointed = name, [], ([], [])
+        self.ask, self.button = None, ""
+        self.bump()
 
     def move_to(self, name: str) -> None:
         if name != self.current:
@@ -403,6 +518,7 @@ class Live:
             else:
                 self.hidden = set(self.tree.below(name)) if req.get("hide") else set()
                 self.ask = None
+                self.button = ""
             self.move_to(name)
             self.bump()
         return {}
@@ -423,8 +539,8 @@ class Live:
             if not moves:
                 raise ChessError("no moves given")
             where = "end" if user else str(req.get("open") or "end")
-            if where not in ("start", "end") and not (where.isdigit() and int(where) <= len(moves)):
-                raise ChessError(f"--open must be end, start or 0 to {len(moves)}")
+            if where not in ("start", "end", "stay") and not (where.isdigit() and int(where) <= len(moves)):
+                raise ChessError(f"--open must be end, start, stay or 0 to {len(moves)}")
             before = self.tree.count
             for move in moves:
                 name = self.tree.play(name, move, user)
@@ -435,8 +551,11 @@ class Live:
                 self.hidden |= set(names)
             else:
                 self.hidden -= set(names)
-                shown = {"start": 0, "end": len(names)}.get(where)
-                self.move_to([start, *names][int(where) if shown is None else shown])
+                if where != "stay":
+                    shown = {"start": 0, "end": len(names)}.get(where)
+                    self.move_to([start, *names][int(where) if shown is None else shown])
+                    if not user:
+                        self.button = ""
             if new:
                 self.save()
             if user:
@@ -448,6 +567,10 @@ class Live:
 
     @staticmethod
     def parse(board: chess.Board, token: str) -> chess.Move:
+        if token.lower() in ("pass", "--"):
+            if board.is_check():
+                raise ChessError("a side that is in check can't pass")
+            return chess.Move.null()
         if re.fullmatch(r"([a-h][1-8]){2}[qrbn]?", token):
             with contextlib.suppress(ValueError):  # also reads castling onto the rook, e1h1
                 return board.parse_uci(token)
@@ -483,6 +606,34 @@ class Live:
             self.ask = None
             self.bump()
             return {"names": [[self.current, self.tree.label(self.current)]]}
+
+    def confirm(self, req: dict) -> dict:
+        """A button for the user to say that they are ready to go on."""
+        label = " ".join((req.get("label") or "").split())
+        if len(label) > MAX_BUTTON:
+            raise ChessError(f"the button has room for {MAX_BUTTON} characters")
+        with self.changed:
+            self.button = label
+            self.bump()
+        return {}
+
+    def confirmed(self, req: dict) -> dict:
+        with self.changed:
+            if self.button:
+                label, self.button = self.button, ""
+                self.presses += 1
+                self.event("ok", f'they pressed "{label}"')
+                self.bump()
+        return {}
+
+    def pause(self, req: dict) -> dict:
+        """Wait up to POLL seconds of a pause. `since` is where it began."""
+        end = time.time() + min(req["seconds"], POLL)
+        with self.changed:
+            since = req.get("since") or [self.acts, self.presses]
+            while [self.acts, self.presses] == since and (left := end - time.time()) > 0:
+                self.changed.wait(left)
+            return {"since": since, "acted": self.acts != since[0], "pressed": self.presses != since[1]}
 
     def delete(self, req: dict) -> dict:
         with self.changed:
@@ -548,6 +699,8 @@ class Live:
 
     def event(self, kind: str, text: str = "", new: bool = False) -> None:
         name, tree = self.current, self.tree
+        if kind not in ("ok", "flip", "page"):
+            self.acts += 1
         steps = [name]
         last = self.events[-1] if self.events else None
         if last and last["kind"] == kind and (kind == "go" or (kind == "draw" and last["at"] == name)):
@@ -633,7 +786,6 @@ class Live:
                            if (chess.square_file(s) == 7) == kingside]
             here = dests.setdefault(chess.square_name(move.from_square), [])
             here += [t for t in to if t not in here]
-        players = [h.get(k, "?") for k in ("White", "Black")]
         opening = opening_name(node.board())
         moves = []
         for n, nd in tree.nodes.items():
@@ -648,7 +800,7 @@ class Live:
         signs = node_signs(node)
         arrows, icons = self.pointed
         return {
-            "rev": self.rev, "title": " – ".join(players) if players != ["?", "?"] else "Board",
+            "rev": self.rev, "title": self.title(), "behind": bool(self.behind),
             "current": name, "moves": moves, "orientation": self.orientation,
             "fen": board.fen(), "turn": "white" if board.turn else "black", "check": board.is_check(),
             "last": [chess.square_name(s) for s in (node.move.from_square, node.move.to_square)] if node.move else [],
@@ -662,6 +814,7 @@ class Live:
             "ended": f"{outcome.termination.name.capitalize().replace('_', ' ')}, {outcome.result()}" if outcome
                      else f"{end.text}, {h['Result']}" if end else "",
             "hidden": bool(self.hidden), "can_delete": tree.can_delete(name), "ask": self.ask,
+            "confirm": self.button,
             "watching": self.watching(),
             "lichess": analysis_link(node.board(), self.orientation == "white"),
             "file": self.file.as_posix() if self.file.exists() else "",
@@ -675,6 +828,8 @@ class Live:
             out = [f"On the board: {name}, {'after ' if node.parent else ''}{tree.label(name)}, "
                    f"{'White' if board.turn else 'Black'} to move, {self.orientation} at the bottom",
                    f"FEN: {board.fen()}"]
+            if self.behind:
+                out.append(f"This is a what-if. The game waits behind it at {self.behind[1]}: live_board.py back")
             if node.parent is not None and not node.is_mainline():
                 out.append(f"Moves to it: {tree.path(name)}")
             drawn = [*map(shape, node.arrows()), *map(icon, node_icons(node))]
@@ -688,10 +843,12 @@ class Live:
                 out.append(f"The game ended here: {end.text}")
             if any(self.pointed):
                 out.append(f"You point at: {' '.join([*map(shape, self.pointed[0]), *map(icon, self.pointed[1])])}")
+            if self.button:
+                out.append(f'Button they haven\'t pressed: "{self.button}"')
             if self.drawn:
                 out.append(f"The user drew: {' '.join(map(shape, self.drawn))}")
             main = list(tree.game.mainline())
-            out.append(f"Main line: {line_san(tree.game.board(), [n.move for n in main]) or 'no moves yet'}")
+            out.append(f"Main line: {tree.line(main) or 'no moves yet'}")
             if main:
                 user = [n for n in tree.user if tree.nodes[n].is_mainline()]
                 out.append(f"  ({tree.names[main[0]]} to {tree.names[main[-1]]}"
@@ -721,8 +878,9 @@ class Live:
 
 # --------------------------------------------------------------------------- the server
 
-USER_ACTIONS = {"go", "play", "load", "delete", "draw", "flip", "reveal", "question"}
-AGENT_ACTIONS = {"go", "play", "load", "note", "point", "show", "watch", "unwatch", "next", "ack"}
+USER_ACTIONS = {"go", "play", "load", "delete", "draw", "flip", "reveal", "question", "confirmed", "back"}
+AGENT_ACTIONS = {"go", "play", "load", "note", "point", "confirm", "pause", "setup", "back", "show",
+                 "watch", "unwatch", "next", "ack"}
 
 
 class Server(ThreadingHTTPServer):
@@ -1030,6 +1188,20 @@ def cmd_watch(opts) -> int:
     return 0
 
 
+def cmd_pause(opts) -> int:
+    deadline, since = time.time() + opts.seconds, None
+    while (left := deadline - time.time()) > 0:
+        answer = call("pause", {"seconds": left, "since": since}, timeout=POLL + 20)
+        since = answer["since"]
+        if answer["acted"]:
+            print("CUT SHORT: the user did something on the board. Read it (watch or show) before moving it")
+            return 1
+        if answer["pressed"]:
+            print("They pressed the button")
+            return 0
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="A board in the user's browser that you and the user both control.",
@@ -1052,11 +1224,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("at", help="start, end, 12w, 12b, a ply number, or a name such as n87")
     p.add_argument("--hide", action="store_true", help="hide the moves after it")
     p = sub.add_parser("play", help="add a line of moves")
-    p.add_argument("moves", help="SAN or UCI, space or comma separated, e.g. 'Qh5 g6 Qxe5+'")
+    p.add_argument("moves", help="SAN or UCI, space or comma separated, e.g. 'Qh5 g6 Qxe5+'; \"pass\" passes")
     p.add_argument("--at", help="play them from here (default: the position on the board)")
-    p.add_argument("--open", default="end", metavar="end|start|N",
-                   help="then show the end of the line (default), the position before it, or the one "
-                        "after its first N moves")
+    p.add_argument("--open", default="end", metavar="end|start|N|stay",
+                   help="then show the end of the line (default), the position before it, the one "
+                        "after its first N moves, or stay where the board is")
+    p = sub.add_parser("setup", help="what if? A second board, with the pieces changed")
+    p.add_argument("--at", help="start from here (default: the position on the board)")
+    p.add_argument("--fen", help="start from this position instead")
+    p.add_argument("--remove", action="append", metavar="SQUARES", help="take these off, e.g. d5,f7")
+    p.add_argument("--put", action="append", metavar="PIECES",
+                   help="put these on, e.g. Nf5 for a white knight, nf5 for a black one")
+    p.add_argument("--turn", choices=("white", "black"), help="who is to move")
+    sub.add_parser("back", help="from the what-if back to the game")
     pointing = argparse.ArgumentParser(add_help=False)
     pointing.add_argument("--arrow", action="append", help="arrow like e2e4 or e2e4:red (repeatable)")
     pointing.add_argument("--mark", action="append", help="circled square like f7 or f7:green (repeatable)")
@@ -1068,6 +1248,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--at", help="the move it's about (default: the position on the board)")
     p.add_argument("--sign", action="append", help="sign on the move, like ?? or zugzwang (repeatable)")
     p.add_argument("--title", help="the heading of the note, next to the board")
+    p = sub.add_parser("pause", help="give the user time to look; it fails if they do something meanwhile")
+    p.add_argument("seconds", type=float)
+    p = sub.add_parser("confirm", help="show a button for the user to press when they are ready to go on")
+    p.add_argument("label", nargs="?", default="Got it", help='what it says (default "Got it"; "" removes it)')
     p = sub.add_parser("watch", help="print what the user does and asks, as it happens")
     p.add_argument("--wait", type=float, default=0, metavar="SECONDS",
                    help="wait until they stop playing and stepping for this long (default: about 1), "
@@ -1086,8 +1270,19 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_open(opts)
         if opts.cmd == "watch":
             return cmd_watch(opts)
+        if opts.cmd == "pause":
+            return cmd_pause(opts)
         if opts.cmd == "show":
             print(call("show")["text"])
+        elif opts.cmd == "setup":
+            call("setup", {"at": opts.at, "fen": opts.fen, "remove": opts.remove, "put": opts.put, "turn": opts.turn})
+            print(call("show")["text"])
+        elif opts.cmd == "back":
+            call("back")
+            print(call("show")["text"])
+        elif opts.cmd == "confirm":
+            call("confirm", {"label": opts.label})
+            print(f'the button says "{opts.label}"' if opts.label.strip() else "no button")
         elif opts.cmd == "go":
             call("go", {"at": opts.at, "hide": opts.hide})
             print(call("show")["text"])
