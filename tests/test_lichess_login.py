@@ -91,7 +91,7 @@ class Elsewhere(LoginTest):
     def test_what_can_go_wrong_with_the_pasted_address(self):
         q, _ = self.start()
         for answer, why in (({"state": "other", "code": "good"}, "isn't from this login"),
-                            ({"error": "access_denied"}, "cancelled"), ({"code": "late"}, "code expired")):
+                            ({"error": "access_denied"}, "canceled"), ({"code": "late"}, "code expired")):
             with self.subTest(why):
                 code, _, err = self.finish(q, **answer)
                 self.assertEqual(code, 1)
@@ -172,11 +172,11 @@ class Here(LoginTest):
         self.assertEqual((code, [p[0] for p in pages]), (0, [404, 200]))
         self.assertEqual(len(self.lichess.asked), 1)
 
-    def test_cancelling_ends_it_at_once(self):
+    def test_canceling_ends_it_at_once(self):
         start = time.monotonic()
         code, _, err, pages = self.login({"error": "access_denied"})
         self.assertEqual((code, pages[0][0]), (1, 400))
-        self.assertIn("cancelled", err)
+        self.assertIn("canceled", err)
         self.assertLess(time.monotonic() - start, 5)
 
     def test_it_stops_waiting(self):

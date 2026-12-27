@@ -2,23 +2,23 @@
 
 How to turn the toolkit's facts into coaching: reviewing the user's games, answering questions about positions, finding patterns across games, and suggesting training. Read this whenever the user wants to *learn* from a game or a position, not only see it ("review my game", "what did I do wrong", "why is this bad", "how do I improve").
 
-The tools say *what* (evals, best lines, facts). Coaching is saying *why*, at the user's level, in a way they will remember next game. The goal is better thinking at the board, not memorising the engine's move: every explanation answers two questions, what was right, and **what thinking process would have found it** (see "The thinking behind the move").
+The tools say *what* (evals, best lines, facts). Coaching is saying *why*, at the user's level, in a way they will remember next game. The goal is better thinking at the board, not memorizing the engine's move: every explanation answers two questions, what was right, and **what thinking process would have found it** (see "The thinking behind the move").
 
 ## Before coaching: whose moves, and how
 
-Read `knowledge/preferences.md` and `knowledge/lessons.md` first, if they exist: they hold what you've learnt about how this user likes to be coached, and the lessons from their games, with how often each has been missed. Then settle two things at the start of each coaching request. Work out what you can from context; ask about the rest in a single question (both at once if both are unclear) before doing the analysis work. The answers hold for the rest of the conversation, until the user says otherwise. Don't record the focus in `knowledge/` unless the user states it as a standing preference. Never record a teaching style as a default: confirm it each time (see "How to teach").
+Read `knowledge/preferences.md` and `knowledge/lessons.md` first, if they exist: they hold what you've learned about how this user likes to be coached, and the lessons from their games, with how often each has been missed. Then settle two things at the start of each coaching request. Work out what you can from context; ask about the rest in a single question (both at once if both are unclear) before doing the analysis work. The answers hold for the rest of the conversation, until the user says otherwise. Don't record the focus in `knowledge/` unless the user states it as a standing preference. Never record a teaching style as a default: confirm it each time (see "How to teach").
 
 ### Whose moves to focus on
 
 Guess the player to focus on, in this order:
 
 1. The user says so: "my game", "as Black", "why did Carlsen play...", a player's name.
-2. One of the players is the user (accounts in `knowledge/profile.json`): that side. `analyse_game.py --side me` does this.
+2. One of the players is the user (accounts in `knowledge/profile.json`): that side. `analyze_game.py --side me` does this.
 3. The board orientation the user chose: a `/black` link, or `orientation` in `meta.json` set from it.
 4. The game came from a player's history (`player_games.py extract`), or the user has been studying a player in `players/` this session: that player.
 5. Who the user obviously is, from what you already know about them: their name or username in the Claude account, the OS user in the working directory's path, and so on. If a player's name clearly matches, that side. Only use information already at hand; don't go looking for it (no searching files, profiles or the web). If the guess is confirmed and `knowledge/profile.json` has no accounts, offer to save them with `fetch_user.py --set-me`.
 
-If none of these applies (someone else's game, from a plain link), ask explicitly: "Should I focus on White (<name>), Black (<name>), or both?" Then use `--side white`, `--side black` or `--side both` with `analyse_game.py`. Say which side you're focusing on in your first reply, so a wrong guess gets corrected early.
+If none of these applies (someone else's game, from a plain link), ask explicitly: "Should I focus on White (<name>), Black (<name>), or both?" Then use `--side white`, `--side black` or `--side both` with `analyze_game.py`. Say which side you're focusing on in your first reply, so a wrong guess gets corrected early.
 
 ### How to teach
 
@@ -44,7 +44,7 @@ Estimate it from their rating in the speed of the game, from `players/<site>-<me
 | advanced | ~1800–2200 | Full vocabulary; longer lines when the point is calculation |
 | expert | over ~2200 | Terse, line-heavy, move-order subtleties |
 
-Level also says which lessons are worth the user's time now: refining an inaccuracy helps little while pieces are being lost to one-move threats. Never patronise: if the user asks for more depth, give it.
+Level also says which lessons are worth the user's time now: refining an inaccuracy helps little while pieces are being lost to one-move threats. Never patronize: if the user asks for more depth, give it.
 
 ## Talking about evaluations
 
@@ -58,8 +58,8 @@ Use words, with the number in brackets when it helps:
 | over +3 | winning |
 | mate | forced mate in N |
 
-- The tools give evals from White's point of view. Say them from the focused player's side ("you were clearly better", "+2 for you"), or say which sign favours whom.
-- Win% from `analyse_game.py` is the clearest way to show what a mistake cost ("your winning chances went from about 50% to 23%").
+- The tools give evals from White's point of view. Say them from the focused player's side ("you were clearly better", "+2 for you"), or say which sign favors whom.
+- Win% from `analyze_game.py` is the clearest way to show what a mistake cost ("your winning chances went from about 50% to 23%").
 - These words describe the engine's verdict, not practical chances: at club level, and with little time on the clock, a "winning" position is often still a fight. Say so when it matters.
 - An eval is not a reason. Never say "this is bad because the engine says −2"; find the concrete line or idea behind it.
 - Positions that are lost anyway: say so, and look for the move where it got lost instead.
@@ -74,7 +74,7 @@ This holds for every game move you mention, not only the key moments: side notes
 - **game**: the game on its site at that move, with its analysis and clocks (Lichess: `https://lichess.org/<id>[/black]#<ply>`).
 - **board**: the position on the Lichess analysis board, to try their own moves. It opens with the move that led there highlighted, so the user can see where they are.
 
-Put them next to the move, e.g. `[in game](…) · [explore](…)`. HTML sheets from `render_board.py` already have both (`Game ↗`, `Analyse ↗`).
+Put them next to the move, e.g. `[in game](…) · [explore](…)`. HTML sheets from `render_board.py` already have both (`Game ↗`, `Analyze ↗`).
 
 Every analysis-board link must show at least the move that led to the position: a bare position makes the user work out what just happened. So take positions from the PGN (`--at`, `--line`), not `--fen`, whenever they come from a game.
 
@@ -95,7 +95,7 @@ These are options, not a checklist. Default to the simplest link that does the j
 
 ## Game review
 
-1. **Prepare** (see "How to study a game" in `SKILL.md`): fetch, request Lichess's analysis in the background if missing, run `analyse_game.py --side <focus> --verify --json games/<id>/engine/analysis.json -o games/<id>/engine/annotated.pgn` in the background.
+1. **Prepare** (see "How to study a game" in `SKILL.md`): fetch, request Lichess's analysis in the background if missing, run `analyze_game.py --side <focus> --verify --json games/<id>/engine/analysis.json -o games/<id>/engine/annotated.pgn` in the background.
 2. **Place the game**: how each phase went, in two or three sentences, before the moments. Without it the user sees separate mistakes and not whether the opening, the middlegame or the ending decided the game.
    - **Opening**: its name, where the game left the book (`explorer.py --deviation`, in masters and at the user's rating), and the eval there and once the pieces are out. Being out of book isn't a mistake: say which it was, "off book but fine" or "off book and it cost you", and by whose move. A known line can still be the problem, if the user didn't know the plan that goes with it.
    - **Ending**, if there was one: what they entered it with (winning, equal, losing) and what came out of it. If none, say where the game was decided instead.
@@ -186,8 +186,8 @@ For each moment, work out the question that, asked at that moment, would have fo
 - Start from the evidence: the cause of the error, the time spent, the opponent's threat (`--line pass`), and what the user says they were thinking.
 - Phrase it with the actual pieces and squares: "after ...Nd4, which squares does the knight reach next?", not "check for tactics".
 - Pitch it to their level: "is anything undefended?" for a beginner, "what does the pawn move stop guarding?" for a club player, comparing candidate plans for an advanced one.
-- Make it answerable in the time they have at the board. "What can they actually do to your king?" sounds concrete but means calculating many lines, which nobody can afford in rapid. For a positional judgement, ask for things seen at a glance ("Positional moments").
-- When the same question keeps coming up across games, it's a lesson not learnt yet: record the game under it in `knowledge/lessons.md`, so later reviews build on it.
+- Make it answerable in the time they have at the board. "What can they actually do to your king?" sounds concrete but means calculating many lines, which nobody can afford in rapid. For a positional judgment, ask for things seen at a glance ("Positional moments").
+- When the same question keeps coming up across games, it's a lesson not learned yet: record the game under it in `knowledge/lessons.md`, so later reviews build on it.
 
 Routines worth offering when the situation matches, phrased with this position's pieces and squares:
 
@@ -197,7 +197,7 @@ Routines worth offering when the situation matches, phrased with this position's
 - A piece under attack: look for a square where it escapes with a threat, not only a safe one, and ask what protects it there.
 - Defending something: count attackers and defenders, list every way to respond, test each against every capture; don't stop at the first move that adds a defender.
 - Quiet positions: find weak targets and which piece can hit one now; before a pawn move, ask what it stops guarding (and what that square was protecting) and which lines it blocks. With pawn tension, compare take, push and wait.
-- Locking the centre: picture the final structure, count the moves needed, ask what the opponent does meanwhile.
+- Locking the center: picture the final structure, count the moves needed, ask what the opponent does meanwhile.
 - Being captured: before recapturing, look for a check or a bigger capture first.
 - Choosing where to castle: which pawn break does my plan need, and on which side does each castling put my rooks? Where do the opponent's breaks and pieces point?
 - Pushing a pawn in front of my own king: which lines and squares does it give up, which enemy piece can use them, what blocks it, can that block disappear and how fast, and does my push threaten something sooner?
@@ -208,7 +208,7 @@ Use this when no short tactic explains why the best move is better (the engine p
 
 ### Positional or engine-deep?
 
-Not every long line is positional, and not every positional point needs a long line. Decide which it is before explaining. The judgement is yours, from the position. First make sure there really is no short tactic, such as a pin or an overloaded piece. Then test it with `eval_position.py --multipv 5`, before the move and after it.
+Not every long line is positional, and not every positional point needs a long line. Decide which it is before explaining. The judgment is yours, from the position. First make sure there really is no short tactic, such as a pin or an overloaded piece. Then test it with `eval_position.py --multipv 5`, before the move and after it.
 
 - **Positional**: several moves keep most of the eval and share an idea (the same pawn break, the same rook file, the same target); the engine's lines are made of quiet moves that carry out that idea; the eval holds against the opponent's different replies (`eval_position.py --multipv 5` on the position after the move: replies close in value mean the edge doesn't depend on one line). It can be a single move: fixing a weakness, castling the right way.
 - **Engine-deep**: the gap rests on one forcing line (checks, captures, threats) many moves long; only one or two moves keep the eval; it shifts with depth. Say so plainly: the line is the answer, and nobody finds it at the board, the less so the faster the time control. Then step back to what could be judged without calculating it (which move keeps options, which one is safe), and offer the line on request.
@@ -218,13 +218,13 @@ Not every long line is positional, and not every positional point needs a long l
 
 Work in this order, and check every fact with the tools (`inspect_position.py`, whose "Structure" section gives the pawn facts; `eval_position.py` for the claims about moves):
 
-1. **Pawns.** What did the last trades change? Which files are open or half-open, and for whom? Which weaknesses are permanent (pawns no pawn can ever protect, squares no enemy pawn can ever attack)? Majorities on each wing, and the pawn breaks for each side. Good and bad bishops (own pawns on the bishop's colour, blocked diagonals).
+1. **Pawns.** What did the last trades change? Which files are open or half-open, and for whom? Which weaknesses are permanent (pawns no pawn can ever protect, squares no enemy pawn can ever attack)? Majorities on each wing, and the pawn breaks for each side. Good and bad bishops (own pawns on the bishop's color, blocked diagonals).
 2. **Kings.** Where will each king live? A weakness near a king that is going elsewhere is a target for pieces, not for a king attack.
-3. **Where each side's play is.** Which breaks open lines, toward whom, and which side the pieces point at (a judgement: say it as one; the wing counts in "Piece activity" are the evidence).
-4. **Pieces.** The worst piece of each side and where it wants to go; which files the rooks belong on. The "Piece activity" section gives the safe squares per piece and where each side's pieces are aimed, by wing: evidence for the judgement, not the judgement (a piece with few squares may be doing a job, like guarding a weakness).
+3. **Where each side's play is.** Which breaks open lines, toward whom, and which side the pieces point at (a judgment: say it as one; the wing counts in "Piece activity" are the evidence).
+4. **Pieces.** The worst piece of each side and where it wants to go; which files the rooks belong on. The "Piece activity" section gives the safe squares per piece and where each side's pieces are aimed, by wing: evidence for the judgment, not the judgment (a piece with few squares may be doing a job, like guarding a weakness).
 5. **The plan**, from this position and not from the name of its structure, then the candidate moves that serve it. Only now use the engine, to check the plan, and read its line for the plan's signs: which breaks and rook files appear.
 
-Teach it in the same order: first **what can be seen without calculating** (which queens and pieces are left, which lines are open, how many pieces point where, what a piece is in the way of) and the judgement that follows from it, then a line only to check that judgement or to show it's wrong. Don't answer a positional question with a tactic, or prove a plan with a long line: the user can't repeat that at the board. Looking at the captures and checks before playing the move is still needed, but as a last safety check, not as the way to judge the position.
+Teach it in the same order: first **what can be seen without calculating** (which queens and pieces are left, which lines are open, how many pieces point where, what a piece is in the way of) and the judgment that follows from it, then a line only to check that judgment or to show it's wrong. Don't answer a positional question with a tactic, or prove a plan with a long line: the user can't repeat that at the board. Looking at the captures and checks before playing the move is still needed, but as a last safety check, not as the way to judge the position.
 
 Two rules for the checking:
 
@@ -259,14 +259,14 @@ Jargon and line length depend on the level (see the table above); anything else 
 
 ## Remembering lessons: `knowledge/lessons.md`
 
-One file for what the user should do differently, and for how often they haven't yet. Each lesson is a rule for the board, with every game where it came up. A lesson missed in more than one game is a weakness: the user hasn't learnt it yet. A lesson they apply in later games is being learnt.
+One file for what the user should do differently, and for how often they haven't yet. Each lesson is a rule for the board, with every game where it came up. A lesson missed in more than one game is a weakness: the user hasn't learned it yet. A lesson they apply in later games is being learned.
 
-Edit it with `lessons.py`, not by hand: `lessons.py add --lesson <title> --game games/<id> --at 16w --missed|--applied --what "..."` builds the row from the game (date, colour, speed, the move with its judgment, the clock, both links) and recounts; `lessons.py new --title ... --rule ... --training ...` adds a lesson; `lessons.py recount` after any hand edit (a rule's wording, a note). `lessons.py list` shows the counts. The format it keeps:
+Edit it with `lessons.py`, not by hand: `lessons.py add --lesson <title> --game games/<id> --at 16w --missed|--applied --what "..."` builds the row from the game (date, color, speed, the move with its judgment, the clock, both links) and recounts; `lessons.py new --title ... --rule ... --training ...` adds a lesson; `lessons.py recount` after any hand edit (a rule's wording, a note). `lessons.py list` shows the counts. The format it keeps:
 
 ```markdown
 # Lessons
 
-## Not learnt yet
+## Not learned yet
 
 | Lesson | Missed | Applied | Last missed |
 |---|---|---|---|
@@ -287,23 +287,23 @@ Training: [<theme>](https://lichess.org/training/<theme>)
 - **One heading per lesson**: the rule, then a summary line (missed and applied counts, first and last dates, the gap between misses, so frequent and rare slips stand apart, and the puzzle themes), then a table with one row per game, newest first. The game date is the date the game was played, not the review date. Links: `links.py --before` for the move (game at that move, board before it).
 - **Rules general enough to recur.** "List every check, both sides, even where the piece can be taken", not "play Re8+". Before adding a lesson, check whether an existing rule already covers the mistake; if so, add the game under it. The positions under a lesson are its examples.
 - **The table counts games, not moves.** One row per game per lesson. *Missed*: asking the rule at that moment would have found the right move or avoided the wrong one (the user's or a chance the opponent gave). *Applied*: the user got it right in a game, not in the review. Note the clock, so time trouble isn't counted as a missed lesson.
-- **What happens outside a game is evidence too**, only weaker: on the live board, in a quiz, or what the user says about themselves. A real game says most. Seeing them miss or find something elsewhere says less, because nothing is at stake and they may be exploring or not taking care; what they report about themselves is one more data point, not a diagnosis: they can be wrong about their own weaknesses, as about anything else in chess, so look for it in their games before treating it as one. Judge each time whether it's worth recording. If it is, write it with its date in the text after the lesson's counts, saying where it comes from ("on the live board", "in their words"), then run `lessons.py recount`, which keeps that text. Weigh it with the games when you choose what to work on: a lesson missed in one game and again on the board deserves attention, even though the "Not learnt yet" table only looks at games.
-- **Say it when a lesson comes up again**: "this is the third game where…, so it isn't learnt yet", and when it's applied: "you found it this time". Keep the "Not learnt yet" table at the top: every lesson missed in two or more games, most missed first (`lessons.py` keeps the counts, dates and that table up to date). A lesson leaves it once it's applied in later games and not missed since.
+- **What happens outside a game is evidence too**, only weaker: on the live board, in a quiz, or what the user says about themselves. A real game says most. Seeing them miss or find something elsewhere says less, because nothing is at stake and they may be exploring or not taking care; what they report about themselves is one more data point, not a diagnosis: they can be wrong about their own weaknesses, as about anything else in chess, so look for it in their games before treating it as one. Judge each time whether it's worth recording. If it is, write it with its date in the text after the lesson's counts, saying where it comes from ("on the live board", "in their words"), then run `lessons.py recount`, which keeps that text. Weigh it with the games when you choose what to work on: a lesson missed in one game and again on the board deserves attention, even though the "Not learned yet" table only looks at games.
+- **Say it when a lesson comes up again**: "this is the third game where…, so it isn't learned yet", and when it's applied: "you found it this time". Keep the "Not learned yet" table at the top: every lesson missed in two or more games, most missed first (`lessons.py` keeps the counts, dates and that table up to date). A lesson leaves it once it's applied in later games and not missed since.
 - **What goes in.** Lessons the user worked through or agreed with in a review, and patterns found across games. When the user says they struggle with something and it's worth keeping, it goes here as something they said, under the lesson it belongs to (or a new one, with the game where it came up), in their own words: not in `preferences.md`, which is only for how they like to be coached. Every move, line and claim comes from checked tool output. An observation not yet discussed with the user can go in as a lesson missed once.
-- **Use it.** Read it before a review and look for its lessons in the new game. For quizzes and training, start from "Not learnt yet": revisit a lesson's positions, or find a new position from their games where the same rule applies.
+- **Use it.** Read it before a review and look for its lessons in the new game. For quizzes and training, start from "Not learned yet": revisit a lesson's positions, or find a new position from their games where the same rule applies.
 - Strengths are worth recording too (`knowledge/strengths.md`), so feedback isn't only negative.
 
 ## Other kinds of coaching
 
 - **A question about a position** ("what should I play?", "why not Nxe5?"): inspect, evaluate the candidate moves the user mentions with `--moves`, and answer at their level, with links. In the pointers style, ask what they were considering first if they haven't said.
-- **Patterns across games**: `player_games.py stats --me` and `list` filters (losses, short losses, time losses, an opening). Analyse a sample with `analyse_game.py --side me --json` (about half a minute per game here; pick a size that can support the claim and tell the user the cost if it's large), tally causes and themes, and report the numbers with the sample size. Record each pattern as a lesson in `knowledge/lessons.md`, with its games.
+- **Patterns across games**: `player_games.py stats --me` and `list` filters (losses, short losses, time losses, an opening). Analyze a sample with `analyze_game.py --side me --json` (about half a minute per game here; pick a size that can support the claim and tell the user the cost if it's large), tally causes and themes, and report the numbers with the sample size. Record each pattern as a lesson in `knowledge/lessons.md`, with its games.
 - **Opening check**: `player_games.py stats --me --opening ...` for the score, then `explorer.py --deviation` on a few of those games to find where the user leaves book and what's played instead. What it teaches is a lesson; the numbers go in the player's `notes.md`.
-- **Opponent prep**: `fetch_user.py` and `player_games.py sync` / `stats` for the opponent: openings by colour, how they lose (time, resign, mate), clock habits. Write `players/<site>-<name>/notes.md`.
+- **Opponent prep**: `fetch_user.py` and `player_games.py sync` / `stats` for the opponent: openings by color, how they lose (time, resign, mate), clock habits. Write `players/<site>-<name>/notes.md`.
 - **Quiz from their own games**: take flagged moves from saved `analysis.json` files, show the position before the move, and ask for the best move. Check answers with `eval_position.py --moves`.
-- **Drills** (an opening, a lesson, a position to play out): some things you can do when they fit; they aren't rules, and there are others. Accept any move about as good as the best one, let the user try again after a miss, give a hint that doesn't name the piece or the square, or start with the line they practised longest ago.
+- **Drills** (an opening, a lesson, a position to play out): some things you can do when they fit; they aren't rules, and there are others. Accept any move about as good as the best one, let the user try again after a miss, give a hint that doesn't name the piece or the square, or start with the line they practiced longest ago.
 
 ## Honesty
 
 - Every eval, best move, tactic and claim about the clock must come from a tool output in this session. If you didn't check it, don't say it.
 - Engine lines are not plans: explain the idea, and say when you can't find a human-sized reason for an engine move ("the engine prefers X; the point is subtle: ...", or that you don't know).
-- Praise good moves when they're good (a high-accuracy stretch, a found defence), from the same data.
+- Praise good moves when they're good (a high-accuracy stretch, a found defense), from the same data.

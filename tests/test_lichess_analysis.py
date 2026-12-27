@@ -29,7 +29,7 @@ class Wait(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("saved games/x", out)
 
-    def test_keeps_waiting_when_downloading_the_analysed_game_fails(self):
+    def test_keeps_waiting_when_downloading_the_analyzed_game_fails(self):
         with mock.patch("lichess_analysis.time.sleep"), \
                 mock.patch("lichess_analysis.status", side_effect=[{}, {"analysis": [1]}, {"analysis": [1]}]), \
                 mock.patch("lichess_analysis.refetch", side_effect=[FetchError("lost"), "games/x"]):

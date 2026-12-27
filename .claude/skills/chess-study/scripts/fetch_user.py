@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fetch player info (ratings, game counts, account details) from Lichess or Chess.com.
 
-Prints one normalised JSON object per user, as a JSON list, and saves each to
+Prints one normalized JSON object per user, as a JSON list, and saves each to
 players/<site>-<username>/profile.json (see player_dir()). Standard library only.
 
 Users can be given as:
@@ -16,7 +16,7 @@ Examples:
   fetch_user.py lichess:MyName chesscom:MyName --set-me    # record these as the user's accounts
   fetch_user.py chesscom:hikaru --raw --no-save            # untouched API responses
 
-Normalised output per user:
+Normalized output per user:
   site, username, url, title, status, created, last_seen, country,
   games {total, win, loss, draw},
   ratings {<perf>: {rating, games, provisional, rd, best, best_game, win, loss, draw, last_played}}

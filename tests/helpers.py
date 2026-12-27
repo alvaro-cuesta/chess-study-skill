@@ -53,7 +53,7 @@ def fake_stockfish():
                        lambda command, **kw: real([sys.executable, str(FAKE_ENGINE)], **kw)), \
             mock.patch("chesskit.syzygy_path", return_value=None), \
             mock.patch("eval_position.cloud_eval", return_value=None), \
-            mock.patch("analyse_game.cloud_eval", return_value=None):
+            mock.patch("analyze_game.cloud_eval", return_value=None):
         yield
 
 

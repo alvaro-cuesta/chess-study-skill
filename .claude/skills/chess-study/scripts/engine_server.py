@@ -3,7 +3,7 @@
 
 Every engine tool normally starts its own Stockfish (about 2 s) with an empty hash, and
 that is the normal way to work. A named engine started here stays up, keeps its hash, and is
-used by eval_position.py and analyse_game.py --verify when given `--engine NAME`. Searches
+used by eval_position.py and analyze_game.py --verify when given `--engine NAME`. Searches
 on related positions (one game, one line) then start from what earlier searches found. Use
 one engine per job: mixing games only fills the hash with positions that don't help each
 other.

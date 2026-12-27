@@ -113,7 +113,7 @@ class State(BoardTest):
 
     def test_a_note_keeps_the_clock_and_replaces_the_text_and_arrows(self):
         self.open()
-        self.live.note({"at": "1w", "text": "Takes the {centre}.\nGood.", "arrows": ["e4d5:red"], "marks": ["e4"]})
+        self.live.note({"at": "1w", "text": "Takes the {center}.\nGood.", "arrows": ["e4d5:red"], "marks": ["e4"]})
         node = self.saved().next()
         self.assertEqual((node.clock(), node.eval().white().score()), (600, 20))
         self.live.go({"at": "1w"})
@@ -149,12 +149,12 @@ class State(BoardTest):
 
     def test_a_title_belongs_to_the_note(self):
         self.open(at="1w")
-        self.live.note({"text": "Why it matters.", "title": " The  centre ", "sign": "!"})
+        self.live.note({"text": "Why it matters.", "title": " The  center ", "sign": "!"})
         page = self.live.page()
-        self.assertEqual((page["heading"], page["note"], page["sign"]), ("The centre", "Why it matters.", "!"))
-        self.assertIn("Title of the note: The centre", self.live.show({})["text"])
+        self.assertEqual((page["heading"], page["note"], page["sign"]), ("The center", "Why it matters.", "!"))
+        self.assertIn("Title of the note: The center", self.live.show({})["text"])
         self.live.note({"sign": "?"})
-        self.assertEqual(self.live.page()["heading"], "The centre")
+        self.assertEqual(self.live.page()["heading"], "The center")
         self.live.note({"text": "Only this."})
         self.assertEqual((self.live.page()["heading"], self.live.page()["note"]), ("", "Only this."))
         self.assertEqual(self.saved().next().clock(), 600)

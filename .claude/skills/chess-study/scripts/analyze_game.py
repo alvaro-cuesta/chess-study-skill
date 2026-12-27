@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Analyse a whole game with the local Stockfish, Lichess-style.
+"""Analyze a whole game with the local Stockfish, Lichess-style.
 
 Evaluates every position in the main line, then for every move computes the
 mover's win% drop, a Lichess judgment (inaccuracy ?! >= 5, mistake ? >= 10,
@@ -12,11 +12,11 @@ Prints a readable report to stdout. Optionally writes an annotated PGN
 and existing comments kept) and a JSON file with every number.
 
 Examples:
-  analyse_game.py games/<id>/source.pgn
-  analyse_game.py games/<id>/source.pgn --side me --depth 20 \\
+  analyze_game.py games/<id>/source.pgn
+  analyze_game.py games/<id>/source.pgn --side me --depth 20 \\
       -o games/<id>/engine/annotated.pgn --json games/<id>/engine/analysis.json
-  analyse_game.py game.pgn --all            # list every move, not only flagged ones
-  analyse_game.py game.pgn --side me --verify   # re-search flagged moves deeper
+  analyze_game.py game.pgn --all            # list every move, not only flagged ones
+  analyze_game.py game.pgn --side me --verify   # re-search flagged moves deeper
 
 --verify:
 - Re-searches the positions before and after every flagged move, and every move within 3 win%
@@ -86,12 +86,12 @@ def terminal_info(board: chess.Board) -> dict | None:
 
 
 VERIFY_MIN_LOSS = 3.0  # --verify also re-searches moves this close to an inaccuracy (win% points; quoted in --help)
-VERIFY_ROUNDS = 3      # rounds of "re-search the neighbours whose judgment changed"
+VERIFY_ROUNDS = 3      # rounds of "re-search the neighbors whose judgment changed"
 CHUNK = 8    # positions per work unit
 WARMUP = 2   # extra later positions searched first (results discarded) to seed the hash
 
 
-def analyse(game: chess.pgn.Game, limit: chess.engine.Limit, workers: int, threads: int,
+def analyze(game: chess.pgn.Game, limit: chess.engine.Limit, workers: int, threads: int,
             hash_mb: int) -> list[dict]:
     """Evaluate every main-line position, spread over `workers` engines of `threads` each.
 
@@ -100,7 +100,7 @@ def analyse(game: chess.pgn.Game, limit: chess.engine.Limit, workers: int, threa
     whole game. benchmark_engine.py finds the best split for this computer.
 
     The game is cut into chunks of consecutive positions. Each chunk starts with a
-    fresh hash (ucinewgame) and is searched backwards, beginning WARMUP positions past
+    fresh hash (ucinewgame) and is searched backward, beginning WARMUP positions past
     its end, so refutations found in later positions are already in the hash when the
     earlier ones are searched (like Lichess's server analysis). Without that, a
     depth-18 search from scratch can miss a refutation a few moves deep. Because each
@@ -136,7 +136,7 @@ def analyse(game: chess.pgn.Game, limit: chess.engine.Limit, workers: int, threa
                         infos[i] = info
                         with lock:
                             done[0] += 1
-                            print(f"\r  analysed {done[0]}/{total} positions ({time.time() - t0:.0f}s)",
+                            print(f"\r  analyzed {done[0]}/{total} positions ({time.time() - t0:.0f}s)",
                                   end="", file=sys.stderr)
             except Exception as e:  # keep other workers going; reported below
                 errors.append(e)
@@ -397,7 +397,7 @@ def print_report(game, report: dict, engine_desc: str, side, show_all: bool) -> 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Analyse a game with Stockfish, Lichess-style.",
+        description="Analyze a game with Stockfish, Lichess-style.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__.split("\n", 1)[1].strip(),
     )
@@ -440,7 +440,7 @@ def main(argv: list[str] | None = None) -> int:
         threads = opts.threads or settings["analysis_threads"]
         hash_mb = opts.hash or hash_size(threads, engines=workers)
         desc += f", {hash_mb} MB hash"  # it can tip a borderline judgment
-        infos = analyse(game, limit, workers, threads, hash_mb)
+        infos = analyze(game, limit, workers, threads, hash_mb)
         report = build_report(game, infos)
         verification = None
         if opts.verify:

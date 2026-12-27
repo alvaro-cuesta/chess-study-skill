@@ -7,7 +7,7 @@ again and again, not on a temporary machine.
 
 Two workloads, measured separately because they scale differently:
 
-  analysis  many positions at a fixed depth (analyse_game.py). Tries splitting the
+  analysis  many positions at a fixed depth (analyze_game.py). Tries splitting the
             CPU into W engines x T threads each and keeps the fastest wall time.
   single    one position for a fixed time (eval_position.py). Tries thread counts
             and keeps the one with the highest nodes per second (the smallest
@@ -131,7 +131,7 @@ def cpu_name() -> str:
 def run_analysis(boards, workers: int, threads: int, depth: int, hash_mb: int) -> float:
     """Wall time to search every board to `depth` with `workers` engines of `threads` each.
 
-    Includes starting the engines, as a real analyse_game.py run does.
+    Includes starting the engines, as a real analyze_game.py run does.
     """
     todo = queue.Queue()
     for b in boards:
@@ -145,7 +145,7 @@ def run_analysis(boards, workers: int, threads: int, depth: int, hash_mb: int) -
                 b = todo.get_nowait()
             except queue.Empty:
                 return
-            e.analyse(b, chess.engine.Limit(depth=depth), game=id(b))  # fresh hash, as analyse_game
+            e.analyse(b, chess.engine.Limit(depth=depth), game=id(b))  # fresh hash, as analyze_game
 
     ts = [threading.Thread(target=work, args=(e,)) for e in engines]
     for t in ts:

@@ -11,7 +11,7 @@ click on the game page ("Request a computer analysis"). This tool does the rest:
      --open) so the user can request it;
   3. with --wait, polls until the analysis is ready (usually under a minute after
      the click);
-  4. re-downloads the analysed game into games/<id>/source.pgn (with --into), so it
+  4. re-downloads the analyzed game into games/<id>/source.pgn (with --into), so it
      carries Lichess's [%eval] comments, and prints the per-side summary (accuracy, ACPL,
      inaccuracies, mistakes, blunders).
 
@@ -43,7 +43,7 @@ def status(game_id: str) -> dict:
     return json.loads(raw)
 
 
-def analysed(d: dict) -> bool:
+def analyzed(d: dict) -> bool:
     return bool(d.get("analysis")) or any(
         "analysis" in (d.get("players") or {}).get(c, {}) for c in ("white", "black"))
 
@@ -101,11 +101,11 @@ def main(argv: list[str] | None = None) -> int:
         epilog=__doc__.split("\n", 1)[1].strip(),
     )
     ap.add_argument("games", nargs="+", help="Lichess game URLs or ids, or games/lichess-game-<id> folders")
-    ap.add_argument("--open", action="store_true", help="open unanalysed games in the browser")
+    ap.add_argument("--open", action="store_true", help="open unanalyzed games in the browser")
     ap.add_argument("--wait", type=int, nargs="?", const=600, default=0, metavar="SECONDS",
-                    help="poll until analysed (default 600 s when given without a value)")
+                    help="poll until analyzed (default 600 s when given without a value)")
     ap.add_argument("--into", metavar="DIR",
-                    help="re-download analysed games into DIR/<id>/ (e.g. games)")
+                    help="re-download analyzed games into DIR/<id>/ (e.g. games)")
     opts = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
 
@@ -115,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             gid = game_id_from(raw)
             d = status(gid)
-            saved = refetch(gid, opts.into) if opts.into and analysed(d) else None
+            saved = refetch(gid, opts.into) if opts.into and analyzed(d) else None
         except FetchError as e:
             print(f"error: {raw}: {e}", file=sys.stderr)
             failures += 1
@@ -123,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
         if d.get("status") in ("created", "started"):
             print(f"{gid}: still in progress; analysis is only possible once it's over")
             failures += 1
-        elif analysed(d):
+        elif analyzed(d):
             print(f"{gid}: has server analysis\n{summary(d)}")
             if saved:
                 print(f"  saved {saved}")
@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
             for gid in list(pending):
                 try:
                     d = status(gid)
-                    if not analysed(d):
+                    if not analyzed(d):
                         continue
                     saved = refetch(gid, opts.into) if opts.into else None
                 except FetchError as e:  # try again at the next poll

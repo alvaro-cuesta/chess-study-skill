@@ -27,8 +27,8 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
 - **A search that misses something is worse than no search.** Remove it; a warning label isn't enough.
   *Why:* its silence reads as "nothing there", so Claude stops looking. With no search, Claude knows the looking is still to be done. `motifs.py` found only 26 of 48 pins and 13 of 46 discovered attacks, even when given the solution, and printed `-` for the rest.
 - **Every list is complete for what its heading says**, and says what it leaves out. List everything rather than filter by "useful", and never print "none" for something that wasn't checked.
-  *Why:* a filter is a hidden judgement, and a false "none" can't be noticed. The pin list dropped the pins it thought didn't matter; when a side was in check, the other side's captures showed as "none"; `explorer.py --deviation` could say 0 games for any move outside the top 10.
-- **Add what is needed, not what might be.** Something we can tell will be needed soon counts as needed, even if nothing needs it right now; something that only **could** be useful doesn't. Which of the two it is, is a value judgement, case by case: say what you think and why, and settle it with the user.
+  *Why:* a filter is a hidden judgment, and a false "none" can't be noticed. The pin list dropped the pins it thought didn't matter; when a side was in check, the other side's captures showed as "none"; `explorer.py --deviation` could say 0 games for any move outside the top 10.
+- **Add what is needed, not what might be.** Something we can tell will be needed soon counts as needed, even if nothing needs it right now; something that only **could** be useful doesn't. Which of the two it is, is a value judgment, case by case: say what you think and why, and settle it with the user.
   *Why:* the rule is against piling up things that nobody ends up using. Asked what was missing for coaching, Claude proposed training routines that nobody had needed yet, and the user turned them down. The one real gap was what had already been done by hand: openings and endgames over the whole history, now in `player_games.py stats`. Loading puzzles and playing positions out against the engine wait for the same reason. But waiting can be wrong too: Claude wanted to hold back passing a move and taking a piece off on the live board until a lesson needed them (2026-12-27), when it was already clear that lessons would. And a missing tool is seldom missed, because Claude works around it without noticing.
 - **Don't write down what Claude already knows**, such as definitions of tactics or textbook plans. Write what can't be known or guessed: which Lichess puzzle names exist, what a tool leaves out, a measured limit.
   *Why:* it costs context and adds nothing, and it invites fitting a textbook plan to the position. `strategy.md` was written from general knowledge, and wasn't opened for the next positional question.
@@ -107,7 +107,7 @@ To find out whether a tool or a piece of documentation earns its place, give two
 - Same prompt, positions and engine limits; also bar other tools that give the same information. *Why:* otherwise the result can't be put down to the thing under test.
 - Use tasks with an answer key, such as Lichess puzzles (they come with solutions and themes), plus a few positions from real games. *Why:* the key keeps the grading honest; the real positions show whether it matters in actual use.
 - Hide the key, and forbid saved reviews, the web and other files. *Why:* the reviews in `games/` contain the answers.
-- Decide beforehand what result would change your mind. *Why:* afterwards, any small difference can be made to support what you already thought.
+- Decide beforehand what result would change your mind. *Why:* afterward, any small difference can be made to support what you already thought.
 - Grade blind: shuffle, judge, then reveal who wrote which. *Why:* you already have an opinion about which should win.
 - Ask each agent what misled it. *Why:* scores don't show it. The agent using `motifs.py` reported that it called a plain queen trade a fork.
 - Say what the test doesn't show. *Why:* one run each on 18 positions only supports a clear difference, and agents who are told there is a strong move will look for one.
@@ -128,6 +128,8 @@ To find out whether a tool or a piece of documentation earns its place, give two
 - Linux line endings (LF) everywhere. `.gitattributes` sets it for git; in Python, write with `newline="\n"`.
   *Why:* on Windows, Python writes CRLF by default, and git hides it by converting on commit. Seven files had drifted to CRLF in the working copy, and multi-line edits written with LF then failed to match in them.
 - Soft wrapping in Markdown files: don't break lines inside a paragraph or a list item. Only a *Why:* starts its own line.
+- American spelling everywhere: docs, output, comments, names in the code. The exceptions are names that aren't ours, such as python-chess's `engine.analyse()`.
+  *Why:* the user asked for it (2026-12-27). Claude had written it all in British spelling, next to code and Lichess terms that use the American one ("color", "judgment").
 - Don't run engine measurements next to other engine work.
   *Why:* they share the CPU, so both results are wrong.
 - Compare searches by nodes or time, not by depth, between one thread and many or a cold and a warm hash.

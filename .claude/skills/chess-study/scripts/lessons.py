@@ -3,16 +3,16 @@
 
 lessons.md holds one section per lesson (a rule for the board), each with a summary line
 (missed and applied counts, first and last dates, the gap between misses) and a table
-with one row per game; the "Not learnt yet" table at the top lists the lessons missed in
+with one row per game; the "Not learned yet" table at the top lists the lessons missed in
 two or more games. The format is in coach/COACH.md, "Remembering lessons". Editing it by
 hand means recounting by hand; this tool fills in the row from the game and recounts.
 
   list      the lessons, with their counts
   add       a game under a lesson: the row is built from the PGN and engine/analysis.json
-            (date, opening and opponent, colour, speed, the move with its judgment, the
+            (date, opening and opponent, color, speed, the move with its judgment, the
             clock, both links); you give the lesson, the result and what happened
   new       a new lesson section (the first one creates the file)
-  recount   rewrite every summary line and the "Not learnt yet" table from the rows, and
+  recount   rewrite every summary line and the "Not learned yet" table from the rows, and
             how each game is named, from its PGN
 
 Examples:
@@ -50,12 +50,13 @@ import chess  # noqa: E402
 LESSONS = Path("knowledge") / "lessons.md"
 HEADER = "| Date | | Game | Move | Clock | What happened | Links |"
 SEPARATOR = "|---|---|---|---|---|---|---|"
-NOT_LEARNT = "## Not learnt yet"
+NOT_LEARNED = "Not learned yet"
+OLD_NOT_LEARNED = "Not learnt yet"  # its title in files written before 2026-12-27
 DATE = re.compile(r"(\d{4}-\d{2}-\d{2})")
 PREAMBLE = """# Lessons
 
 Rules for the board drawn from reviewed games. Each lesson has a table of every game
-where it came up, newest first. Missed in two or more games = not learnt yet. Format and
+where it came up, newest first. Missed in two or more games = not learned yet. Format and
 rules: the skill's `coach/COACH.md`, "Remembering lessons".
 
 """
@@ -128,7 +129,7 @@ class Lesson:
                 "dates": sorted(d for r in rows if (d := row_date(r))),
                 "undated": [r[0] for r in rows if r[0].lower().startswith("before")]}
 
-    def not_learnt(self) -> bool:
+    def not_learned(self) -> bool:
         """Missed in 2+ games, and not applied since the last miss."""
         c = self.counts()
         if c["missed"] < 2:
@@ -164,7 +165,8 @@ def parse(text: str) -> tuple[list[str], list[tuple[str, list[str]]]]:
     pre, sections, cur = [], [], None
     for line in text.splitlines():
         if line.startswith("## "):
-            cur = (line[3:].strip(), [])
+            title = line[3:].strip()
+            cur = (NOT_LEARNED if title == OLD_NOT_LEARNED else title, [])
             sections.append(cur)
         elif cur is None:
             pre.append(line)
@@ -180,7 +182,7 @@ def load() -> tuple[list[str], list[tuple[str, list[str]]]]:
 
 
 def lessons_of(sections) -> list[Lesson]:
-    return [Lesson(t, ls) for t, ls in sections if t != "Not learnt yet" and any(
+    return [Lesson(t, ls) for t, ls in sections if t != NOT_LEARNED and any(
         line.strip() == HEADER for line in ls)]
 
 
@@ -198,7 +200,7 @@ def save(pre, sections) -> None:
 # --------------------------------------------------------------------------- recount
 
 def recount(pre, sections) -> list[str]:
-    """Rewrite summary lines and the Not learnt yet table. Returns warnings."""
+    """Rewrite summary lines and the Not learned yet table. Returns warnings."""
     warnings = []
     lessons = lessons_of(sections)
     for les in lessons:
@@ -235,8 +237,8 @@ def recount(pre, sections) -> list[str]:
         rest = re.sub(r"^\*\*Missed[^*]*\*\*", "", old)
         rest = re.sub(r"[ \t]*·[ \t]*(first|last|gap)\b[^·\n]*?(?=[ \t]*(·|\n|$))", "", rest)
         les.lines[a:b] = (" · ".join(items) + rest).split("\n")
-    # the Not learnt yet table
-    nl = [les for les in lessons if les.not_learnt()]
+    # the Not learned yet table
+    nl = [les for les in lessons if les.not_learned()]
     nl.sort(key=lambda les: (-les.counts()["missed"], [-int(x) for x in
                              (les.counts()["missed_dates"] or ["0000-00-00"])[-1].split("-")]))
     table = ["", "| Lesson | Missed | Applied | Last missed |", "|---|---|---|---|"]
@@ -248,11 +250,11 @@ def recount(pre, sections) -> list[str]:
         table.append("| (none) | | | |")
     table.append("")
     for idx, (title, lines) in enumerate(sections):
-        if title == "Not learnt yet":
+        if title == NOT_LEARNED:
             sections[idx] = (title, table)
             break
     else:
-        sections.insert(0, ("Not learnt yet", table))
+        sections.insert(0, (NOT_LEARNED, table))
     return warnings
 
 
@@ -302,9 +304,9 @@ def game_cell(game, game_dir: Path) -> str:
     players = {chess.WHITE: f"vs {black}", chess.BLACK: f"vs {white}", None: f"{white} vs {black}"}[me]
     gid = game_meta(str(game_dir / "source.pgn")).get("id") or game_dir.name
     short = re.sub(r"^(lichess|chesscom)-(game|live|daily)-", "", gid)
-    colour = {chess.WHITE: "White", chess.BLACK: "Black", None: "?"}[me]
+    color = {chess.WHITE: "White", chess.BLACK: "Black", None: "?"}[me]
     name = f"{opening.split(':')[0]} {players}".replace("|", "/")
-    return f"[{name}](../games/{game_dir.name}/review/review.md) ({short}), {colour}, {speed_of(h)}"
+    return f"[{name}](../games/{game_dir.name}/review/review.md) ({short}), {color}, {speed_of(h)}"
 
 
 def build_row(game_dir: Path, at: str, result: str, what: str) -> list[str]:
@@ -381,7 +383,7 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("--title", required=True)
     n.add_argument("--rule", required=True, help="the rule, as a question or habit for the board")
     n.add_argument("--training", default="", help="Lichess puzzle themes, comma separated")
-    sub.add_parser("recount", help="rewrite the summaries and the Not learnt yet table")
+    sub.add_parser("recount", help="rewrite the summaries and the Not learned yet table")
     opts = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
 
@@ -394,7 +396,7 @@ def main(argv: list[str] | None = None) -> int:
         if opts.cmd == "list":
             for les in lessons:
                 c = les.counts()
-                flag = "  (not learnt yet)" if les.not_learnt() else ""
+                flag = "  (not learned yet)" if les.not_learned() else ""
                 print(f"Missed {c['missed']} · Applied {c['applied']}  {les.title}{flag}")
             return 0
         if opts.cmd == "add":

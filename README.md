@@ -12,7 +12,7 @@ From Morphy's famous "Opera Game" (Paris, 1858). **Why was 9...b5 bad?**
 
 <img src="docs/example.svg" width="360" alt="The position after 12. O-O-O. White's bishops pin the d7-knight to the king and the f6-knight to the queen, and the d1-rook attacks the d7-knight.">
 
-> It attacks the bishop, but it also gives White a way to open lines against a king that is still in the centre: **10. Nxb5!** If Black takes, 10...cxb5 11. Bxb5+ Nbd7 12. O-O-O leads to this position. White has only two pawns for the knight, but both black knights are pinned, the queen shuts in the f8-bishop, and White's rook already attacks d7. Black can't hold it.
+> It attacks the bishop, but it also gives White a way to open lines against a king that is still in the center: **10. Nxb5!** If Black takes, 10...cxb5 11. Bxb5+ Nbd7 12. O-O-O leads to this position. White has only two pawns for the knight, but both black knights are pinned, the queen shuts in the f8-bishop, and White's rook already attacks d7. Black can't hold it.
 >
 > **How to find it:** before you attack a piece with a pawn, look at what your opponent can capture, even at a cost, and which checks come next. Here that's Nxb5 and then Bxb5+. After 9...Na6 Black is still worse, but in the game.
 
@@ -105,7 +105,7 @@ On your computer, everything is saved in the folder where you start the agent, s
 | Folder | What's in it |
 |---|---|
 | `games/` | One folder per game: the PGN, engine analysis, diagrams and review |
-| `knowledge/` | What the agent has learnt about you: your accounts, lessons, strengths and preferences |
+| `knowledge/` | What the agent has learned about you: your accounts, lessons, strengths and preferences |
 | `players/` | Profiles and game histories, yours and other players' |
 | `.engines/` | Stockfish, and the endgame tables if you downloaded them |
 | `.board/` | The live board's address and log |

@@ -5,7 +5,7 @@ Positions come from a FEN, or from a PGN at chosen moves. Arrows and marked
 squares can be added on the command line, or per diagram via a JSON spec.
 The last move and checks are highlighted. Arrows and circles already in the PGN ([%cal] /
 [%csl], e.g. from Lichess studies) are drawn automatically, and so are the signs of its moves
-(such as ?? from analyse_game.py), checkmate, stalemate and, after a game's last move, how the
+(such as ?? from analyze_game.py), checkmate, stalemate and, after a game's last move, how the
 game ended (resigned, out of time, left, draw). To leave that out, use the position's FEN.
 
 Move selectors (--at):
@@ -70,7 +70,7 @@ Notes:
   With a spec's diagrams, the options that describe a diagram (--at, --line, --arrow...) are
   refused: put them in the spec.
 - A diagram's title is the heading above it. With a sign of yours, it takes the
-  sign's colour. Titles written with live_board.py are used when you give none.
+  sign's color. Titles written with live_board.py are used when you give none.
 - Orientation follows the game's meta.json by default.
 - To look at a position yourself, render a .png and Read it: easier to check than ASCII. To
   show the user positions, prefer an .html sheet, and tell them the file path.
@@ -153,7 +153,7 @@ class Diagram:
     arrows: list = field(default_factory=list)
     title: str = ""        # e.g. "After 23... Nxe4"
     heading: str = ""      # user-provided title
-    colored: bool = False  # the heading is about the sign, and takes its colour
+    colored: bool = False  # the heading is about the sign, and takes its color
     note: str = ""
     comment: str = ""      # PGN comment at this move (annotations stripped)
     eval: str = ""
@@ -163,10 +163,10 @@ class Diagram:
     ply: int | None = None # position in the game, if it comes from one
     game_url: str = ""     # the game at this move on its site
     show: set = field(default_factory=set)       # names in SHOW
-    players: dict = field(default_factory=dict)  # by colour: (title, name, rating)
-    clocks: dict = field(default_factory=dict)   # by colour, as text
+    players: dict = field(default_factory=dict)  # by color: (title, name, rating)
+    clocks: dict = field(default_factory=dict)   # by color, as text
     ending: Ending | None = None
-    moves: list = field(default_factory=list)    # (number, colour, SAN, signs, from the game)
+    moves: list = field(default_factory=list)    # (number, color, SAN, signs, from the game)
 
 
 # --------------------------------------------------------------------------- parsing helpers
@@ -444,7 +444,7 @@ def build_diagram(item: dict, game: chess.pgn.Game | None) -> Diagram:
 
 
 def glyph(name: str) -> tuple[str, str]:
-    """The colour and the drawing, 100 by 100, of a symbol in Chessground's glyph.js."""
+    """The color and the drawing, 100 by 100, of a symbol in Chessground's glyph.js."""
     name = {"+−": "whiteIsWinning", "−+": "blackIsWinning"}.get(name, name)
     found = re.search(rf"^\s*(?:const )?'?{re.escape(name)}'?(?::| =) composeGlyph\('([^']*)', '([^']*)'\)",
                       GLYPHS.read_text(encoding="utf-8"), re.M)
@@ -765,7 +765,7 @@ def card_html(d: Diagram, orientation: bool, coords: bool) -> str:
   <div class="fen"><code title="{e(fen)}">{e(fen)}</code>
     <button data-fen="{e(fen)}">Copy FEN</button>
     {game_a}<a href="{e(analysis_link(d.board, orientation))}" target="_blank" rel="noopener"
-       title="This position alone on the Lichess analysis board">Analyse ↗</a></div>
+       title="This position alone on the Lichess analysis board">Analyze ↗</a></div>
 </section>"""
 
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""A player's game history: download it, summarise it, list games, pull games out to study.
+"""A player's game history: download it, summarize it, list games, pull games out to study.
 
 Everything lives in players/<site>-<username>/ (shared with fetch_user.py):
   profile.json         account info and ratings (fetch_user.py)
   history.json         sync state: last game seen, games still being played, when, how many
-  games.jsonl          one line per game: date, speed, colour, opponent, ratings, result,
+  games.jsonl          one line per game: date, speed, color, opponent, ratings, result,
                        how it ended, opening, length, clocks left at the end, URL, study id
   games/YYYY-MM.pgn    the games themselves, one file per month
   notes.md             your own notes about this player (style, openings, weaknesses)
@@ -14,18 +14,18 @@ chances and endgames); without it, it leaves those out and says so.
 
 Subcommands (each has its own --help):
   sync     download new games: everything the first time (--since to limit), then only
-           what's new, including older games that have ended since. Lichess games come with clocks, evals (where analysed), opening and
+           what's new, including older games that have ended since. Lichess games come with clocks, evals (where analyzed), opening and
            accuracy. A Lichess token makes it faster, especially for the user's own games
            (about a minute for 5,500). Re-sync before stats if the last sync is old.
-  stats    score overall and by colour, per speed with the rating trend, openings by family
-           per colour with the winning chances after move 10, types of endgame with what the
+  stats    score overall and by color, per speed with the rating trend, openings by family
+           per color with the winning chances after move 10, types of endgame with what the
            player entered them with and scored, how wins and losses ended, how often the
            player's or the opponent's clock was low at the end and the score in those games,
            score against stronger / similar / weaker opponents, median length, the sites'
            average accuracy. It replays every game: about 10 s for 5,500
   list     matching games, newest first, with links and study ids
   extract  copy games from the history into games/<id>/, without a download, oriented to
-           that player's side (the user's, if they played it). To study a game, extract it, then analyse it there.
+           that player's side (the user's, if they played it). To study a game, extract it, then analyze it there.
 
 Players are lichess:<name>, chesscom:<name>, a profile URL, or --me (the user's
 own accounts from knowledge/profile.json).
@@ -58,10 +58,10 @@ Reading the openings and endgames in stats:
 - "±" is two standard errors: a difference smaller than that may be chance. For scores it is
   100/√games, slightly wide.
 - Winning chances are Lichess's win% for the player, from the evals saved in the games. Only
-  games someone had analysed have them: not a random sample, so compare them with the score
+  games someone had analyzed have them: not a random sample, so compare them with the score
   next to them, which is from the same games, and not with the score of all the games.
   Chess.com games have none. A game that ended before move 10 counts with its last position.
-- Compare an opening with the "all openings" line of its colour. Usual chances after move 10
+- Compare an opening with the "all openings" line of its color. Usual chances after move 10
   and a lower score: the points go later. Lower chances already: the opening itself.
 - An endgame starts with 6 or fewer pieces on the board, both sides together, without counting
   kings and pawns. Its type is which pieces are left ("rooks": nothing but rooks, kings and
@@ -170,7 +170,7 @@ def time_control(tc: str | None) -> str:
     return f"{base / 60:g}+{tc.partition('+')[2] or 0}"
 
 
-# --------------------------------------------------------------------------- normalised records
+# --------------------------------------------------------------------------- normalized records
 
 def lichess_record(g: dict, me: str) -> dict:
     pw, pb = g["players"]["white"], g["players"]["black"]
@@ -650,7 +650,7 @@ def stats(rows: list[dict], who: str, top: int, inside: dict[str, dict] | None) 
         print("    time controls: " + ", ".join(f"{tc} ({n}{' games' if i == 0 else ''})"
                                                 for i, (tc, n) in enumerate(controls)))
 
-    print(f"\nOpenings (top {top} per colour, grouped by family):")
+    print(f"\nOpenings (top {top} per color, grouped by family):")
     for c in ("white", "black"):
         fam = defaultdict(list)
         for r in rows:
@@ -708,7 +708,7 @@ def stats(rows: list[dict], who: str, top: int, inside: dict[str, dict] | None) 
         print(f"\nGame length: median {sorted(lengths)[len(lengths) // 2] // 2} moves")
     acc = [r["accuracy"] for r in rows if r.get("accuracy") is not None]
     if acc:
-        print(f"Accuracy (games the site analysed: {len(acc)}): average {sum(acc) / len(acc):.0f}%")
+        print(f"Accuracy (games the site analyzed: {len(acc)}): average {sum(acc) / len(acc):.0f}%")
 
 
 def list_games(rows: list[dict], limit: int) -> None:
@@ -785,10 +785,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("sync", help="download new games")
     players_args(p)
     p.add_argument("--since", type=day, help="first sync only: start from this date (YYYY-MM-DD); default: everything")
-    p = sub.add_parser("stats", help="summarise the history")
+    p = sub.add_parser("stats", help="summarize the history")
     players_args(p)
     add_filters(p)
-    p.add_argument("--top", type=int, default=6, help="openings to list per colour (default 6)")
+    p.add_argument("--top", type=int, default=6, help="openings to list per color (default 6)")
     p = sub.add_parser("list", help="list matching games, newest first")
     players_args(p)
     add_filters(p)

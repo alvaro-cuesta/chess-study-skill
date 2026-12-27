@@ -19,7 +19,7 @@ Notes:
   installed system-wide, and .engines/ is gitignored. Old versions are removed once the new
   one works.
 - With python-chess: chess.engine.SimpleEngine.popen_uci(find_stockfish()).
-- No benchmark is needed afterwards (see benchmark_engine.py).
+- No benchmark is needed afterward (see benchmark_engine.py).
 """
 
 from __future__ import annotations

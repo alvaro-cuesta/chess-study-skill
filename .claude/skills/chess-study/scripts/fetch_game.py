@@ -31,7 +31,7 @@ Notes:
 - With --into DIR, the folder path of each input is printed on stdout, one per line.
   Without it, the PGN goes to stdout, or to a file with -o; several inputs are joined into
   one multi-game PGN.
-- Lichess games include clocks ([%clk]), evals ([%eval], when the game was analysed) and an
+- Lichess games include clocks ([%clk]), evals ([%eval], when the game was analyzed) and an
   Opening tag. A study export includes every chapter, with comments and variations.
 - Unlisted and private studies need a Lichess token with the study:read scope: either
   lichess_login.py --private-studies, or one that the user creates, in $LICHESS_TOKEN or
@@ -244,7 +244,7 @@ def parse_ref(raw: str) -> tuple:
         return ("chesscom", "any", s)
     if LICHESS_ID.match(s):
         return ("lichess", "game", s[:8])
-    raise FetchError(f"could not recognise {raw!r} as a Lichess or Chess.com game")
+    raise FetchError(f"could not recognize {raw!r} as a Lichess or Chess.com game")
 
 
 def parse_lichess_path(parts: list[str], raw: str) -> tuple:
@@ -298,7 +298,7 @@ def parse_chesscom_path(parts: list[str], raw: str) -> tuple:
 
 def lichess_export(game_id: str, accept: str, **params: str) -> str:
     # Lichess's cache keeps each URL's answer for a day, and ignores "Cache-Control: no-cache".
-    # Without a different URL each time, a game analysed since the last download comes back
+    # Without a different URL each time, a game analyzed since the last download comes back
     # without its analysis.
     q = urllib.parse.urlencode({**params, "_": uuid.uuid4().hex})
     return http_get(f"https://lichess.org/game/export/{game_id}?{q}", accept=accept)
@@ -486,7 +486,7 @@ def save_into(root: str, cid: str, pgn: str, raw: str, url: str,
         "url": url,
         "inputs": inputs,
         "fetched_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-        # Lichess games carry [%eval] only once Lichess has analysed them (lichess_analysis.py).
+        # Lichess games carry [%eval] only once Lichess has analyzed them (lichess_analysis.py).
         "has_evals": "[%eval" in pgn,
     })
     orientation = orientation or orientation_hint(raw) or my_side(pgn)

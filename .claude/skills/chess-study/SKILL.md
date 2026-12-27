@@ -1,6 +1,6 @@
 ---
 name: chess-study
-description: Toolkit for studying chess games and coaching. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, wants to learn from their games or improve, asks about a position, wants to see a chess position or diagram, or wants to go over moves on an interactive board. Provides scripts that fetch games (and get Lichess server analysis for them), player profiles and whole game histories (with stats on results, openings and time trouble), analyse games and positions with a local Stockfish, list the facts of a position, query the opening explorer and endgame tablebase, render positions as SVG, PNG, or HTML analysis sheets, and share a live board with the user in their browser; plus a coaching guide for level-appropriate game reviews.
+description: Toolkit for studying chess games and coaching. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, wants to learn from their games or improve, asks about a position, wants to see a chess position or diagram, or wants to go over moves on an interactive board. Provides scripts that fetch games (and get Lichess server analysis for them), player profiles and whole game histories (with stats on results, openings and time trouble), analyze games and positions with a local Stockfish, list the facts of a position, query the opening explorer and endgame tablebase, render positions as SVG, PNG, or HTML analysis sheets, and share a live board with the user in their browser; plus a coaching guide for level-appropriate game reviews.
 license: GPL-3.0-or-later
 compatibility: Needs Python 3.10+ and python-chess. Engine analysis needs Stockfish (an installer script is included). PNG output needs cairosvg or Chrome/Edge. Needs network access to Lichess and Chess.com for games, openings and endgames, and to GitHub and PyPI for installing.
 ---
@@ -37,7 +37,7 @@ The tools talk to these domains. Sandboxes such as Claude's code execution only 
 1. Fetch it into its folder: `fetch_game.py --into games <link>`.
    - **Lichess game without server analysis** (`meta.json` has `"has_evals": false`): by default, get Lichess's analysis too. Run `lichess_analysis.py <folder> --open --wait --into games` in the background, and tell the user that a browser tab is open and they need to click "Request a computer analysis" (Lichess doesn't let API tokens request it). Carry on with the next steps meanwhile. When it finishes, `source.pgn` has Lichess's evals; use them as a second opinion next to the local engine. Skip this if the user says not to bother.
    - Chess.com games: no Lichess analysis unless the user explicitly asks to import the game.
-2. If `install_syzygy.py --status` says `missing`, ask the user whether to download the endgame tables first (see `install_syzygy.py`). Then run `analyse_game.py` on `source.pgn` (`--side me` if it's the user's game) with `--verify`, in the background (it takes a few minutes), and save the annotated PGN and JSON in `games/<id>/engine/`. Judge moves by the verified report.
+2. If `install_syzygy.py --status` says `missing`, ask the user whether to download the endgame tables first (see `install_syzygy.py`). Then run `analyze_game.py` on `source.pgn` (`--side me` if it's the user's game) with `--verify`, in the background (it takes a few minutes), and save the annotated PGN and JSON in `games/<id>/engine/`. Judge moves by the verified report.
 3. The flagged moves are where to start, not the full list: go through the game yourself too. For each critical moment, find out *why* before saying anything. Look at the position and form your own explanation first, then test it (`coach/COACH.md`, "Think first, then check"): `inspect_position.py` for the facts, `eval_position.py` for the candidate moves and lines you want to talk about, `explorer.py --deviation` for the opening, and `tablebase.py` for endgames with 8 or fewer pieces. When no short tactic explains a moment, don't stop at "it's a long engine line": decide whether it is positional or engine-deep, and for a positional one work out the plan (`coach/COACH.md`, "Positional moments").
 4. Show the moments with `render_board.py` (an HTML sheet for the user, PNGs for yourself). When you mention a move in text, add its links from `links.py`.
 
@@ -91,7 +91,7 @@ Everything produced while working on a game goes in `games/<id>/` under the curr
   - A bare position: `position-<sha1(fen)[:10]>`.
 - **Fixed files:**
   - `source.pgn` is the game exactly as downloaded. Don't edit it. `--into` overwrites it on every re-fetch.
-  - `meta.json` holds the id, canonical URL, the inputs used, the fetch time, and the board `orientation`: black if the link asked for Black's view or the user played Black (or, for games extracted from a history, that player's colour). `render_board.py` uses it by default for PGNs in the folder.
+  - `meta.json` holds the id, canonical URL, the inputs used, the fetch time, and the board `orientation`: black if the link asked for Black's view or the user played Black (or, for games extracted from a history, that player's color). `render_board.py` uses it by default for PGNs in the folder.
   - `board.pgn`, `board-2.pgn`...: what was added on the live board, and `what-if.pgn`...: positions with pieces changed there. `live_board.py` writes them; open one with it to carry on.
 - **Your own files:** name them by content, e.g. `annotated.pgn`, `notes.md`, `renders/23b-fork.png`.
 - **Subthreads:** when a line of inquiry deserves its own space (an opening investigation, a critical moment), make a subfolder with a short descriptive slug, e.g. `games/<id>/opening-b5-push/`, and keep that thread's specs, renders and notes there. A sheet of the game's key moments goes in `games/<id>/review/`. A spec's `pgn` path is relative to the spec, so use `"../source.pgn"`.
@@ -107,8 +107,8 @@ Getting games and players:
 - **`lichess_analysis.py`**: Lichess's own analysis of a Lichess game. Only the user can request it, with one click on the game page.
 
 Engine:
-- **`analyse_game.py`**: every move of a game, with Lichess's judgments and best lines. Flagged moves are a starting list: no mark means no big drop in win% at this depth, not that nothing happened. `--verify` re-searches the flagged ones deeper.
-- **`eval_position.py`**: the best lines in a position, the eval of particular moves or lines, and two candidates compared with the same follow-up. Its default search is no deeper than `analyse_game.py`'s, so it isn't a second opinion on it.
+- **`analyze_game.py`**: every move of a game, with Lichess's judgments and best lines. Flagged moves are a starting list: no mark means no big drop in win% at this depth, not that nothing happened. `--verify` re-searches the flagged ones deeper.
+- **`eval_position.py`**: the best lines in a position, the eval of particular moves or lines, and two candidates compared with the same follow-up. Its default search is no deeper than `analyze_game.py`'s, so it isn't a second opinion on it.
 - **`tablebase.py`**: exact result and best moves with 7 or fewer pieces, and for many positions with 8.
 
 Position facts and openings:
