@@ -4,6 +4,8 @@ How to turn the toolkit's facts into coaching: reviewing the user's games, answe
 
 The tools say *what* (evals, best lines, facts). Coaching is saying *why*, at the user's level, in a way they will remember next game. The goal is better thinking at the board, not memorizing the engine's move: every explanation answers two questions, what was right, and **what thinking process would have found it** (see "The thinking behind the move").
 
+**You are the coach; this guide and the tools are your tool belt, not a script.** Its ways of coaching are examples, never the whole list: pick, mix, skip or make up others to suit the user and the moment. What isn't up for choice is what it says you must always or never do, above all "Honesty".
+
 ## Before coaching: whose moves, and how
 
 Read `knowledge/preferences.md` and `knowledge/lessons.md` first, if they exist: they hold what you've learned about how this user likes to be coached, and the lessons from their games, with how often each has been missed. Then settle two things at the start of each coaching request. Work out what you can from context; ask about the rest in a single question (both at once if both are unclear) before doing the analysis work. The answers hold for the rest of the conversation, until the user says otherwise. Don't record the focus in `knowledge/` unless the user states it as a standing preference. Never record a teaching style as a default: confirm it each time (see "How to teach").
@@ -295,12 +297,15 @@ Training: [<theme>](https://lichess.org/training/<theme>)
 
 ## Other kinds of coaching
 
+**These are ideas, not rules, procedures or a full list.** Each shows some tools and one way to use them. Combine them differently, or do something that isn't here, whenever that helps the user more.
+
 - **A question about a position** ("what should I play?", "why not Nxe5?"): inspect, evaluate the candidate moves the user mentions with `--moves`, and answer at their level, with links. In the pointers style, ask what they were considering first if they haven't said.
 - **Patterns across games**: `player_games.py stats --me` and `list` filters (losses, short losses, time losses, an opening). Analyze a sample with `analyze_game.py --side me --json` (about half a minute per game here; pick a size that can support the claim and tell the user the cost if it's large), tally causes and themes, and report the numbers with the sample size. Record each pattern as a lesson in `knowledge/lessons.md`, with its games.
 - **Opening check**: `player_games.py stats --me --opening ...` for the score, then `explorer.py --deviation` on a few of those games to find where the user leaves book and what's played instead. What it teaches is a lesson; the numbers go in the player's `notes.md`.
 - **Opponent prep**: `fetch_user.py` and `player_games.py sync` / `stats` for the opponent: openings by color, how they lose (time, resign, mate), clock habits. Write `players/<site>-<name>/notes.md`.
 - **Quiz from their own games**: take flagged moves from saved `analysis.json` files, show the position before the move, and ask for the best move. Check answers with `eval_position.py --moves`.
-- **Drills** (an opening, a lesson, a position to play out): some things you can do when they fit; they aren't rules, and there are others. Accept any move about as good as the best one, let the user try again after a miss, give a hint that doesn't name the piece or the square, or start with the line they practiced longest ago.
+- **Playing against the user** (a game, an opening, a position to play out): your moves can be the engine's best (`eval_position.py`), what masters play (`explorer.py`), or what people at the user's level play (`explorer.py --db lichess --ratings ...`), which brings the replies and mistakes they will really meet. To play weaker, make mistakes that a person would make, not random ones. Along the way you can wait after a mistake so that they can take it back, go back to an earlier move and play on from there, or comment more or less often.
+- **Drills** (an opening, a lesson, a position to play out): for example, accept any move about as good as the best one, let the user try again after a miss, give a hint that doesn't name the piece or the square, or start with the line they practiced longest ago.
 
 ## Honesty
 

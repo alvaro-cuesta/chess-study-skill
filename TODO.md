@@ -1,10 +1,6 @@
-- Try the coaching flow on real games and tune COACH.md
 - Interactive board: the shared board works (`live_board.py`). Still to do:
-  - Practice openings on it (try the Scotch first, to see what it needs)
+  - Practice openings on it (the Scotch was tried briefly on 2026-12-25, up to move 5: go on with it, to see what it needs)
     - Maybe: list the common replies at my level that I don't have an answer to yet
-  - Play against me and explain at the same time
-    - Opponent: the moves people at my level play while Lichess has enough games, then an engine. No random moves to make it weaker
-    - Ideas to explore, as things the coach can do and not as modes: the opponent waits after a mistake, so that I can take it back; the coach speaks more or less often; we go back to an earlier move and play on from there
   - Short answers next to the board, so that I don't have to look away. Explore the options first: the chat is a strength, and the conversation shouldn't be lost from it
   - Practice my own mistakes: show the position from my game with the next moves hidden, the least recently practiced lesson first (needs a record of what I practiced and when)
   - Explore Claude Code channels, which push what I do on the board straight to Claude, without the 30-minute limit of `watch`. They are a research preview and need a special start option; check whether they work in VS Code
@@ -27,7 +23,6 @@
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
 - Lichess's signs in links: links to its analysis board can't carry them, because it only reads the moves (checked 2026-12-26). Maybe through a Lichess study, which keeps signs and comments, but needs a token that can write studies
 - Render themes
-- Setup helper for initializing the skill and its dependencies
 - README: a picture of the live board
 - Ensure stuff like Lichess login works in Claude Chat, and installing the skill from the repo (Plugins > Add marketplace)
 - Help the SKILL understand if it's running on a persistent or ephemeral environment and behave differently
@@ -45,7 +40,14 @@
 
 ---
 
-Do you think we should reorganize the skill for token saving and/or improving efficiency and context dirtiness? Or would it be counter-productive because it makes you have less context?
+Efficiency: should we reorganize the skill so that the coach reads less at the start of a session? It would save tokens and keep the context cleaner. Or would it be counter-productive, because the coach would have less context? Ideas to explore, none decided:
+
+- A shorter `COACH.md` (on hold)
+  - For: every coaching session reads all of it. In a small test (2026-12-23, 3 games), a shorter draft did as well as the full one
+  - Against: a cut can change how it coaches in ways that a small test doesn't show, and what is lost is hard to notice
+- Not reading all of `knowledge/lessons.md`: for example, `lessons.py list` could show each lesson's rule and counts, and the coach would open a lesson's games only when it comes up
+  - For: the file grows with every game
+  - Against: the games are the examples of each lesson, so with only the rule the coach may not notice when a new game repeats it, and it wouldn't know that it missed something
 
 ---
 
