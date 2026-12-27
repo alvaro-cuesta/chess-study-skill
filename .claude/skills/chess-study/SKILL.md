@@ -92,7 +92,7 @@ Everything produced while working on a game goes in `games/<id>/` under the curr
 - **Fixed files:**
   - `source.pgn` is the game exactly as downloaded. Don't edit it. `--into` overwrites it on every re-fetch.
   - `meta.json` holds the id, canonical URL, the inputs used, the fetch time, and the board `orientation`: black if the link asked for Black's view or the user played Black (or, for games extracted from a history, that player's colour). `render_board.py` uses it by default for PGNs in the folder.
-  - `board.pgn`, `board-2.pgn`...: what was added on the live board. `live_board.py` writes them; open one with it to carry on.
+  - `board.pgn`, `board-2.pgn`...: what was added on the live board, and `what-if.pgn`...: positions with pieces changed there. `live_board.py` writes them; open one with it to carry on.
 - **Your own files:** name them by content, e.g. `annotated.pgn`, `notes.md`, `renders/23b-fork.png`.
 - **Subthreads:** when a line of inquiry deserves its own space (an opening investigation, a critical moment), make a subfolder with a short descriptive slug, e.g. `games/<id>/opening-b5-push/`, and keep that thread's specs, renders and notes there. A sheet of the game's key moments goes in `games/<id>/review/`. A spec's `pgn` path is relative to the spec, so use `"../source.pgn"`.
 
@@ -118,7 +118,7 @@ Position facts and openings:
 Showing and recording:
 - **`links.py`**: links to a move in the game, or to a position or line on the analysis board. Use them for every move you mention.
 - **`render_board.py`**: diagrams: PNG to look at yourself, HTML sheet for the user. Can also show the players, their clocks, the moves so far and an evaluation bar around the board.
-- **`live_board.py`**: a board in the user's browser that you both control, for going over moves together: positions, side lines, notes, arrows, signs, icons and their questions. Only when you run on the user's own computer.
+- **`live_board.py`**: a board in the user's browser that you both control, for going over moves together: positions, side lines, what-ifs (take a piece off, pass), notes, arrows, signs, icons, pauses, a button to say "got it", and their questions. How to pace it: `coach/COACH.md`, "Teaching on the live board". Only when you run on the user's own computer.
 - **`lessons.py`**: adds games and lessons to `knowledge/lessons.md` and keeps its counts. What goes in: `coach/COACH.md`, "Remembering lessons".
 
 Setup, all optional except Stockfish itself:

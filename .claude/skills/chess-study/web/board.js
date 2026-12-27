@@ -167,6 +167,9 @@ function show(next) {
   $("heading").textContent = state.heading && `${state.sign} ${state.heading}`.trim();
   $("text").textContent = state.note;
   $("note").style.setProperty("--sign", signColor() || "var(--accent)");
+  $("return").hidden = !state.behind;
+  $("confirm").hidden = !state.confirm;
+  $("confirm").textContent = state.confirm;
   $("reveal").hidden = !state.hidden;
   $("lichess").href = state.lichess;
   $("file").textContent = state.file ? `Saved in ${state.file}` : "";
@@ -211,6 +214,8 @@ for (const [id, action] of Object.entries({
   first, back, forward, last,
   flip: () => send("flip").then(say),
   reveal: () => send("reveal").then(say),
+  confirm: () => send("confirmed").then(say),
+  return: () => send("back").then(say),
   delete: () => send("delete", { at: state.current }).then(say),
   set: () => { $("problem").textContent = ""; $("setter").showModal(); $("position").select(); },
 })) $(id).onclick = () => state && action();

@@ -228,6 +228,80 @@ class State(BoardTest):
         self.user("reveal")
         self.assertEqual(len(self.sans()), 11)
 
+    def test_a_line_can_be_added_without_moving_the_users_board(self):
+        self.open(at="1w")
+        self.live.point({"arrows": ["e4e5"]})
+        self.live.play({"at": "1b", "moves": "Bc4 Nf6", "open": "stay"})
+        self.assertEqual(self.live.current, "n1")
+        self.assertTrue(self.live.pointed[0])  # what they are looking at keeps its arrows
+        self.assertIn("Bc4", self.sans())
+
+    def test_the_button_stays_while_they_look_around_and_goes_when_pressed_or_left_behind(self):
+        self.open(at="1w")
+        self.live.confirm({"label": "Go on"})
+        self.user("go", at="n0")
+        self.live.play({"at": "1b", "moves": "Bc4", "open": "stay"})
+        self.assertEqual(self.live.page()["confirm"], "Go on")
+        self.user("confirmed")
+        self.assertEqual(self.live.page()["confirm"], "")
+        self.assertIn('OK at n0, the first position', self.live.events[-1]["line"])
+        self.assertIn('they pressed "Go on"', self.live.events[-1]["line"])
+        for action, req in (("go", {"at": "n2"}), ("play", {"moves": "Nc3"}), ("load", {})):
+            with self.subTest(action):
+                self.live.confirm({"label": "Got it"})
+                getattr(self.live, action)(req)
+                self.assertEqual(self.live.page()["confirm"], "")
+        self.user("confirmed")  # a press that arrives when the button is gone says nothing
+        self.assertEqual([e["kind"] for e in self.live.events].count("ok"), 1)
+        with self.assertRaises(ChessError):
+            self.live.confirm({"label": "x" * 99})
+
+    def test_a_side_can_pass(self):
+        self.open(at="1w")
+        self.live.play({"moves": "pass d4"})
+        self.assertEqual(self.live.tree.path("n8"), "1. e4 pass")
+        self.assertEqual(self.live.tree.label("n8"), "1... pass")
+        self.assertIn("pass", self.sans())
+        self.live.load({"path": "games/lichess-game-abcd1234/board.pgn"})  # it's kept in the PGN
+        self.assertIn("pass", self.sans())
+        self.live.load({"fen": "4k3/8/8/8/8/8/4r3/4K3 w - - 0 1"})
+        with self.assertRaisesRegex(ChessError, "in check"):
+            self.live.play({"moves": "pass"})
+
+    def test_pieces_can_be_changed_and_the_game_comes_back_as_it_was(self):
+        self.open(at="2w")
+        self.live.play({"moves": "d6"})
+        self.live.confirm({"label": "Got it"})
+        self.live.setup({"remove": ["e4,h1"], "put": ["Nd5", "qh4"], "turn": "white"})
+        page = self.live.page()
+        self.assertEqual(page["fen"], "rnbqkbnr/ppp2ppp/3p4/3Np3/7q/5N2/PPPP1PPP/RNBQKB2 w Qkq - 0 3")
+        self.assertEqual((page["title"], page["behind"], page["confirm"], page["moves"]),
+                         ("What if: Ann – Bob, 2... d6", True, "", []))
+        self.live.play({"moves": "Nxh4"})
+        self.assertEqual(self.live.current, "x1")
+        self.assertEqual(self.saved("games/lichess-game-abcd1234/what-if.pgn").end().san(), "Nxh4")
+        self.live.setup({"remove": ["e5"]})  # from the changed board, and back is still to the game
+        self.assertEqual(self.live.file.name, "what-if-2.pgn")
+        with self.assertRaisesRegex(ChessError, "back"):
+            self.live.go({"at": "n1"})
+        self.user("back")
+        self.assertEqual((self.live.tree.label(self.live.current), self.live.file.name), ("2... d6", "board.pgn"))
+        self.assertFalse(self.live.page()["behind"])
+        self.assertIn("BACK at", self.live.events[-1]["line"])
+        with self.assertRaisesRegex(ChessError, "no other board"):
+            self.live.back({})
+
+    def test_a_what_if_must_change_something_and_be_a_possible_position(self):
+        self.open(at="1w")
+        for req, problem in (({}, "what to change"), ({"remove": ["e5"]}, "nothing on e5"),
+                             ({"put": ["xe5"]}, "xe5"), ({"remove": ["e1"]}, "king"),
+                             ({"fen": "4k3/8/8/8/8/8/4R3/4K3 w - - 0 1"}, "--turn")):
+            with self.subTest(req), self.assertRaisesRegex(ChessError, problem):
+                self.live.setup(req)
+        self.assertEqual((self.live.current, self.live.page()["behind"]), ("n1", False))
+        self.live.setup({"fen": "4k3/8/8/8/8/8/4R3/4K3 w - - 0 1", "turn": "black"})
+        self.assertTrue(self.live.page()["check"])
+
     def test_only_side_lines_and_added_moves_can_be_deleted(self):
         self.open(at="n6")
         with self.assertRaises(ChessError):
@@ -401,6 +475,8 @@ class Served(BoardTest):
         self.assertIn("pointing at n9", self.cli("point", "--at", "n9", "--icon", "e4:undefended"))
         self.assertIn("Signs: ?!", self.cli("go", "n8"))
         self.assertIn("Le café ♞", self.cli("go", "n8"))
+        self.assertIn("On the board: x0", self.cli("setup", "--remove", "e6,d7", "--put", "ne5", "--turn", "black"))
+        self.assertIn("On the board: n8", self.cli("back"))
         code, _, err = run(live_board.main, "play", "Qh6")
         self.assertEqual((code, "illegal" in err), (1, True))
         self.assertIn("games/lichess-game-abcd1234/board.pgn", self.cli("close"))
@@ -444,6 +520,30 @@ class Served(BoardTest):
             self.assertEqual(out.call_count, 2)
             self.request("/agent/watch", {"id": "newer"})
             thread.join(5)
+
+    def test_a_pause_ends_by_itself_or_when_they_press_the_button_but_not_if_they_do_something(self):
+        def pause(seconds, action=None, **req):
+            """The pause's exit code, what it printed, and whether it ran to the end."""
+            if action:
+                timer = threading.Timer(0.2, self.request, (f"/user/{action}", req))
+                timer.start()
+                self.addCleanup(timer.join)
+            start = time.time()
+            code, out, _ = run(live_board.main, "pause", str(seconds))
+            return code, out, time.time() - start >= seconds
+
+        self.request("/user/play", {"moves": "e2e4"})  # before the pause, so it doesn't count
+        self.assertEqual(pause(0.7), (0, "", True))  # longer than one request
+        self.cli("confirm")
+        code, out, whole = pause(3, "confirmed")
+        self.assertEqual((code, "pressed" in out, whole), (0, True, False))
+        self.assertEqual(pause(0.7, "flip")[0], 0)
+        for action, req in (("play", {"moves": "e7e5"}), ("question", {"text": "Why?"}),
+                            ("draw", {"at": "n2", "shapes": ["e2e4"]})):
+            with self.subTest(action):
+                code, out, whole = pause(3, action, **req)
+                self.assertEqual((code, "CUT SHORT" in out, whole), (1, True, False))
+        self.assertIn("Why?", self.cli("show"))  # the pause doesn't use up what they did
 
     def test_opening_and_closing_the_page_are_told(self):
         kinds = []
