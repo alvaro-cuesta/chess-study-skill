@@ -13,9 +13,10 @@ from unittest import mock
 
 from helpers import FAKE_ENGINE, SCRIPTS, RawServer, TempDirTest, run
 import check_network
+import engines
 import install_engine
 import install_syzygy
-from fetch_game import FetchError
+from network import FetchError
 
 CUT = b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nxxxxx"
 
@@ -41,17 +42,17 @@ def release(*files):
 class Catalog(unittest.TestCase):
     def test_the_docs_name_every_engine(self):
         skill = (SCRIPTS.parent / "SKILL.md").read_text(encoding="utf-8")
-        engines = set(install_engine.ENGINES)
-        self.assertEqual(set(re.findall(r"^- `(\w+)`", skill.split("\n## Tools")[1], re.M)), engines)
-        self.assertEqual(set(re.findall(r"^  (\w+) {3,}\S", install_engine.__doc__, re.M)), engines)
-        self.assertLessEqual(engines, set(check_network.FEATURES))
+        names = set(engines.ENGINES)
+        self.assertEqual(set(re.findall(r"^- `(\w+)`", skill.split("\n## Tools")[1], re.M)), names)
+        self.assertEqual(set(re.findall(r"^  (\w+) {3,}\S", install_engine.__doc__, re.M)), names)
+        self.assertLessEqual(names, set(check_network.FEATURES))
 
     def test_what_each_system_can_install(self):
         for system, missing in (("windows-x86-64", set()), ("linux-x86-64", {"lc0"}),
                                 ("macos-arm64", {"lc0"}), ("macos-x86-64", {"lc0", "maia3"})):
             with self.subTest(system), mock.patch("install_engine.system", return_value=system), \
                     mock.patch("install_engine.shutil.which", return_value=None):
-                self.assertEqual({n for n in install_engine.ENGINES if not install_engine.available(n)}, missing)
+                self.assertEqual({n for n in engines.ENGINES if not install_engine.available(n)}, missing)
 
 
 class Builds(TempDirTest):
@@ -135,19 +136,19 @@ class Install(TempDirTest):
     def test_an_update_replaces_the_old_version(self):
         with mock.patch.dict("os.environ", STOCKFISH=""):
             self.assertEqual(self.install("stockfish")[0], 0)
-            old = Path(install_engine.engine_command("stockfish")[0])
+            old = Path(engines.engine_command("stockfish")[0])
             self.assertEqual(old.relative_to(Path(".cache/engines/stockfish").resolve()).as_posix(), "v1/sub/stockfish.exe")
             self.assertIn("already installed", self.install("stockfish")[2])
             self.assertFalse(self.fetched.called)
             self.assertEqual(self.install("stockfish", tag="v2")[0], 0)
             self.assertFalse(old.exists())
-            self.assertTrue(Path(install_engine.engine_command("stockfish")[0]).exists())
-            self.assertEqual(install_engine.installed_info("stockfish")["tag"], "v2")
+            self.assertTrue(Path(engines.engine_command("stockfish")[0]).exists())
+            self.assertEqual(engines.installed_info("stockfish")["tag"], "v2")
 
     def test_falls_back_to_a_build_for_older_processors(self):
         code, out, _ = self.install("lc0", runs=mock.Mock(side_effect=[False, True]))
         self.assertEqual((code, json.loads(out)["asset"]), (0, "lc0-v1-windows-cpu-openblas.zip"))
-        self.assertTrue(Path(install_engine.engine_command("lc0")[0]).exists())
+        self.assertTrue(Path(engines.engine_command("lc0")[0]).exists())
 
     def test_a_failed_update_keeps_the_engine_there_was(self):
         self.install("lc0")
@@ -155,19 +156,19 @@ class Install(TempDirTest):
         code, _, err = self.install("lc0", "--force", runs=lambda exe: False)
         self.assertEqual(code, 1)
         self.assertIn("no build of lc0 runs here", err)
-        self.assertTrue(Path(install_engine.engine_command("lc0")[0]).exists())
+        self.assertTrue(Path(engines.engine_command("lc0")[0]).exists())
         self.assertEqual(sorted(p.name for p in Path(".cache/engines/lc0").iterdir()), before)
 
     def test_leela_comes_with_a_network_and_can_be_removed(self):
         self.assertEqual(self.install("lc0")[0], 0)
-        program, weights = install_engine.engine_command("lc0")
+        program, weights = engines.engine_command("lc0")
         self.assertTrue(Path(program).exists() and Path(weights.removeprefix("--weights=")).exists())
         self.install("lc0", "--net", "elite")
-        self.assertIn("Elite", install_engine.engine_command("lc0::elite")[1])
+        self.assertIn("Elite", engines.engine_command("lc0::elite")[1])
         self.assertEqual(sorted(p.name for p in Path(".cache/engines/lc0").iterdir()), ["engine.json", "networks", "v1-cpu"])
         self.assertEqual(run(install_engine.main, "lc0", "--remove")[0], 0)
         self.assertFalse(Path(".cache/engines/lc0").exists())
-        self.assertIsNone(install_engine.engine_command("lc0"))
+        self.assertIsNone(engines.engine_command("lc0"))
 
     def test_leela_from_homebrew(self):
         program = self.dir / "lc0"
@@ -175,7 +176,7 @@ class Install(TempDirTest):
         code, out, err = self.install("lc0", system="macos-arm64", on_path=str(program))
         self.assertEqual(code, 0, err)
         self.assertEqual(json.loads(out)["path"], str(program))
-        command = install_engine.engine_command("lc0")
+        command = engines.engine_command("lc0")
         self.assertEqual(command[0], str(program.resolve()))
         self.assertTrue(Path(command[1].removeprefix("--weights=")).exists())
 
@@ -209,7 +210,7 @@ class Install(TempDirTest):
         _, _, installs = self.install_maia3("--net", "23m")  # another model, with the same packages
         self.assertEqual((installs, self.fetched.call_count), ([], 1))
         for kind, file in (("maia3", "maia3-5m.pt"), ("maia3::23m", "maia3-23m.pt")):  # and both are kept
-            self.assertIn(file, " ".join(install_engine.engine_command(kind)))
+            self.assertIn(file, " ".join(engines.engine_command(kind)))
         _, _, installs = self.install_maia3("--net", "23m", "--force")
         self.assertEqual((len(installs), self.fetched.call_count), (2, 1))
 
@@ -236,17 +237,17 @@ class Install(TempDirTest):
                 code, err, installs = self.install_maia3("--build", "nvidia", card=card)
                 self.assertEqual((code, self.fetched.called), (0, False), err)  # the network was there
                 self.assertTrue(installs[0][-1].endswith("/" + torch))
-                device = {k: install_engine.engine_command(k)[install_engine.engine_command(k).index("--device") + 1]
+                device = {k: engines.engine_command(k)[engines.engine_command(k).index("--device") + 1]
                           for k in ("maia3", "maia3:cpu", "maia3:nvidia")}
                 self.assertEqual(device, {"maia3": "cpu", "maia3:cpu": "cpu", "maia3:nvidia": "cuda"})
-                self.assertIn("python-nvidia", install_engine.engine_command("maia3:nvidia")[0])
+                self.assertIn("python-nvidia", engines.engine_command("maia3:nvidia")[0])
                 self.assertEqual(run(install_engine.main, "maia3", "--remove", "--build", "nvidia")[0], 0)
                 self.assertFalse(Path(".cache/engines/maia3/python-nvidia").exists())
-                self.assertTrue(Path(install_engine.engine_command("maia3")[0]).exists())
+                self.assertTrue(Path(engines.engine_command("maia3")[0]).exists())
 
     def test_maia3_for_a_card_that_will_not_do_leaves_nothing(self):
         self.install_maia3()
-        before = install_engine.installed("maia3")
+        before = engines.installed("maia3")
         for how, said, pips in (({"card": None}, "no NVIDIA graphics card", 0), ({"works": False}, "no kernel image", 2),
                                 ({"system": "macos-arm64"}, "no nvidia build for macos-arm64", 0)):
             with self.subTest(said):
@@ -254,16 +255,16 @@ class Install(TempDirTest):
                 self.assertEqual((code, len(installs)), (1, pips))
                 self.assertIn(said, err)
                 self.assertFalse(Path(".cache/engines/maia3/python-nvidia").exists())
-                self.assertEqual(install_engine.installed("maia3"), before)
+                self.assertEqual(engines.installed("maia3"), before)
         code, err, _ = self.install_maia3("--build", "nvidia", "--net", "23m", works=False)
         self.assertEqual(code, 1, err)
         self.assertFalse(Path(".cache/engines/maia3/python-nvidia").exists())
 
     def test_builds_and_networks_side_by_side(self):
         def programs(*kinds):
-            return [install_engine.engine_command(k) for k in kinds]
+            return [engines.engine_command(k) for k in kinds]
         self.install("lc0")
-        cpu = install_engine.engine_command("lc0")
+        cpu = engines.engine_command("lc0")
         code, out, err = self.install("lc0", "--build", "nvidia")
         self.assertEqual((code, json.loads(out)["build"], json.loads(out)["net"]), (0, "nvidia", "small"), err)
         self.assertEqual(self.fetched.call_count, 1)  # the network was there
@@ -277,10 +278,10 @@ class Install(TempDirTest):
         self.assertIn("t3-", medium[1])
         for command in (nvidia, again, medium):
             self.assertTrue(Path(command[0]).exists() and Path(command[1].removeprefix("--weights=")).exists())
-        self.assertEqual(install_engine.resolve("lc0"), "lc0:nvidia:small")
-        self.assertIsNone(install_engine.engine_command("lc0:cpu:large"))
+        self.assertEqual(engines.resolve("lc0"), "lc0:nvidia:small")
+        self.assertIsNone(engines.engine_command("lc0:cpu:large"))
         self.assertIn("isn't installed as asked (builds: cpu, nvidia; networks: small, medium)",
-                      install_engine.missing("lc0:cpu:large"))
+                      engines.missing("lc0:cpu:large"))
 
     def test_an_update_keeps_every_build_and_network(self):
         """It went back to the CPU build and the small network, without a word."""
@@ -289,7 +290,7 @@ class Install(TempDirTest):
         self.assertIn("already installed", self.install("lc0")[2])
         self.assertFalse(self.fetched.called)
         self.assertEqual(self.install("lc0", tag="v2")[0], 0)
-        have = install_engine.installed("lc0")
+        have = engines.installed("lc0")
         self.assertEqual({b: i["tag"] for b, i in have["builds"].items()}, {"nvidia": "v2", "cpu": "v2"})
         self.assertEqual(list(have["nets"]), ["medium"])
         self.assertEqual(sorted(p.name for p in Path(".cache/engines/lc0").iterdir()),
@@ -297,9 +298,9 @@ class Install(TempDirTest):
 
     def test_a_network_that_does_not_work_is_not_kept(self):
         self.install("lc0")
-        before = install_engine.installed("lc0")
+        before = engines.installed("lc0")
         self.assertEqual(self.install("lc0", "--net", "medium", runs=lambda exe: False)[0], 1)
-        self.assertEqual(install_engine.installed("lc0"), before)
+        self.assertEqual(engines.installed("lc0"), before)
         self.assertEqual(len(list(Path(".cache/engines/lc0/networks").iterdir())), 1)
 
     def test_removes_one_build_or_network(self):
@@ -309,8 +310,8 @@ class Install(TempDirTest):
         self.install("lc0", "--build", "nvidia", "--net", "medium")
         self.assertIn("removed lc0 (nvidia)", self.install("lc0", "--remove", "--build", "nvidia")[1])
         self.assertIn("removed lc0 (small)", self.install("lc0", "--remove", "--net", "small")[1])
-        self.assertEqual(install_engine.resolve("lc0"), "lc0:cpu:medium")
-        self.assertTrue(Path(install_engine.engine_command("lc0")[0]).exists())
+        self.assertEqual(engines.resolve("lc0"), "lc0:cpu:medium")
+        self.assertTrue(Path(engines.engine_command("lc0")[0]).exists())
         self.assertEqual(sorted(p.name for p in Path(".cache/engines/lc0").iterdir()), ["engine.json", "networks", "v1-cpu"])
         self.assertEqual(len(list(Path(".cache/engines/lc0/networks").iterdir())), 1)
 
@@ -323,8 +324,8 @@ class Install(TempDirTest):
         Path(".cache/engines/lc0/engine.json").write_text(json.dumps(
             {"name": "Lc0", "tag": "v0", "asset": "lc0-v0-windows-cpu-dnnl.zip", "path": "v0-small/lc0.exe",
              "net": "small", "file": "v0-small/net.pb.gz", "installed": "2026-12-27"}))
-        self.assertEqual(install_engine.resolve("lc0"), "lc0:cpu:small")
-        self.assertTrue(Path(install_engine.engine_command("lc0")[0]).exists())
+        self.assertEqual(engines.resolve("lc0"), "lc0:cpu:small")
+        self.assertTrue(Path(engines.engine_command("lc0")[0]).exists())
         self.assertEqual(self.install("lc0", "--build", "nvidia")[0], 0)
         self.assertEqual(self.install("lc0", "--build", "cpu")[0], 0)
         self.assertEqual(sorted(p.name for p in Path(".cache/engines/lc0").iterdir()),
@@ -335,9 +336,9 @@ class Install(TempDirTest):
     def test_another_file_of_the_release_keeps_its_name(self):
         self.install("lc0")
         self.assertEqual(self.install("lc0", "--build", "openblas")[0], 0)
-        self.assertEqual(install_engine.resolve("lc0"), "lc0:openblas:small")  # asked for on purpose
-        self.assertIn("v1-openblas", install_engine.engine_command("lc0:openblas")[0])
-        self.assertIn("v1-cpu", install_engine.engine_command("lc0:cpu")[0])
+        self.assertEqual(engines.resolve("lc0"), "lc0:openblas:small")  # asked for on purpose
+        self.assertIn("v1-openblas", engines.engine_command("lc0:openblas")[0])
+        self.assertIn("v1-cpu", engines.engine_command("lc0:cpu")[0])
 
     def test_the_list_shows_the_configurations(self):
         def listed(system="windows-x86-64"):
@@ -404,7 +405,7 @@ class Install(TempDirTest):
             out = run(install_engine.main, "--list")[1]
         self.assertRegex(out, r"maia3 +not for macos-x86-64")
         self.assertRegex(out, r"lc0 +no download, see --help")  # it can come from Homebrew
-        self.assertIn("200 MB to download, 850 MB on disk", install_engine.missing("maia3"))
+        self.assertIn("200 MB to download, 850 MB on disk", engines.missing("maia3"))
 
     def test_an_engine_that_plays_and_one_that_does_not(self):
         self.assertEqual(install_engine.check([sys.executable, str(FAKE_ENGINE)]), "Fake 1")

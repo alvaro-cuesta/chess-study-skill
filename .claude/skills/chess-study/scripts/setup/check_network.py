@@ -26,7 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
-from fetch_game import DROPPED, USER_AGENT, _urlopen, proxy_denied  # noqa: E402
+from network import DROPPED, USER_AGENT, proxy_denied, urlopen  # noqa: E402
 
 # Domain -> a small URL on it that normally answers (any HTTP answer from the real
 # server counts as reachable; a 403 from a proxy or a connection failure does not).
@@ -73,7 +73,7 @@ def probe(domain: str) -> tuple[str, str]:
     """('ok' | 'blocked', detail)."""
     req = urllib.request.Request(PROBES[domain], headers={"User-Agent": USER_AGENT})
     try:
-        with _urlopen(req) as resp:
+        with urlopen(req) as resp:
             return "ok", f"HTTP {resp.status}"
     except urllib.error.HTTPError as e:
         if proxy_denied(e):

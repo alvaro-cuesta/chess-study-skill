@@ -42,7 +42,7 @@ import urllib.parse
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
-from fetch_game import FetchError, http_get_json  # noqa: E402
+from network import FetchError, http_get_json  # noqa: E402
 from paths import PLAYERS, PROFILE  # noqa: E402
 
 # Lichess perfs that are ratings of real games (puzzle is a rating too, kept separately).

@@ -6,7 +6,7 @@ import sys
 import unittest
 
 from helpers import SCRIPTS, SUPPORT, run
-from install_engine import ENGINES
+from engines import ENGINES
 
 SKILL = SCRIPTS.parent
 FOLDERS = {p.stem: p.parent.name for p in SCRIPTS.glob("*/*.py")}

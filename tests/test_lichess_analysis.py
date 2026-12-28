@@ -4,7 +4,7 @@ from unittest import mock
 
 from helpers import run
 import lichess_analysis
-from fetch_game import FetchError
+from network import FetchError
 
 
 class Wait(unittest.TestCase):

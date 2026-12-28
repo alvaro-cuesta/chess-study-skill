@@ -36,9 +36,9 @@ import urllib.parse
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
-from chesskit import (ChessError, add_position_args, lichess_token, load_game,  # noqa: E402
-                      move_label, resolve_position, selector)
-from fetch_game import FetchError, http_get_json  # noqa: E402
+from chesskit import (ChessError, add_position_args, load_game, move_label, resolve_position,  # noqa: E402
+                      selector)
+from network import FetchError, http_get_json, lichess_token  # noqa: E402
 
 import chess  # noqa: E402
 

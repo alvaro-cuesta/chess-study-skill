@@ -50,39 +50,11 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
-from fetch_game import DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint, dropped  # noqa: E402
-from paths import ENGINES  # noqa: E402
+from engines import SYZYGY, SYZYGY_TABLES, find_syzygy, syzygy_manifest, syzygy_status  # noqa: E402
+from network import DROPPED, USER_AGENT, FetchError, blocked_hint, dropped, urlopen  # noqa: E402
 
 BASE = "https://tablebase.lichess.org/tables/standard"
 SETS = {"wdl": "3-4-5-wdl", "dtz": "3-4-5-dtz"}
-DEFAULT_DEST = ENGINES / "syzygy"
-TABLES = "3-4-5"  # folder under DEFAULT_DEST holding the table files
-
-
-# --------------------------------------------------------------------------- state
-
-def _manifest(dest: Path = DEFAULT_DEST) -> dict:
-    try:
-        return json.loads((dest / "syzygy.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
-
-def find_syzygy(dest: Path | str = DEFAULT_DEST) -> str | None:
-    """Absolute path of the installed tables, for the engine's SyzygyPath, or None."""
-    dest = Path(dest)
-    info = _manifest(dest)
-    path = dest / info.get("path", TABLES)
-    if info.get("installed") and path.is_dir() and any(path.glob("*.rtbw")):
-        return str(path.resolve())
-    return None
-
-
-def status(dest: Path | str = DEFAULT_DEST) -> str:
-    """'installed', 'declined' or 'missing'."""
-    if find_syzygy(dest):
-        return "installed"
-    return "declined" if _manifest(Path(dest)).get("declined") else "missing"
 
 
 # --------------------------------------------------------------------------- download
@@ -91,7 +63,7 @@ def listing(name: str) -> dict[str, int]:
     """File name -> size in bytes, from the server's directory index."""
     url = f"{BASE}/{name}/"
     try:
-        with _urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT})) as r:
+        with urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT})) as r:
             html = r.read().decode("utf-8", "replace")
     except urllib.error.URLError as e:
         raise FetchError(f"can't list {url}: {getattr(e, 'reason', e)}{blocked_hint(url)}") from None
@@ -107,7 +79,7 @@ def listing(name: str) -> dict[str, int]:
 def fetch(url: str, to: Path, size: int) -> None:
     part = to.with_suffix(to.suffix + ".part")
     try:
-        with _urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT})) as r, \
+        with urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT})) as r, \
                 open(part, "wb") as f:
             shutil.copyfileobj(r, f, 1 << 20)
     except urllib.error.URLError as e:
@@ -124,7 +96,7 @@ def fetch(url: str, to: Path, size: int) -> None:
 
 
 def install(dest: Path, dtz: bool) -> dict:
-    folder = dest / TABLES
+    folder = dest / SYZYGY_TABLES
     folder.mkdir(parents=True, exist_ok=True)
     wanted: list[tuple[str, str, int]] = []
     for kind in (["wdl", "dtz"] if dtz else ["wdl"]):
@@ -147,7 +119,7 @@ def install(dest: Path, dtz: bool) -> dict:
         print(f"\r  {done / 1e6:.0f} / {total / 1e6:.0f} MB", end="", file=sys.stderr)
     if todo:
         print(file=sys.stderr)
-    info = {"path": TABLES, "pieces": 5, "dtz": dtz or _manifest(dest).get("dtz", False),
+    info = {"path": SYZYGY_TABLES, "pieces": 5, "dtz": dtz or syzygy_manifest(dest).get("dtz", False),
             "files": len(list(folder.glob("*.rtb?"))),
             "bytes": sum(p.stat().st_size for p in folder.glob("*.rtb?")),
             "source": BASE, "installed": dt.date.today().isoformat()}
@@ -163,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__.split("\n", 1)[1].strip(),
     )
-    ap.add_argument("--dest", default=str(DEFAULT_DEST), help=f"folder (default {DEFAULT_DEST})")
+    ap.add_argument("--dest", default=str(SYZYGY), help=f"folder (default {SYZYGY})")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--status", action="store_true", help="print installed / declined / missing")
     g.add_argument("--decline", action="store_true", help="record that the user doesn't want them here")
@@ -173,8 +145,8 @@ def main(argv: list[str] | None = None) -> int:
     dest = Path(opts.dest)
     try:
         if opts.status:
-            st = status(dest)
-            info = _manifest(dest)
+            st = syzygy_status(dest)
+            info = syzygy_manifest(dest)
             extra = (f": {info['files']} files, {info['bytes'] / 1e6:.0f} MB, "
                      f"{'WDL+DTZ' if info.get('dtz') else 'WDL only'}, in {find_syzygy(dest)}"
                      if st == "installed" else f" (on {info['declined']})" if st == "declined"

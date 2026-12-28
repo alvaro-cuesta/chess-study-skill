@@ -7,7 +7,7 @@ from helpers import TempDirTest, fake_engines, run
 import chess
 import chesskit
 import eval_position
-import install_engine
+import engines
 
 POSITION = ("--fen", chess.STARTING_FEN, "--depth", 1)
 START = (*POSITION, "--engine", "stockfish")
@@ -64,7 +64,7 @@ class Eval(TempDirTest):
         self.assertFalse(limit.called)
 
     def test_the_build_and_the_network_can_be_chosen(self):
-        with mock.patch("install_engine.resolve", side_effect=lambda kind, dest=None: kind), \
+        with mock.patch("engines.resolve", side_effect=lambda kind, dest=None: kind), \
                 mock.patch.dict("os.environ", FAKE_POLICY="policy e2e4 0.6"):
             for args, said in ((("--engine", "lc0", "--build", "cpu", "--net", "medium"), "(cpu, medium), "),
                                (("--engine", "maia3", "--net", "23m", "--elo", 1500), "Maia-3 (23m).")):
@@ -112,7 +112,7 @@ class Eval(TempDirTest):
     def test_there_is_no_default_engine(self):
         code, out, err = self.ask(*POSITION)
         self.assertEqual((code, out), (1, ""))
-        for name in install_engine.ENGINES:
+        for name in engines.ENGINES:
             self.assertIn(name, err)
 
     def test_a_finished_game(self):

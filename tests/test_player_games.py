@@ -7,7 +7,7 @@ from unittest import mock
 
 from helpers import RawServer, TempDirTest, run
 import player_games
-from fetch_game import FetchError
+from network import FetchError
 
 CHUNKED = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
 

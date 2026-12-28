@@ -7,7 +7,7 @@ from unittest import mock
 
 from helpers import TempDirTest
 import chesskit
-import install_engine
+import engines
 import machine
 
 
@@ -78,7 +78,7 @@ class Settings(TempDirTest):
             {"engine_tag": "sf_1", "logical_cpus": 8, "analysis": {"workers": 3, "threads": 2},
              "single": {"threads": 4, "hash_mb_per_second": 10}}))
         with mock.patch("chesskit._note") as note:
-            used = {k: chesskit.engine_settings(k)["benchmarked"] for k in install_engine.ENGINES}
+            used = {k: chesskit.engine_settings(k)["benchmarked"] for k in engines.ENGINES}
         self.assertEqual(used, {"stockfish": True, "lc0": False, "maia3": False})
         self.assertFalse(note.called)  # nothing is wrong with the file: it's just another engine's
 
@@ -95,7 +95,7 @@ class Settings(TempDirTest):
             return [chesskit.configured(name, None, net, many).split(":")[1] for many in (False, True)]
 
         Path("data/knowledge").mkdir(parents=True)
-        with mock.patch("install_engine.installed", return_value=have):
+        with mock.patch("engines.installed", return_value=have):
             self.assertEqual(chosen("lc0", "small", cpu=(300, 400), nvidia=(200, 600)), ["cpu", "cpu"])
             self.assertEqual(chosen("lc0", "small", cpu=(300, 400), nvidia=(900, 600)), ["nvidia", "cpu"])
             self.assertEqual(chosen("lc0", "small", cpu=(300, 400)), ["nvidia", "nvidia"])  # only one is measured
