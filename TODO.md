@@ -23,10 +23,6 @@
   - Maybe CQLi (cql64.com, a search language for chess games, free), if Python is too slow. That's more likely with the local databases (see "Local game databases") than with my own games
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
 - Render themes: let the player customize the colors etc. of the diagrams, and maybe of the live board
-- `SETUP.md` guides the agent through the first time on a persistent environment (2026-12-28). Still to do:
-  - Try it with a real new player, in an empty folder. So far only an agent playing the first session has, up to the proposal, without installing anything
-  - An ephemeral environment: `SKILL.md` only says to install the bare minimum. Does it need more? It has to know which one it's on (see "Help the skill understand which environment it's running on")
-- README: a picture of the live board
 
 ## Multi-environment support
 
@@ -83,3 +79,9 @@ My games, notes and preferences should follow me to other computers and to Claud
   - One folder for the whole computer: the engines would be downloaded once, not once per folder where I use the skill. Against: an agent in a sandbox may not be allowed to write there
   - A folder per tool, for example only Maia on another drive. `--dest` already installs an engine elsewhere, but then the engine tools don't find it
   - What works today: replacing `.cache/engines/<engine>` with a link to the other folder (a junction on Windows), as I have with Maia on E: since 2026-12-28. Would explaining that be enough?
+- Maybe Git submodules, but also other sync solutions like rsync or cloud storage could be considered for keeping the study data consistent across machines.
+
+## Packaging
+
+- Claude has apparently installed a /chess-study skill and a /chess-study:chess-study skill -- maybe I did something wrong? Or is it a side-effect on me being on the skill folder itself?
+- Alternately: maybe I just need to split the skill into actuall subskills instead? Wondering how this interacts with Chats.

@@ -17,8 +17,30 @@ Position-based tools (`eval_position`, `inspect_position`, `links`, `tablebase`,
 
 This file is for every session. These are for particular ones: when one applies, read it and follow it.
 
-- **`SETUP.md`**, setting up for the first time: when the user wants to set up, install or change something, or when there is no `data/` folder here yet and they will use this computer again. On a temporary machine, such as a chat app's, leave it: install only the engine that the question needs, after asking. If you can't tell which one you are on, ask.
+- **`SETUP.md`**, setting up: when the user wants to set up, install or change something. It isn't needed to start ("What this person needs now").
 - **`COACH.md`**, coaching: when the user wants to learn rather than just see (review a game of theirs, "what did I do wrong", "why is this move bad", patterns across their games, opening or opponent prep). It covers working out whose moves to focus on (or asking), choosing between full explanations and pointers to explore (or asking), pitching explanations to the user's level, picking and explaining key moments, links for every move discussed, naming themes and the Lichess puzzles that train them, and recording lessons and how often they're missed.
+
+## What this person needs now
+
+Someone with a question about chess wants an answer, not an interview. What helps them most depends on who is asking, what they asked and how, what is already here, and whether they will use this computer again. So think it through each time. What follows is how to weigh it, and the cases are examples, not rules: when they don't fit the person in front of you, do what helps that person. Only one thing is fixed: never install anything without asking.
+
+**How much of a good answer can you give right now?** A lot is at hand without a download: the rules and the facts of a position, the evals and best moves of a game that Lichess has analyzed (`engine/lichess.json`), the opening explorer, the online tablebase.
+
+- **All of it:** answer, and don't offer an engine out of habit. "Is this mate?", a known opening position and an endgame with few pieces are often like this.
+- **Most of it:** give them that straight away, say what is missing, and ask whether they want it. For example, why they lost is clear when the evals collapse on one move, and an engine would only add which other moves worked.
+- **Little of it, or something that could be wrong:** stop before you do the work. Say what you need and why, and ask. A weak answer costs them time, and a wrong one teaches them something false. For example, "what can I learn from this game?" when it has no evals: you can see how it ended, but not which moment decided it, and the last blunder may have come when the game was already lost. So a lesson from the end is little of the answer, however true it is. A choice between moves in a sharp position that no database knows is often like this too.
+
+**What would fill the gap, and is it worth it to them?**
+
+- Take what fits the question: Stockfish for the best move or for where a game turned, Maia for what players at their level do, endgame tables for an engine that has to judge endings. For a Lichess game without evals, Lichess's own analysis takes one click of theirs and no download, but it can't judge other moves or their own ideas. Say what it adds here, and its size.
+- On a computer they will use again, a download also serves the next questions, so it can be worth offering for a small gain today. On a temporary machine, such as a chat app's, it's gone afterward, so it has to be worth it for this answer alone.
+- If they will use this computer again and there was no `data/` folder here when you began, they may want the whole setup rather than one thing at a time. Say once, in a sentence, after you have helped them, that you can set everything up.
+
+**How long are they happy to wait?** Run anything slow in the background, and go on with them meanwhile.
+
+- Questions about how they play need their history. All of it is best, and for most players it arrives in minutes. When it would keep them waiting (tens of thousands of games, or they want an answer now), you can get the latest games first, answer from those, and let the rest download in the background (`player_games.py --help`). Say which games an answer is based on.
+- Stop and wait only when the question really needs every game, and tell them why.
+- A new engine works without being measured, but on a computer they will use again, a few minutes of `benchmark_engine.py` make every later search get more done. It needs the computer to itself: next to other work it slows that down and measures wrong. So offer it when it doesn't stand between them and their answer, such as when you have answered or they are about to take a break, and run it in the background then. Before a long job, such as thousands of positions, it can be worth doing first. If they already said no to it (`--show` says so), leave it.
 
 ## Network access
 
@@ -30,8 +52,10 @@ Sandboxes such as Claude's code execution only reach domains the user has allowe
 
 ## How to study a game
 
+This is a whole study. A single question may need only part of it ("What this person needs now").
+
 1. Fetch it into its folder: `fetch_game.py --into data/games <link>`.
-   - **Lichess game without server analysis** (`meta.json` has `"has_evals": false`): by default, get Lichess's analysis too. Run `lichess_analysis.py <folder> --open --wait --into data/games` in the background, and tell the user that a browser tab is open and they need to click "Request a computer analysis" (Lichess doesn't let API tokens request it). Carry on with the next steps meanwhile. When it finishes, `source.pgn` has Lichess's evals; use them as a second opinion next to the local engine. Skip this if the user says not to bother.
+   - **Lichess game without server analysis** (`meta.json` has `"has_evals": false`): if there is no engine here yet, settle first with the user how to check the game ("What this person needs now"). Otherwise, by default, get Lichess's analysis too. Run `lichess_analysis.py <folder> --open --wait --into data/games` in the background, and tell the user that a browser tab is open and they need to click "Request a computer analysis" (Lichess doesn't let API tokens request it). Carry on with the next steps meanwhile. When it finishes, `source.pgn` has Lichess's evals; use them as a second opinion next to the local engine. Skip this if the user says not to bother.
    - Chess.com games: no Lichess analysis unless the user explicitly asks to import the game.
 2. Run `analyze_game.py` on `source.pgn` (`--side me` if it's the user's game) with `--verify` and the engine you choose (usually `--engine stockfish`, so that its marks compare with Lichess's), in the background (it takes a few minutes), and save the annotated PGN and JSON in `data/games/<id>/engine/`. Judge moves by the verified report.
 3. The flagged moves are where to start, not the full list: go through the game yourself too. For each critical moment, find out *why* before saying anything. Look at the position and form your own explanation first, then test it (`COACH.md`, "Think first, then check"): `inspect_position.py` for the facts, `eval_position.py` for the candidate moves and lines you want to talk about, `explorer.py --deviation` for the opening, and `tablebase.py` for endgames with 8 or fewer pieces. When no short tactic explains a moment, don't stop at "it's a long engine line": decide whether it is positional or engine-deep, and for a positional one work out the plan (`COACH.md`, "Positional moments").
@@ -88,6 +112,7 @@ Everything produced while working on a game goes in `data/games/<id>/` under the
 - **Fixed files:**
   - `source.pgn` is the game exactly as downloaded. Don't edit it. `--into` overwrites it on every re-fetch.
   - `meta.json` holds the id, canonical URL, the inputs used, the fetch time, and the board `orientation`: black if the link asked for Black's view or the user played Black (or, for games extracted from a history, that player's color). `render_board.py` uses it by default for PGNs in the folder.
+  - `engine/lichess.json`: Lichess's own best move for each mistake it marked, if it has analyzed the game. `fetch_game.py` and `lichess_analysis.py` write it.
   - `board.pgn`, `board-2.pgn`...: what was added on the live board, and `what-if.pgn`...: positions with pieces changed there. `live_board.py` writes them; open one with it to carry on.
 - **Your own files:** name them by content, e.g. `annotated.pgn`, `notes.md`, `renders/23b-fork.png`.
 - **Subthreads:** when a line of inquiry deserves its own space (an opening investigation, a critical moment), make a subfolder with a short descriptive slug, e.g. `data/games/<id>/opening-b5-push/`, and keep that thread's specs, renders and notes there. A sheet of the game's key moments goes in `data/games/<id>/review/`. A spec's `pgn` path is relative to the spec, so use `"../source.pgn"`.
@@ -100,7 +125,7 @@ Getting games and players:
 - **`platforms/fetch_game.py`**: download a Lichess or Chess.com game, study or broadcast as PGN, from a link or id. When the user gives a game to study, fetch it first and work from the PGN rather than from memory.
 - **`platforms/fetch_user.py`**: a player's ratings, game counts and account details.
 - **`platforms/player_games.py`**: a player's whole history: download it, statistics (openings, types of endgame, how games end, time trouble), list games by filter, copy one into `data/games/`. `moves` gives every move as data (time spent, clock, piece, winning chances before and after), for a question about how someone plays that `stats` doesn't answer: write a short script that asks it.
-- **`platforms/lichess_analysis.py`**: Lichess's own analysis of a Lichess game. Only the user can request it, with one click on the game page.
+- **`platforms/lichess_analysis.py`**: Lichess's own analysis of a Lichess game: evals, and its best move for each mistake. It takes no download, but only the user can request it, with one click on the game page.
 
 Engine:
 - **`engine/analyze_game.py`**: every move of a game, with Lichess's judgments and best lines. Flagged moves are a starting list: no mark means no big drop in win% at this depth, not that nothing happened. `--verify` re-searches the flagged ones deeper.
