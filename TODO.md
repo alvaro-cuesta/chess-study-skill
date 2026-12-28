@@ -21,6 +21,9 @@
   - Lumbra's Gigabase (10 million games, free for non-commercial use): only if Lichess's masters database isn't enough
 - Remind the coach in `SKILL.md` that it can search my games for any position or pattern with a few lines of Python, e.g. for other games where a lesson came up, or "have I been here before?", by any move order. It should say what it searched for: a pattern only finds what it describes
   - Maybe CQLi (cql64.com, a search language for chess games, free), if Python is too slow. That's more likely with the local databases (see "Local game databases") than with my own games
+- A tool that asks Maia-3 about thousands of positions at once, such as my whole history. Even with Maia kept loaded, as `engine_server.py` does, one position at a time would take about 15 minutes for 10,000 on my CPU, against 41 seconds in batches, or 11 on my graphics card (measured on 2026-12-28 with the 5m network, see `DEVELOPING.md`). The server can't do batches: UCI takes one position per request
+  - What for, to decide first: for example, which mistakes I keep making that most players at my rating avoid (slips), and which ones they make too (things to learn)
+  - It would only give the chance of each move, not who is winning, which is part of why it's faster
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
 - Render themes: let the player customize the colors etc. of the diagrams, and maybe of the live board
 - Setup helper for initializing the skill and its dependencies. There are separate pieces (the install prompt in the README, the installers, the network check, the Lichess login), but nothing that takes a new player through them. It could also set up the folder for their chess (see "Online persistence")
@@ -78,3 +81,7 @@ My games, notes and preferences should follow me to other computers and to Claud
   - A default folder of its own, the same wherever the agent is started. Against: the notes are harder to come across, and an agent in a sandbox may not be allowed to write there
   - Encouraging the player to set up a folder or a project for their chess, and helping them do it the first time. Against: one more step before the first game
   - For me: should it be the same folder as the skill's development, or not? Together, the coach can fix the skill while we use it (`CLAUDE.md`). Apart, I'd use it as everyone else does, and my data wouldn't sit inside a public repo's folder
+- Choose where the downloads go (engines, networks, endgame tables). Today it's always `.engines/` in the current folder, and it can grow to several GB. Related to where the study data lives (see "Online persistence"), but these files can be downloaded again, so they don't need to follow me or be backed up
+  - One folder for the whole computer: the engines would be downloaded once, not once per folder where I use the skill. Against: an agent in a sandbox may not be allowed to write there
+  - A folder per tool, for example only Maia on another drive. `--dest` already installs an engine elsewhere, but then the engine tools don't find it
+  - What works today: replacing `.engines/<engine>` with a link to the other folder (a junction on Windows), as I have with Maia on E: since 2026-12-28. Would explaining that be enough?

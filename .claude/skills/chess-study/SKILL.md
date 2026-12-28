@@ -118,9 +118,9 @@ The tools that use an engine have no default one: say which with `--engine`. Cho
 - `maia3` predicts what players of a given rating would play, with the chance of each move, mistakes included: which mistakes are normal at the user's level, or an opponent for them. It doesn't look ahead, so it isn't for judging moves.
 - `lc0` (Leela) learned by playing itself, and is known for positional play and long-term plans. For the user who prefers it, or as a second opinion, but don't count on it for plans that Stockfish misses: on 37 balanced, quiet positions, its move was always among Stockfish's top five (`--multipv 5`). It works without a graphics card, only slower. With an NVIDIA one, on Windows, offer its `nvidia` build.
 
-An engine can have several builds and networks installed side by side: `install_engine.py --list` shows them, and every engine tool takes `--build` and `--net` to choose. Without them it uses `nvidia` if it's installed, and the first installed network in that list. The answer says which.
+An engine can have several builds and networks installed side by side: `install_engine.py --list` shows them, and every engine tool takes `--build` and `--net` to choose. Without them, Leela uses `nvidia` if it's installed, Maia uses `cpu`, and both use the first installed network in that list. The answer says which. Maia's `nvidia` build is a download of several GB, so offer it only for thousands of positions at once: for one, the CPU answers in about a second or less.
 
-**Leela's `nvidia` build uses the graphics card and `stockfish` the CPU, so ask both at the same time**, with two calls in parallel: they hardly slow each other down. Everything else shares the CPU, `--build cpu` included: run those one after the other, or each sees less in the same time.
+**Leela's `nvidia` build uses the graphics card and `stockfish` the CPU, so ask both at the same time**, with two calls in parallel: they hardly slow each other down. Everything else shares the CPU, `--build cpu` included, and two `nvidia` builds would share the card: run those one after the other, or each sees less in the same time.
 
 Position facts and openings:
 - **`inspect_position.py`**: counts and lists from the rules, no engine: safe to quote, but it doesn't look for tactics or plans, or judge what it lists.
