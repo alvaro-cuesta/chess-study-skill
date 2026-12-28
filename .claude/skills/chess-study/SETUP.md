@@ -12,8 +12,8 @@ Nothing here is needed to try the skill out: that takes one engine, when a quest
 
 Find out what you can by yourself, before you ask or propose anything:
 
-- **What is there already:** Python and python-chess, engines, free disk space, an NVIDIA graphics card, a browser for diagrams as images, and whether the sites the tools need can be reached.
-- **Whether they have done this before, in another folder.** You can't see that from here, so ask, together with the proposal. If they have, that folder has their games and lessons, so carry on there and only set up what it lacks. On a new computer that can be a lot: a copy of `data/` brings no engines.
+- **What is there already:** where their files are or could be, and free disk space (`folders.py`), Python and python-chess, engines, an NVIDIA graphics card, a browser for diagrams as images, and whether the sites the tools need can be reached.
+- **Whether they have done this before, in another folder.** If `folders.py` says that nothing is settled, ask, together with the proposal: their chess may be in another folder, from before there were settings, or on another computer. If they have one, carry on with it (`--save --data`) and only set up what it lacks. On a new computer that can be a lot: a copy of `data/` brings no engines.
 
 ## What to settle with them
 
@@ -23,10 +23,11 @@ Make one short proposal, in terms of their chess rather than of programs: what y
 
 - **Who they are:** their usernames on Lichess and Chess.com. Their level comes from there, so don't ask for it.
 - **What they want from this:** going over their games, openings, someone to play against... It decides most of what follows. Keep it in `data/knowledge/preferences.md`, in their words. Leave how they like to be coached for the first review, where it means something (`COACH.md`).
-- **Where their chess lives:** one folder, and always the same one, because a session started anywhere else doesn't find their notes. If you are in a temporary folder or one of something else, propose one of its own and create it. Settle it before installing Maia, which has to be installed again if the folder moves.
-  - From then on, run every tool from the new folder: they save under the one they are run from.
-  - Check that you will have this skill there. If it's installed inside a project (its path tells you), other folders don't see it, so offer to install it for all of them.
-  - If it is in a git repository, make git ignore `.cache/` before anything is saved there. Whether `data/` goes in is up to them: it has notes about them and the people they play, so tell them if the repository is public.
+- **Where their chess lives:** two folders, one for their games and notes and one for the downloads. Settle them before anything else is saved, and Maia above all, which has to be installed again if its folder moves. How to weigh it is in `SKILL.md`, "Where the files are". Also:
+  - The proposed one for their chess is in Documents, where they can find it, read it and back it up. If a program such as OneDrive or iCloud syncs it, that is a good backup, but tell them: it has notes about them and the people they play.
+  - The downloads don't need a backup, so they can go to whichever drive has space. Count everything they may want, not only the first engine.
+  - Once settled, the tools find both from any folder. This skill may not be there, though: if it's installed inside a project (its path tells you), other folders don't see it, so offer to install it for all of them.
+  - If they use git, they may want a private repository for their chess: `SKILL.md`, "Where the files are".
 - **Engines:** Stockfish is enough to start. Add Maia if they want to know which mistakes are normal at their level, or to play against someone like the people they meet. Leave Leela for later unless they ask for it or are curious.
   - If they want Leela and have an NVIDIA card, on Windows, propose its `nvidia` build: it sees much more, and leaves the CPU to Stockfish. Without a card, Leela works but is slow. Maia's `nvidia` build is several GB and only pays off for thousands of positions at once: on the CPU, one answer takes about a second or less.
 - **Endgame tables:** the engines judge the simplest endgames exactly with them. Useful, not necessary, and larger than Stockfish.
@@ -41,19 +42,19 @@ Record a no, so that nobody asks again: the endgame tables and the measuring hav
 
 - **While they are still here,** get done what only they can do (below). Then tell them that they can go, about how long the rest will take if you know, and whether the computer has to stay on and awake.
 - **Then do the rest without them,** in one sitting. If something fails, carry on with what doesn't depend on it, and tell them at the end what they can't do without it. If something you didn't settle comes up, take the choice that is easy to undo and tell them. Never take silence as a yes to a download.
-- The least to begin with is python-chess, Stockfish and their accounts.
+- The least to begin with is the folders, python-chess, Stockfish and their accounts.
 - Log in to Lichess before downloading their history, and measure the engines last, with nothing else running.
 - Try each thing on something of theirs, such as a position from their last game. That an installer ended without errors isn't enough.
 
 ## What only they can do
 
 - press "Authorize" on the Lichess page that you give them a link to;
-- allow the sites that are blocked, if your sandbox doesn't let you do it, and whatever else asks for their permission on this computer;
-- start you in their chess folder from now on (at the end).
+- allow the sites that are blocked, if your sandbox doesn't let you do it, and whatever else asks for their permission on this computer, such as access to the folders;
+- start you in the same folder from now on (at the end), only if their files had to go in the current one.
 
 ## When it's done
 
-Tell them in a few lines what they have now, which folder to come back to, and what they left out and can still ask for. Then go on to chess: propose something with their own games.
+Tell them in a few lines what they have now, where their chess and the downloads are, and what they left out and can still ask for. Then go on to chess: propose something with their own games.
 
 ## Adding something later
 

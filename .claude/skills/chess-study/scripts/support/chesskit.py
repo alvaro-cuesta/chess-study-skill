@@ -31,7 +31,7 @@ sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other a
 import engines  # noqa: E402
 import network  # noqa: E402
 from machine import available_cpus, free_memory_mb  # noqa: E402
-from paths import KNOWLEDGE, PROFILE  # noqa: E402
+from paths import MACHINE as MACHINE_FILE, OLD_MACHINE, PROFILE, check  # noqa: E402
 
 
 class ChessError(Exception):
@@ -196,8 +196,6 @@ def parse_move(board: chess.Board, tok: str) -> chess.Move:
 
 # --------------------------------------------------------------------------- engine
 
-MACHINE_FILE = KNOWLEDGE / "machine.json"
-
 
 def installed_engine(kind: str) -> dict:
     """{'name', 'tag', ...} of an installed engine (from .cache/engines/<kind>/engine.json)."""
@@ -230,6 +228,8 @@ def _note(text: str) -> None:
 def benchmarks(path: Path = MACHINE_FILE) -> dict:
     """What benchmark_engine.py saved: the computer, and under "engines" what it measured of
     each, by its configuration (as in install_engine: "lc0:nvidia:small")."""
+    if path == MACHINE_FILE and not path.exists() and OLD_MACHINE.exists():
+        path = OLD_MACHINE
     data = json.loads(path.read_text(encoding="utf-8"))
     if "engines" in data:
         return data
@@ -578,6 +578,8 @@ def game_accuracy(white_wins: list[float], move_accs: list[float], start_color: 
 # --------------------------------------------------------------------------- profile and secrets
 
 def load_profile(path: str | Path = PROFILE) -> dict:
+    if path == PROFILE:
+        check()
     try:
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):

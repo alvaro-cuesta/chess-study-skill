@@ -35,7 +35,7 @@ Subcommands (each has its own --help):
   list     matching games, newest first, with links and study ids
   extract  copy games from the history into data/games/<id>/, without a download, oriented to
            that player's side (the user's, if they played it). To study a game, extract it, then analyze it there.
-           For Lichess's best moves too, fetch it with fetch_game.py --into instead.
+           For Lichess's best moves too, fetch it with fetch_game.py --save instead.
 
 Players are lichess:<name>, chesscom:<name>, a profile URL, or --me (the user's
 own accounts from data/knowledge/profile.json).
@@ -50,7 +50,7 @@ Examples:
   player_games.py moves --me --time-control 5+3 | python YOUR_SCRIPT  # ask them something
   player_games.py list --me --result loss --how outoftime --limit 10
   player_games.py list lichess:MyName --opening "Sicilian" --color black
-  player_games.py extract lichess-game-abcd1234 chesscom-live-123456789012 --into data/games
+  player_games.py extract lichess-game-abcd1234 chesscom-live-123456789012
 
 Filters (stats, moves, list): --since/--until YYYY-MM-DD, --speed, --time-control (minutes+increment,
 e.g. 3+2,5+3), --color, --result win|loss|draw, --how (mate, resign, outoftime, abandoned, agreed, repetition,
@@ -137,7 +137,7 @@ from fetch_game import save_into, say_abandoned  # noqa: E402
 from fetch_user import PLAYERS_DIR, load_json, my_accounts, parse_user, player_dir, write_json  # noqa: E402
 from network import (DROPPED, USER_AGENT, FetchError, blocked_hint, dropped, http_get_json,  # noqa: E402
                      lichess_token, proxy_denied, urlopen)
-from paths import GAMES  # noqa: E402
+from paths import GAMES, need  # noqa: E402
 
 DRAW_CODES = {"agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"}
 CHESSCOM_LOSS = {"checkmated": "mate", "resigned": "resign", "timeout": "outoftime",
@@ -1037,12 +1037,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--json", action="store_true", help="print the index records as JSON")
     p = sub.add_parser("extract", help="copy games from the history into data/games/<id>/")
     p.add_argument("ids", nargs="+", help="study ids (lichess-game-X, chesscom-live-N) or site game ids")
-    p.add_argument("--into", default=str(GAMES))
+    p.add_argument("--into", metavar="DIR", default=str(GAMES), help="another folder instead of data/games/")
     sys.stdout.reconfigure(encoding="utf-8")  # before parsing: --help prints there too
     o = ap.parse_args(argv)
 
     if o.cmd == "sync" and o.since and o.latest:
         ap.error("--since and --latest can't be used together")
+    if o.cmd == "sync" or (o.cmd == "extract" and o.into == str(GAMES)):
+        need()
 
     try:
         if o.cmd == "extract":

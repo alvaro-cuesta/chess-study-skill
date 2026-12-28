@@ -97,6 +97,7 @@ from engines import (ENGINES, ROOT, SYSTEM, engine_command, installed, installed
                      maia3_command, missing, resolve, start_command)
 from network import (DROPPED, USER_AGENT, FetchError, blocked_hint, dropped, http_get_json,  # noqa: E402
                      urlopen)
+from paths import need  # noqa: E402
 
 NETWORKS = "networks"  # the folder for them, inside the engine's
 # Not a release, so pinned to a commit.
@@ -554,6 +555,8 @@ def main(argv: list[str] | None = None) -> int:
     if not opts.engine:
         ap.error(f"which engine? {', '.join(ENGINES)} (--list shows their size, --help what each is good at)")
     name, dest = opts.engine, opts.dest or ROOT / opts.engine
+    if not (opts.dest or opts.which or opts.check):
+        need(chess=False)
 
     try:
         if opts.which:

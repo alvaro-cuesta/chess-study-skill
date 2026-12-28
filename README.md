@@ -128,7 +128,7 @@ To try it without installing it, start Claude Code or Cursor in a clone of the r
 
 If your agent runs commands in a sandbox, you may have to allow the sites that the skill uses. Ask it to check the network access, and it will tell you which ones.
 
-**The first time you use it,** start your agent in the folder where you want to keep your chess, and just ask it something: it only asks to download what your question needs. If you'd rather have everything ready, ask it to set up chess-study: it proposes what to download, with the sizes, and does the work.
+**The first time you use it,** just ask it something. It tells you where it will keep your files, and only asks to download what your question needs. If you'd rather have everything ready, ask it to set up chess-study: it proposes what to download, with the sizes, and does the work.
 
 **To update it:** your games and notes aren't in the skill's folder, so nothing of yours is lost.
 - **Claude Code:** run `claude plugin update chess-study@chess-study` in a terminal and start a new session. Or turn on auto-update for `chess-study` in `/plugin` > Marketplaces.
@@ -147,26 +147,32 @@ The agent chooses the engine for each question, and asks you before it downloads
 
 - **Access to Lichess with your account**, to see what players at your level play in an opening. The masters' database works without it. There are two ways, and in a chat app you have to repeat either one in each chat:
   - **Log in:** ask the agent to log in to Lichess. It gives you a link, and you press "Authorize". It never sees your password, and it asks for no permissions unless you want it to read your private studies.
-  - **Use your own token:** [create one](https://lichess.org/account/oauth/token) with no permissions, and give it to the agent or save it in `.cache/secrets/lichess_token` in the folder you study in.
+  - **Use your own token:** [create one](https://lichess.org/account/oauth/token) with no permissions, and give it to the agent or ask it in which file to save it yourself.
 - **Chrome, Edge or cairosvg**, for diagrams as PNG images. SVG and HTML work without them.
 - **Endgame tables** (about 400 MB), for more exact engine analysis of endgames. The agent asks before downloading them.
 
 ## Your files
 
-On your computer, everything is saved in the folder where you start the agent, so use the same one each time. In a chat app, the same folders are on the temporary machine.
+On your computer, the agent proposes two folders the first time, and tells you where they are. After that it finds them from wherever you start it.
 
-`data/` is yours: it's the one to back up or take to another computer. `.cache/` can be deleted, and the agent will download or ask for what it needs again.
+- **Your chess**, in `Chess Study Skill` inside your Documents folder. It's the one to back up or take to another computer. If OneDrive or iCloud syncs your Documents, your notes go there too.
+- **The downloads**, in your system's folder for application data. It can grow to several GB. You can delete it, and the agent will download or ask for what it needs again.
 
-| Folder | What's in it |
+You can choose others, on another drive for example: ask the agent. If you already had your chess in the `data/` and `.cache/` folders of the place where you start it, it goes on using them there. If it finds chess in two places, it asks you which one is yours. In a chat app, both are on the temporary machine.
+
+| Your chess | What's in it |
 |---|---|
-| `data/games/` | One folder per game: the PGN, engine analysis, diagrams and review |
-| `data/knowledge/` | What the agent has learned about you: your accounts, lessons, strengths and preferences |
-| `data/players/` | Profiles and game histories, yours and other players' |
-| `.cache/engines/` | The chess engines and endgame tables you downloaded |
-| `.cache/board/` | The live board's address and log |
-| `.cache/secrets/` | Your Lichess token, if you use one |
+| `games/` | One folder per game: the PGN, engine analysis, diagrams and review |
+| `knowledge/` | What the agent has learned about you: your accounts, lessons, strengths and preferences |
+| `players/` | Profiles and game histories, yours and other players' |
 
-You can read and edit the notes: they are Markdown files. This repository's `.gitignore` leaves both folders out. If you keep your own folder in git, leave `.cache/` out: it has your Lichess token.
+| The downloads | What's in it |
+|---|---|
+| `engines/` | The chess engines and endgame tables you downloaded |
+| `board/` | The live board's address and log |
+| `machine.json` | How fast the engines are on this computer, if you measured them |
+
+You can read and edit the notes: they are Markdown files. Your Lichess token, if you use one, is in a file of its own, next to the settings that say where the folders are. A private git repository is a good place for your chess, with its history and a backup. Leave the downloads out of it.
 
 ## Reporting problems and contributing
 

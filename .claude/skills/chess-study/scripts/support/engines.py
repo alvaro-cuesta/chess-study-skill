@@ -11,7 +11,9 @@ import os
 import shutil
 from pathlib import Path
 
+from paths import HERE
 from paths import ENGINES as ROOT
+from paths import same
 
 _LC0_NETS = "https://storage.lczero.org/files/networks-contrib"
 # Not a release, so pinned to a commit.
@@ -174,6 +176,10 @@ def missing(kind: str) -> str:
     e, have = ENGINES[name], installed(name)
     options = (f" --build {build}" if build else "") + (f" --net {net}" if net else "")
     if not have["builds"]:
+        there = HERE[1] / "engines" / name
+        if (there / "engine.json").is_file() and not same(there, ROOT / name):
+            return (f"{name} isn't in the cache in use, but it is in {os.path.abspath(HERE[1])}. To use that cache instead of "
+                    f"downloading it again: scripts/setup/folders.py --save --cache .cache, from this same folder")
         size = f"{e['mb']} MB to download" + (f", {e['disk']} MB on disk" if "disk" in e else "")
         if options:
             size = f"by default {size}; --list has the size of each build and network"

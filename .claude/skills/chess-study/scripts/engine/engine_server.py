@@ -62,7 +62,7 @@ from pathlib import Path
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 import engines  # noqa: E402
-from paths import ENGINES  # noqa: E402
+from paths import ENGINES, need  # noqa: E402
 
 SERVERS = ENGINES / "servers"
 DEFAULT_IDLE = 600
@@ -304,6 +304,7 @@ class Server:
 # --------------------------------------------------------------------------- commands
 
 def start(name: str, kind: str, threads: int | None, hash_mb: int | None, idle: int) -> dict:
+    need(chess=False)
     st = read_state(name)
     if st:
         state = ping(name)

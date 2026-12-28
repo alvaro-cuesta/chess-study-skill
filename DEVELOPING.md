@@ -59,8 +59,22 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
 - `toolkit.py` is for the questions that no tool answers: it takes care of what is fiddly or easy to get wrong (reading every game once, the same position by another order of moves, patterns moved or with the colors swapped), and the question itself is a few lines of Python (2026-12-28, the user's idea). It borrows CQL's way of writing pieces and squares, but not the rest of the language. It has no `fork()` or `sacrifice()`: those are the script's to define, for the reason in "Tools don't look for ideas".
   *Why:* python-chess already has the rules, and a search for libraries found none that does the rest without a database of its own. Python can say anything that CQL can, without another language to learn or a program to install. All 6,319 games take about 20 s. If that becomes too slow, with a database of millions of games, see CQLi in `TODO.md`.
   In an A/B test (2026-12-28, 6 simple questions and 5 complex ones about the user's games, one run each) it was a tie: agents with and without it got everything right, with about the same tokens and time. So it stays for convenience, and for having one tested way to read the games, not because the answers are better (the user's choice). Both agents without it had to read the tools' code to find how to go through the games. Neither used `rays`, not even for discovered attacks: remove it if real sessions don't use it either.
-- The user's files go in `data/`, and what the tools can get again in `.cache/`, both at the top of the working folder (the user's choice, 2026-12-28). `.dist/` stays out of both: it belongs to the skill, not to the user. The tools take these paths from `paths.py`, never written by hand.
+- The user's files go in the data folder, and what the tools can get again in the cache. The docs call them `data/` and `.cache/`, wherever they are. `.dist/` stays out of both: it belongs to the skill, not to the user. The tools take these paths from `paths.py`, never written by hand, and call its `need()` before they save anything.
   *Why:* `data/` can then be backed up, zipped or put in git whole, without several GB of engines or the Lichess token. It used to be six folders, among the skill's own.
+- A settings file with a fixed place says where both are, and `folders.py` writes it (the user's choice, 2026-12-28). $CHESS_STUDY_DATA and $CHESS_STUDY_CACHE go before it, and `data/` in the current folder is only used without it.
+  *Why:* they used to be in the folder where the agent was started, so starting in another one hid the user's lessons. A fixed folder couldn't be on another drive, and environment variables alone would have to be set for each agent and shell. The current folder stays for the people who already had their chess there, for sandboxes that can write nowhere else, and for temporary machines.
+- If the current folder has another data folder with chess, the tools that use the user's chess stop (`check()` in `paths.py`), even to read, until the user chooses. The choice is saved, so it's asked once. With two caches they carry on (the user's choice, 2026-12-28).
+  *Why:* whichever one won, starting in the wrong folder would hide lessons without a word, and an answer from half of them is wrong. In a cache there is nothing to lose. Our folders are known by our files, not by their names, because stopping in a project that happens to have a `data/knowledge/` would be a nuisance.
+- `folders.py` only reports what changes a decision (2026-12-28). OneDrive is in the path already, and nothing followed from the current folder having the skill in it, so both were removed.
+  *Why:* the user asked what each signal was for, and those two had no answer.
+- Git is a good place for `data/`, and the agent only speaks up when it would go into a repository of something else or a public one (the user's idea, 2026-12-28).
+  *Why:* the first version mentioned any repository that didn't ignore `data/`, as if it were a problem. What matters is whether it's there on purpose.
+- The proposed folders are Documents for the data and the system's place for local application data for the cache (the user's choice, 2026-12-28).
+  *Why:* people should be able to find, read and back up their notes, and AppData hides them. The cache isn't in Roaming, which is for small files that follow the user, nor in macOS's Caches, which the system may empty.
+- `folders.py` reports facts and the agent decides, with no thresholds for the space or rules for what a temporary machine is.
+  *Why:* it depends on what they want to install and on their other drives, and the signs aren't proof. A tool that decided would sometimes be wrong without anyone noticing, and the user's notes could be lost.
+- The Lichess token goes next to the settings, and `machine.json` in the cache (2026-12-28).
+  *Why:* the cache can be on a drive that other people use, and the benchmark is about the computer: in `data/` it would follow the user to another one.
 - Scripts go in a folder by what they are used for: `setup/`, `platforms/` (Lichess and Chess.com), `engine/`, `position/`, `coaching/` (what the user sees, and the lessons), `scripting/` (for scripts that the agent writes), and `support/` for what isn't run by hand. None directly in `scripts/`, and no two with the same name (the user's choice, 2026-12-28).
   *Why:* 26 files in one folder didn't show what each is for, nor which ones aren't tools. They import each other across folders, by name, so each one puts all the folders in `sys.path`.
 - What tools in several folders need goes in `support/`, not in one of them: connecting to sites is in `network.py`, and which engines there are and how to start them in `engines.py`. An installer or a downloader has only its own steps. The exceptions are `engine_server.py`, whose state `chesskit.py` and `engine_relay.py` read, and `eval_many.py`, which `benchmark_engine.py` measures.
@@ -112,7 +126,7 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
   *Why:* given the same time on a GTX 1060, the larger ones did no better. On the 37 balanced positions above (4 s), the mean loss by Stockfish's judgment was 0.28, 0.27 and 0.19 win% points for small, medium and large. On 60 positions where a player had gone wrong (1 s), they found a good move in 57, 57 and 56, small on the CPU in 53, and Stockfish with only 100,000 positions in 57. A faster card or longer searches could change that.
 - **The tools take their defaults from the benchmark by themselves, in the same way for every engine** (2026-12-28): threads, how many copies or how large a batch, and which build when `--build` doesn't say. Of the settings within 5% of the fastest, the benchmark keeps the smallest, because so little can be chance. Without a benchmark, the defaults are Stockfish's own advice, `nvidia` for Leela and `cpu` for Maia-3.
   *Why:* the user asked for both. A rule in `SKILL.md` to read the results first would cost context and could be forgotten. And what we measure on one computer isn't true on another: these settings were first written into the code from tests on a GTX 1060.
-- **All the results stay in `data/knowledge/machine.json`**, the chosen settings next to what was measured. `--show` is the version to read.
+- **All the results stay in `.cache/machine.json`**, the chosen settings next to what was measured. `--show` is the version to read.
   *Why:* the user wondered whether to have a folder with the results and only the defaults in this file. The defaults come from the results, so it would be two files to keep in step.
 - **Maia-3's `nvidia` build is an option, for thousands of positions at once** (2026-12-28; the user asked for it). For a single question it's slower to start and saves less than a second.
   *Why not more:* it is a download of 2.6 GB (4.4 GB on disk) for a GTX 10 card on Windows, against 180 MB. For other cards and for Linux, PyTorch comes in many packages, and the total isn't measured.
@@ -150,7 +164,7 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
 
 - **Every fix and every new feature comes with a test, in the same commit.** For a fix, see the test fail before the fix. Don't commit with a failing one.
   *Why:* on 2026-12-23 a review found 15 bugs in tools that had been used for days, all in cases nobody had run: a game that ends in mate, a connection that drops, a new user. Writing tests for the rest found three more, one of them `--since 2026-1-1` quietly dropping 770 of 812 games.
-- No real engine, network or user files: `helpers.py` has stand-ins for the engines (`fake_engine.py`) and for a web server, and `TempDirTest` runs each test in an empty folder.
+- No real engine, network or user files: `helpers.py` has stand-ins for the engines (`fake_engine.py`) and for a web server, and `TempDirTest` runs each test in an empty folder. It also sets $CHESS_STUDY_DATA and $CHESS_STUDY_CACHE, so import it before any tool: otherwise the tests would use the folders in this computer's settings.
   *Why:* the tests must be quick and give the same result anywhere, and `data/games/` and `data/knowledge/` can't be recovered if a test overwrites them.
 - No test opens a browser, so after changing `web/`, try the page in one: drag a piece, draw an arrow, ask, and make the window narrow.
   *Why:* every server test passed while the user's arrows vanished after each question (Chessground forgets them when it's given a position). Only a screenshot showed it.
@@ -187,8 +201,8 @@ To find out whether a tool or a piece of documentation earns its place, give two
 
 ## Practical
 
-- Run the tools from the repo root.
-  *Why:* they use `data/` and `.cache/` relative to the current folder. Neither is in git, so what is lost in `data/` can't be recovered.
+- In a clone without a settings file, run the tools from the repo root.
+  *Why:* that is where they then find `data/` and `.cache/` (`folders.py` says which are in use). Neither is in git, so what is lost in `data/` can't be recovered.
 - Linux line endings (LF) everywhere. `.gitattributes` sets it for git; in Python, write with `newline="\n"`.
   *Why:* on Windows, Python writes CRLF by default, and git hides it by converting on commit. Seven files had drifted to CRLF in the working copy, and multi-line edits written with LF then failed to match in them.
 - Soft wrapping in Markdown files: don't break lines inside a paragraph or a list item. Only a *Why:* starts its own line.

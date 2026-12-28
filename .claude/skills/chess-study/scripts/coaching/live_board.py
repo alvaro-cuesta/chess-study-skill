@@ -121,7 +121,7 @@ sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other a
 from chesskit import (ChessError, comments_of, find_node, load_game, move_label, opening_name,  # noqa: E402
                       parse_move, set_comment, user_color)
 from links import analysis_link, game_meta  # noqa: E402
-from paths import BOARD, GAMES  # noqa: E402
+from paths import BOARD, GAMES, need  # noqa: E402
 from render_board import (SIGNS, SYMBOLS, Arrow, clean_comment, ending, glyphs, node_icons,  # noqa: E402
                           node_signs, node_title, parse_annotation, parse_icon, parse_signs, split_list)
 
@@ -1103,6 +1103,7 @@ def call(action: str, req: dict | None = None, timeout: float = 20) -> dict:
 
 
 def start_server() -> None:
+    need()
     FOLDER.mkdir(parents=True, exist_ok=True)
     old = read_state()
     if old:
@@ -1126,6 +1127,7 @@ def start_server() -> None:
 
 
 def cmd_open(opts) -> int:
+    need()
     if opts.pgn and opts.fen:
         raise ChessError("give a PGN file or --fen, not both")
     req = {"path": os.path.abspath(opts.pgn) if opts.pgn else None, "fen": opts.fen, "game": opts.game,

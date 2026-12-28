@@ -7,7 +7,7 @@ tablebase.py reads them too, for positions with 5 pieces or fewer, offline (it a
 Lichess for more).
 
 Downloads the 3-4-5 piece WDL tables (win/draw/loss, 145 files, about 400 MB) from
-tablebase.lichess.org into .cache/engines/syzygy/ under the current directory; --dtz adds the
+tablebase.lichess.org into .cache/engines/syzygy/; --dtz adds the
 DTZ tables (about 590 MB more), which an engine only uses for the position it is
 asked about. The engine tools find them through .cache/engines/syzygy/syzygy.json.
 Interrupted downloads resume: files already complete are skipped. Standard library only.
@@ -50,6 +50,7 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from engines import SYZYGY, SYZYGY_TABLES, find_syzygy, syzygy_manifest, syzygy_status  # noqa: E402
 from network import DROPPED, USER_AGENT, FetchError, blocked_hint, dropped, urlopen  # noqa: E402
+from paths import need  # noqa: E402
 
 BASE = "https://tablebase.lichess.org/tables/standard"
 SETS = {"wdl": "3-4-5-wdl", "dtz": "3-4-5-dtz"}
@@ -141,6 +142,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dtz", action="store_true", help="also download the DTZ tables (~590 MB more)")
     opts = ap.parse_args(argv)
     dest = Path(opts.dest)
+    if dest == SYZYGY and not opts.status:
+        need(chess=False)
     try:
         if opts.status:
             st = syzygy_status(dest)

@@ -83,8 +83,8 @@ class EvalMany(TempDirTest):
 
     def test_the_benchmark_chooses_the_build_and_the_settings(self):
         def saved(**ms):
-            Path("data/knowledge").mkdir(parents=True, exist_ok=True)
-            Path("data/knowledge/machine.json").write_text(json.dumps({"logical_cpus": 8, "engines": {
+            Path(".cache").mkdir(parents=True, exist_ok=True)
+            Path(".cache/machine.json").write_text(json.dumps({"logical_cpus": 8, "engines": {
                 f"maia3:{b}:5m": {"engine_tag": "v1", "single": None, "many": {"batch": 32, "ms_per_position": x}}
                 for b, x in ms.items()}}))
         have = {"builds": {"cpu": {}, "nvidia": {}}, "nets": {"5m": {}}}

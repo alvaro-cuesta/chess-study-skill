@@ -136,7 +136,7 @@ def game_link(game: chess.pgn.Game | None, ply: int | None, white_bottom: bool =
 
 
 def game_meta(pgn_path: str | None) -> dict:
-    """meta.json written by fetch_game.py --into next to the PGN, or {}."""
+    """meta.json written by fetch_game.py --save next to the PGN, or {}."""
     if not pgn_path or pgn_path == "-":
         return {}
     for folder in (Path(pgn_path).parent, Path(pgn_path).parent.parent):

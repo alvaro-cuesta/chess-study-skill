@@ -13,9 +13,9 @@ Examples:
   fetch_game.py abcd1234 12345678901          # bare ids: alnum -> Lichess, digits -> Chess.com
   fetch_game.py lichess:abcd1234 chesscom:daily:123456789
   fetch_game.py URL1 URL2 --out games.pgn
-  fetch_game.py URL --into data/games        # -> data/games/<id>/source.pgn + meta.json, prints the folder
+  fetch_game.py URL --save                   # -> data/games/<id>/source.pgn + meta.json, prints the folder
 
-Canonical ids (used as folder names with --into):
+Canonical ids (used as folder names with --save):
   lichess-game-<id>                     lichess-study-<study>[-<chapter>]
   lichess-broadcast-<round>[-<game>]    chesscom-live-<id>   chesscom-daily-<id>
 
@@ -28,19 +28,19 @@ Accepted inputs:
   explicit prefix: lichess:abcd1234, chesscom:123, chesscom:daily:123
 
 Notes:
-- With --into DIR, the folder path of each input is printed on stdout, one per line.
+- With --save or --into DIR, the folder path of each input is printed on stdout, one per line.
   Without it, the PGN goes to stdout, or to a file with -o; several inputs are joined into
   one multi-game PGN.
 - Lichess games include clocks ([%clk]), evals ([%eval], when the game was analyzed) and an
   Opening tag. A study export includes every chapter, with comments and variations.
-- For an analyzed Lichess game, --into also writes engine/lichess.json: the moves that Lichess
+- For an analyzed Lichess game, they also write engine/lichess.json: the moves that Lichess
   marked as inaccuracies, mistakes and blunders, each with its evals, Lichess's best move and a
   line. They answer "what should I have played?" there without a local engine. Only one move per
   mistake, from a short search: check with an engine whether others hold, before you build on it.
   They aren't in source.pgn, so that the live board doesn't show the user the answers.
 - Unlisted and private studies need a Lichess token with the study:read scope: either
   lichess_login.py --private-studies, or one that the user creates, in $LICHESS_TOKEN or
-  .cache/secrets/lichess_token. Public ones don't need any.
+  the token that lichess_login.py saves. Public ones don't need any.
 - Chess.com has no public "game by id" endpoint: the script reads the players and date from
   the site, then finds the PGN in either player's monthly archive. That needs at least one
   player's account to still be open, and the game to be finished.
@@ -66,7 +66,7 @@ import uuid
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from network import FetchError, http_get, http_get_json, lichess_token  # noqa: E402
-from paths import PROFILE  # noqa: E402
+from paths import GAMES, PROFILE, check, need  # noqa: E402
 
 # --------------------------------------------------------------------------- input parsing
 
@@ -232,7 +232,7 @@ def fetch_lichess_study(study_id: str, chapter_id: str | None, opts) -> str:
                 pass
         raise FetchError(f"{e}; if it is an unlisted or private study, it needs a Lichess token with "
                          "the study:read scope: from lichess_login.py --private-studies, or created by the user, in "
-                         "$LICHESS_TOKEN or .cache/secrets/lichess_token") from None
+                         "$LICHESS_TOKEN or saved by lichess_login.py") from None
 
 
 # --------------------------------------------------------------------------- Chess.com
@@ -343,6 +343,7 @@ def orientation_hint(raw: str) -> str | None:
 
 def my_side(pgn: str) -> str | None:
     """'white' / 'black' if exactly one player is one of the user's accounts."""
+    check()
     try:
         with open(PROFILE, encoding="utf-8") as f:
             names = {n.lower() for n in (json.load(f).get("accounts") or {}).values() if n}
@@ -405,13 +406,19 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("games", nargs="+", help="game URL, id, or prefixed id (lichess:ID, chesscom:ID)")
     ap.add_argument("-o", "--out", help="write PGN to this file instead of stdout")
-    ap.add_argument("--into", metavar="DIR",
-                    help="save each input to DIR/<id>/source.pgn (+ meta.json) and print the folders")
+    ap.add_argument("--save", action="store_true",
+                    help="save each input to data/games/<id>/source.pgn (+ meta.json) and print the folders")
+    ap.add_argument("--into", metavar="DIR", help="the same, in DIR/<id>/ instead")
     ap.add_argument("--no-clocks", dest="clocks", action="store_false",
                     help="omit clock comments (Lichess only; Chess.com PGNs always include them)")
     ap.add_argument("--no-evals", dest="evals", action="store_false",
                     help="omit engine eval comments (Lichess only)")
     opts = ap.parse_args(argv)
+    if opts.save and not opts.into:
+        need()
+        opts.into = str(GAMES)
+    elif opts.into:
+        check()  # it needs the user's accounts, for the side they played
 
     sys.stdout.reconfigure(encoding="utf-8")
     pgns: list[str] = []
