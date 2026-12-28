@@ -115,6 +115,16 @@ class Eval(TempDirTest):
         for name in engines.ENGINES:
             self.assertIn(name, err)
 
+    def test_the_endgame_tables_are_only_mentioned_where_they_matter(self):
+        few = ("--fen", "8/8/8/8/8/4k3/4p3/R3K3 w - - 0 1", "--depth", 1, "--engine", "stockfish")
+        for position, status, said in ((few, "missing", True), (few, "declined", False),
+                                       (few, "installed", False), (START, "missing", False)):
+            with self.subTest(position=position[1], status=status), \
+                    mock.patch("eval_position.syzygy_status", return_value=status):
+                code, _, err = self.ask(*position)
+                self.assertEqual(code, 0, err)
+                self.assertEqual("endgame tables" in err, said)
+
     def test_a_finished_game(self):
         code, out, _ = self.ask("--fen", "7k/5Q2/8/8/8/8/8/K7 b - - 0 1", "--engine", "stockfish")
         self.assertEqual((code, out), (0, "game over: stalemate, result 1/2-1/2\n"))

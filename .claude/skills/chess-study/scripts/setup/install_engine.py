@@ -35,8 +35,8 @@ Examples:
 Builds and networks (--build, --net):
 - They are kept side by side, and each one you install is added to the rest. The engine tools
   take the same options to choose one: eval_position.py ... --engine lc0 --build cpu --net medium.
-  Without them, lc0 uses its nvidia build if it's installed and maia3 the one for the CPU, and
-  both the first network of --list that is installed.
+  Without them, they use the faster build here if both were benchmarked, or else nvidia for lc0
+  and cpu for maia3, and the first network of --list that is installed.
 - lc0 has a build for the CPU and one for an NVIDIA graphics card (`nvidia-smi` says if there is
   one). On a GTX 1060, nvidia saw 11 times more than a 6-core CPU, or 5 times once both had
   their best threads (see benchmark_engine.py). It can also search at the same time as
@@ -60,7 +60,8 @@ Notes:
   program: they come from their authors' own pages, and are checked against a checksum where
   there is one.
 - Stockfish is also found in $STOCKFISH and on PATH. Its "universal" build picks the best CPU
-  code path itself. No benchmark is needed afterward (see benchmark_engine.py).
+  code path itself. It works without a benchmark, which only
+  makes it faster on this computer (benchmark_engine.py).
 - lc0 has no download for Linux or macOS. If the user installs it themselves (Homebrew has it),
   `install_engine.py lc0` finds it on PATH and only gets a network. That build is called system.
 - maia3 doesn't work on Macs with an Intel processor.
