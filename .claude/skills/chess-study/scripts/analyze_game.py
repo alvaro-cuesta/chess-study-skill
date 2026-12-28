@@ -38,14 +38,16 @@ Examples:
   before the move).
 
 --engine says which engine; there is no default (install_engine.py --help says what each is good
-at). maia3 gives no evals, so it can't be used here.
+at). Not maia3: it does estimate who is winning, but without looking ahead, so it would leave
+most mistakes unmarked (in a trial, 120 of the 174 that stockfish marked).
 - The marks are that engine's own opinion, on its own scale. stockfish's compare with Lichess's,
   which uses it too. lc0 may judge quiet positions differently: compare which moves they mark, not
   the numbers, and check one with stockfish before you teach it.
 - lc0's marks come out too harsh: its evals grow faster in a good position, and the thresholds
   are Lichess's. In a test game it gave ?? to three moves that another engine only gave ?!.
 - lc0 gets 5 s per position instead of a depth, because its depth doesn't compare, and one
-  position at a time, so a game takes several minutes.
+  position at a time, so a game takes several minutes. Its nvidia build gets 1 s: on a GTX 1060
+  it saw more in 1 s than the CPU in 4 s.
 
 Notes:
 - The report lists the flagged moves with an --at selector for each, evals and win% before
@@ -82,6 +84,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chesskit import (ChessError, add_engine_args, chosen_engine, cloud_eval, cp_of, engine_limit, engine_name,  # noqa: E402
                       fmt_pov, game_accuracy, limit_desc, judge, line_san, load_game, move_accuracy,
                       move_label, open_engine, open_engines, engine_settings, hash_size, parse_side, selector, win_percent)
+from install_engine import base  # noqa: E402
 
 import chess  # noqa: E402
 import chess.engine  # noqa: E402
@@ -103,8 +106,8 @@ CHUNK = 8    # positions per work unit
 WARMUP = 2   # extra later positions searched first (results discarded) to seed the hash
 
 
-def analyze(kind: str, game: chess.pgn.Game, limit: chess.engine.Limit, workers: int, threads: int,
-            hash_mb: int) -> list[dict]:
+def analyze(kind: str, game: chess.pgn.Game, limit: chess.engine.Limit, workers: int, threads: int | None,
+            hash_mb: int | None) -> list[dict]:
     """Evaluate every main-line position, spread over `workers` engines of `threads` each.
 
     Fixed-depth searches scale badly with threads (lazy SMP searches wider, not
@@ -199,7 +202,7 @@ def verify(kind: str, game, infos: list[dict], report: dict, depth: int, seconds
     # Stockfish's, so they don't mix with another engine's scale.
     # Ask in game order and stop at the first position Lichess doesn't have.
     cloud: dict[int, dict] = {}
-    for p in sorted(pending) if kind == "stockfish" else ():
+    for p in sorted(pending) if base(kind) == "stockfish" else ():
         c = cloud_eval(boards[p]) if terminal_info(boards[p]) is None else None
         if not c:
             break
@@ -442,20 +445,23 @@ def main(argv: list[str] | None = None) -> int:
         if not list(game.mainline_moves()):
             raise ChessError("the game has no moves")
         kind = chosen_engine(opts)  # checks the server now, not after the first pass
-        if kind == "maia3":
-            raise ChessError("maia3 gives no evals; ask it about one position: eval_position.py --engine maia3 --elo ...")
+        if base(kind) == "maia3":
+            raise ChessError("maia3 doesn't look ahead, so it would miss most mistakes; ask it about one position: "
+                             "eval_position.py --engine maia3 --elo ...")
         limit = engine_limit(opts)
-        if kind == "lc0" and not (opts.depth or opts.movetime):
-            limit = chess.engine.Limit(time=5)
+        if base(kind) == "lc0" and not (opts.depth or opts.movetime):
+            limit = chess.engine.Limit(time=1 if "nvidia" in kind else 5)
         probe = open_engine(kind, 1, 16)
-        name = engine_name(probe)
+        name = engine_name(probe, kind)
         probe.quit()
         desc = f"{name}, {limit_desc(limit)}" + ("/position" if limit.time else "")
         settings = engine_settings(kind)
-        workers = opts.workers or (1 if kind == "lc0" else settings["analysis_workers"])
+        workers = opts.workers or settings["analysis_workers"]
         threads = opts.threads or settings["analysis_threads"]
-        hash_mb = opts.hash or hash_size(kind, threads, engines=workers)
-        desc += f", {hash_mb} MB hash"  # it can tip a borderline judgment
+        hash_mb = None
+        if base(kind) == "stockfish":
+            hash_mb = opts.hash or hash_size(kind, threads, engines=workers)
+            desc += f", {hash_mb} MB hash"  # it can tip a borderline judgment
         infos = analyze(kind, game, limit, workers, threads, hash_mb)
         report = build_report(game, infos)
         verification = None

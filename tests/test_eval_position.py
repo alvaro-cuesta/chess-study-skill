@@ -63,6 +63,21 @@ class Eval(TempDirTest):
                 self.assertEqual(self.ask(*POSITION, "--engine", engine)[0], 0)
         self.assertFalse(limit.called)
 
+    def test_the_build_and_the_network_can_be_chosen(self):
+        with mock.patch("install_engine.resolve", side_effect=lambda kind, dest=None: kind), \
+                mock.patch.dict("os.environ", FAKE_POLICY="policy e2e4 0.6"):
+            for args, said in ((("--engine", "lc0", "--build", "cpu", "--net", "medium"), "(cpu, medium), "),
+                               (("--engine", "maia3", "--net", "23m", "--elo", 1500), "Maia-3 (23m).")):
+                with self.subTest(args):
+                    code, out, err = self.ask(*POSITION, *args)
+                    self.assertEqual(code, 0, err)
+                    self.assertIn(said, out)
+        for args, said in ((("lc0", "--net", "huge"), "lc0 has no --net huge: small, medium, large, elite"),
+                           (("stockfish", "--build", "nvidia"), "stockfish has no --build nvidia: default")):
+            code, _, err = self.ask(*POSITION, "--engine", *args)
+            self.assertEqual(code, 1)
+            self.assertIn(said, err)
+
     def test_how_likely_a_move_is_at_several_ratings(self):
         out = self.people("--elo", "700,1500", "--moves", "d4,a4")
         self.assertEqual(re.findall(r"^Rated (\d+):$", out, re.M), ["700", "1500"])
