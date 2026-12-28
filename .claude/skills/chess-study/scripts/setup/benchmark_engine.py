@@ -57,8 +57,7 @@ Notes:
                at most half of the memory left free after the engines themselves; a note says
                when that made it smaller.
   --threads, --workers, --hash and --verify-hash override all this.
-- Worth it on a computer used again and again: offer it to the user once. Never run it on a
-  temporary machine. Run nothing else meanwhile.
+- Run nothing else meanwhile.
 - --show is to know what a larger network or many positions would cost here, not which plays better.
 - Nodes per second compare the settings of one engine, not two engines or two networks: each
   counts differently, and a larger network sees fewer but judges each better.
@@ -383,8 +382,10 @@ def measured(kind: str, data: dict) -> dict | None:
 
 
 def show(data: dict) -> None:
-    missing = []
-    for kind in configurations():
+    missing, kinds = [], configurations()
+    if not kinds:
+        print("No engine is installed here, so there is nothing to measure (install_engine.py --list).")
+    for kind in kinds:
         entry = measured(kind, data)
         if not entry or "many" not in entry:
             missing.append(base(kind) + label(kind))

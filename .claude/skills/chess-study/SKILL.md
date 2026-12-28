@@ -13,24 +13,16 @@ The tools keep their files in two folders under the current working directory: `
 
 Position-based tools (`eval_position`, `inspect_position`, `links`, `tablebase`, `explorer`, `render_board`) share the same way of choosing a position: `--fen FEN`, or a PGN file plus `--at` (`start`, `end`, `12w` / `12.` = after White's 12th move, `12b` / `12...` = after Black's 12th, or a ply number). `--line "Qh5 g6"` plays moves from there first, to look at a hypothetical position; `pass` in a line passes the turn, which shows what the opponent threatens (`eval_position.py --at 21w --line pass`).
 
-## Coaching: `coach/`
+## Guides
 
-When the user wants to learn rather than just see (review a game of theirs, "what did I do wrong", "why is this move bad", patterns across their games, opening or opponent prep), read `coach/COACH.md` and follow it. It covers working out whose moves to focus on (or asking), choosing between full explanations and pointers to explore (or asking), pitching explanations to the user's level, picking and explaining key moments, links for every move discussed, naming themes and the Lichess puzzles that train them, and recording lessons and how often they're missed.
+This file is for every session. These are for particular ones: when one applies, read it and follow it.
+
+- **`SETUP.md`**, setting up for the first time: when the user wants to set up, install or change something, or when there is no `data/` folder here yet and they will use this computer again. On a temporary machine, such as a chat app's, leave it: install only the engine that the question needs, after asking. If you can't tell which one you are on, ask.
+- **`COACH.md`**, coaching: when the user wants to learn rather than just see (review a game of theirs, "what did I do wrong", "why is this move bad", patterns across their games, opening or opponent prep). It covers working out whose moves to focus on (or asking), choosing between full explanations and pointers to explore (or asking), pitching explanations to the user's level, picking and explaining key moments, links for every move discussed, naming themes and the Lichess puzzles that train them, and recording lessons and how often they're missed.
 
 ## Network access
 
-The tools talk to these domains. Sandboxes such as Claude's code execution only reach domains the user has allowed, so a feature can fail just because its domain isn't on the list:
-
-| Feature | Domains |
-|---|---|
-| Lichess games, studies, broadcasts, players, histories, server analysis, cloud evals | `lichess.org` |
-| Opening explorer | `explorer.lichess.org` |
-| Endgame tablebase, and downloading endgame tables (optional) | `tablebase.lichess.org` |
-| Chess.com games, players, histories | `www.chess.com`, `api.chess.com` |
-| Installing the `stockfish` engine | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
-| Installing the `maia3` engine | `github.com`, `codeload.github.com`, `huggingface.co`, `us.aws.cdn.hf.co`, `download.pytorch.org`, `pypi.org`, `files.pythonhosted.org` |
-| Installing the `lc0` engine | `api.github.com`, `github.com`, `release-assets.githubusercontent.com`, `storage.lczero.org`, `raw.githubusercontent.com` |
-| Installing python-chess, if missing | `pypi.org`, `files.pythonhosted.org` |
+Sandboxes such as Claude's code execution only reach domains the user has allowed, so a feature can fail just because its domain isn't on the list.
 
 - When a tool fails with a network error or a "blocked" message (they mention `check_network.py`), run `python scripts/setup/check_network.py`. It probes every domain and prints which features are blocked and the exact domains to allow. `--only explorer,tablebase` checks just some features. In a sandboxed environment, running it once at the start of a session avoids surprises.
 - Then tell the user which domains to add and what each one unlocks, and that they're added in their environment's network allowlist (in Claude apps, the code execution settings). Ask them to tell you when it's done, and re-run the check.
@@ -41,11 +33,11 @@ The tools talk to these domains. Sandboxes such as Claude's code execution only 
 1. Fetch it into its folder: `fetch_game.py --into data/games <link>`.
    - **Lichess game without server analysis** (`meta.json` has `"has_evals": false`): by default, get Lichess's analysis too. Run `lichess_analysis.py <folder> --open --wait --into data/games` in the background, and tell the user that a browser tab is open and they need to click "Request a computer analysis" (Lichess doesn't let API tokens request it). Carry on with the next steps meanwhile. When it finishes, `source.pgn` has Lichess's evals; use them as a second opinion next to the local engine. Skip this if the user says not to bother.
    - Chess.com games: no Lichess analysis unless the user explicitly asks to import the game.
-2. If `install_syzygy.py --status` says `missing`, ask the user whether to download the endgame tables first (see `install_syzygy.py`). Then run `analyze_game.py` on `source.pgn` (`--side me` if it's the user's game) with `--verify` and the engine you choose (usually `--engine stockfish`, so that its marks compare with Lichess's), in the background (it takes a few minutes), and save the annotated PGN and JSON in `data/games/<id>/engine/`. Judge moves by the verified report.
-3. The flagged moves are where to start, not the full list: go through the game yourself too. For each critical moment, find out *why* before saying anything. Look at the position and form your own explanation first, then test it (`coach/COACH.md`, "Think first, then check"): `inspect_position.py` for the facts, `eval_position.py` for the candidate moves and lines you want to talk about, `explorer.py --deviation` for the opening, and `tablebase.py` for endgames with 8 or fewer pieces. When no short tactic explains a moment, don't stop at "it's a long engine line": decide whether it is positional or engine-deep, and for a positional one work out the plan (`coach/COACH.md`, "Positional moments").
+2. Run `analyze_game.py` on `source.pgn` (`--side me` if it's the user's game) with `--verify` and the engine you choose (usually `--engine stockfish`, so that its marks compare with Lichess's), in the background (it takes a few minutes), and save the annotated PGN and JSON in `data/games/<id>/engine/`. Judge moves by the verified report.
+3. The flagged moves are where to start, not the full list: go through the game yourself too. For each critical moment, find out *why* before saying anything. Look at the position and form your own explanation first, then test it (`COACH.md`, "Think first, then check"): `inspect_position.py` for the facts, `eval_position.py` for the candidate moves and lines you want to talk about, `explorer.py --deviation` for the opening, and `tablebase.py` for endgames with 8 or fewer pieces. When no short tactic explains a moment, don't stop at "it's a long engine line": decide whether it is positional or engine-deep, and for a positional one work out the plan (`COACH.md`, "Positional moments").
 4. Show the moments with `render_board.py` (an HTML sheet for the user, PNGs for yourself). When you mention a move in text, add its links from `links.py`.
 
-For a review aimed at the user's improvement, follow `coach/COACH.md` instead of stopping here.
+For a review aimed at the user's improvement, follow `COACH.md` instead of stopping here.
 
 Never state an evaluation, a best move, or a tactic you have not checked with these tools. Engine output says *what*; working out *why* is your job, and the tools check it. **No tool here looks for tactics or plans.** If you haven't looked, nobody has.
 
@@ -71,7 +63,7 @@ Correct a note when the discussion changes it. Leave out the answer to an exerci
   ```
   Everything about those accounts (ratings, game history) lives in `data/players/`, like any other player's. `fetch_user.py <accounts> --set-me` writes it. Never guess a username; ask for it. Tools use the accounts to tell which side the user played (`--side me`, `--me`) and to show the user's games from their side.
 - **`data/knowledge/machine.json`** (optional) holds what `benchmark_engine.py` measured on this computer. The engine tools read it by themselves; don't edit it by hand.
-- **Markdown files for everything else**, one topic per file: `lessons.md` (rules for the board drawn from reviewed games, each with the games where it was missed or applied; a lesson missed in several games is a weakness; format in `coach/COACH.md`; edit it with `lessons.py`), `strengths.md`, `preferences.md` (how they like to be coached and to work: style, format, language; never what they struggle with or are good at, which goes in `lessons.md` and `strengths.md`).
+- **Markdown files for everything else**, one topic per file: `lessons.md` (rules for the board drawn from reviewed games, each with the games where it was missed or applied; a lesson missed in several games is a weakness; format in `COACH.md`; edit it with `lessons.py`), `strengths.md`, `preferences.md` (what they want from this, and how they like to be coached and to work: style, format, language; never what they struggle with or are good at, which goes in `lessons.md` and `strengths.md`).
 - Keep entries short and dated. Correct or remove facts that turn out to be wrong rather than piling up contradictions.
 - Record what the user says about themselves in their own terms. Don't add degree or ranking they didn't give ("the most", "especially", "often").
 
@@ -119,9 +111,9 @@ Engine:
 The tools that use an engine have no default one: say which with `--engine`. Choose by what you want to know, and use one, several or none as the moment asks. Their strengths are mainly what their authors or users say, with only small trials of our own:
 - `stockfish` is the strongest, and the one Lichess analyzes with, so the evals can be compared. It's usually the one for the best moves and lines, and for checking a move or a claim before you teach it, also when it comes from one of the rest.
 - `maia3` predicts what players of a given rating would play, with the chance of each move, mistakes included: which mistakes are normal at the user's level, or an opponent for them. It doesn't look ahead, so it isn't for judging moves.
-- `lc0` (Leela) learned by playing itself, and is known for positional play and long-term plans. For the user who prefers it, or as a second opinion, but don't count on it for plans that Stockfish misses: on 37 balanced, quiet positions, its move was always among Stockfish's top five (`--multipv 5`). It works without a graphics card, only slower. With an NVIDIA one, on Windows, offer its `nvidia` build.
+- `lc0` (Leela) learned by playing itself, and is known for positional play and long-term plans. For the user who prefers it, or as a second opinion, but don't count on it for plans that Stockfish misses: on 37 balanced, quiet positions, its move was always among Stockfish's top five (`--multipv 5`).
 
-An engine can have several builds and networks installed side by side: `install_engine.py --list` shows them, and every engine tool takes `--build` and `--net` to choose. Without `--build` they use the faster one here, if both were benchmarked, and otherwise `nvidia` for Leela and `cpu` for Maia. Without `--net`, the first installed network in that list. The answer says which. Maia's `nvidia` build is a download of several GB, so offer it only for thousands of positions at once (`eval_many.py`): for one, the CPU answers in about a second or less.
+An engine can have several builds and networks installed side by side: `install_engine.py --list` shows them, and every engine tool takes `--build` and `--net` to choose. Without `--build` they use the faster one here, if both were benchmarked, and otherwise `nvidia` for Leela and `cpu` for Maia. Without `--net`, the first installed network in that list. The answer says which.
 
 **Leela's `nvidia` build uses the graphics card and `stockfish` the CPU, so ask both at the same time**, with two calls in parallel: they hardly slow each other down. Everything else shares the CPU, `--build cpu` included, and two `nvidia` builds would share the card: run those one after the other, or each sees less in the same time.
 
@@ -133,14 +125,14 @@ Position facts, openings and endgames:
 Showing and recording:
 - **`coaching/links.py`**: links to a move in the game, or to a position or line on the analysis board. Use them for every move you mention.
 - **`coaching/render_board.py`**: diagrams: PNG to look at yourself, HTML sheet for the user. Can also show the players, their clocks, the moves so far and an evaluation bar around the board.
-- **`coaching/live_board.py`**: a board in the user's browser that you both control, for going over moves together: positions, side lines, what-ifs (take a piece off, pass), notes, arrows, signs, icons, pauses, a button to say "got it", and their questions. How to pace it: `coach/COACH.md`, "Teaching on the live board". Only when you run on the user's own computer.
-- **`coaching/lessons.py`**: adds games and lessons to `data/knowledge/lessons.md` and keeps its counts. What goes in: `coach/COACH.md`, "Remembering lessons".
+- **`coaching/live_board.py`**: a board in the user's browser that you both control, for going over moves together: positions, side lines, what-ifs (take a piece off, pass), notes, arrows, signs, icons, pauses, a button to say "got it", and their questions. How to pace it: `COACH.md`, "Teaching on the live board". Only when you run on the user's own computer.
+- **`coaching/lessons.py`**: adds games and lessons to `data/knowledge/lessons.md` and keeps its counts. What goes in: `COACH.md`, "Remembering lessons".
 
 Setup, all optional except having an engine:
 - **`setup/install_engine.py`**: installs the engines above. **Never without asking the user, with the size** that `--list` shows. If the one you need isn't there, offer to install it rather than judging a position yourself.
-- **`setup/install_syzygy.py`**: endgame tables for the engines that can read them. **Never download them without asking the user.** Before the first engine use in a session run `--status`; if it says `missing`, ask.
+- **`setup/install_syzygy.py`**: endgame tables for the engines that can read them. **Never without asking the user.**
 - **`setup/lichess_login.py`**: gets a Lichess token by logging in from the browser, for the Lichess opening database and private studies. The user chooses: this, or a token they create and give you.
-- **`setup/benchmark_engine.py`**: measures every engine, build and network here. The engine tools then take their defaults from it by themselves: threads, how many positions at once, the faster build. Without it they use sensible ones. On a computer that is used again and again, offer the user `--missing` after installing an engine, with the time it takes; if they don't want it, `--decline`, and `--show` will say so. Never on a temporary machine, where the results are lost.
+- **`setup/benchmark_engine.py`**: measures every engine, build and network here. The engine tools then take their defaults from it by themselves: threads, how many positions at once, the faster build. Without it they use sensible ones.
 - **`setup/check_network.py`**: which domains are blocked (see "Network access").
 
 ## Reporting problems and contributing

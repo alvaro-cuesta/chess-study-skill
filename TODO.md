@@ -23,9 +23,9 @@
   - Maybe CQLi (cql64.com, a search language for chess games, free), if Python is too slow. That's more likely with the local databases (see "Local game databases") than with my own games
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
 - Render themes: let the player customize the colors etc. of the diagrams, and maybe of the live board
-- Setup helper for initializing the skill and its dependencies the first time. There are separate pieces (the install prompt in the README, the installers, the network check, the Lichess login, the benchmark), but nothing that takes a new player through them
-  - On a persistent environment: offer to download the engines and the recent game history, to run the benchmark, etc., with an estimate of how long each takes. It could also set up the folder for their chess (see "Online persistence")
-  - On an ephemeral one, prefer the bare minimum. It has to know which one it's on (see "Help the skill understand which environment it's running on")
+- `SETUP.md` guides the agent through the first time on a persistent environment (2026-12-28). Still to do:
+  - Try it with a real new player, in an empty folder. So far only an agent playing the first session has, up to the proposal, without installing anything
+  - An ephemeral environment: `SKILL.md` only says to install the bare minimum. Does it need more? It has to know which one it's on (see "Help the skill understand which environment it's running on"). We probably want to only install or setup things as we go in the ephemeral environments, while in a persistent environment we might want to encourage the user to setup large downloads first
 - README: a picture of the live board
 
 ## Multi-environment support
@@ -36,7 +36,7 @@
     - Explore the options before building one. A page (artifact) can hold a board to play on, as ChessDrive's do, but pages can feel awkward
     - A published page can also keep data that Claude reads and writes, and has a button-like way to send something to the Claude Code session that published it (from the docs on 2026-12-26, not tried). So one page could be the shared board everywhere, phone included. To test: does it work in the phone app, how fast does Claude hear a move, and can Claude Chat read the data too?
     - In Claude Chat on the web and the desktop app, Claude can draw inside the conversation, and a click there can send it a message. Not in the phone apps
-- **Help the skill understand which environment it's running on**, persistent or ephemeral, so that it can behave differently. Today `SKILL.md` mentions temporary machines, but never says how to tell
+- **Help the skill understand which environment it's running on**, persistent or ephemeral, so that it can behave differently. Today `SKILL.md` says to ask if it can't tell, but not what to look at
   - Why it matters: on an ephemeral one, my files are lost with the chat (only the README says so, and the coach should offer me a ZIP before I leave), the engines have to be installed again, large downloads and benchmarks are wasted, and the live board can't be opened
   - How, to explore: what the coach can already tell by itself, a tool that reports the signs (a container, a `data/knowledge/` folder from before...), or asking me when it isn't clear. A wrong guess can lose my notes, so it should say what it assumed
 - Other affordances for each place where I may be using the skill, and sometimes several at the same time on the same conversation, so what works in one may not open in another. Then say in `SKILL.md` what to use where. What is known (2026-12-26, from the docs except where it says tried):
@@ -76,9 +76,8 @@ My games, notes and preferences should follow me to other computers and to Claud
 
 - Simplest start: a private git repo only for the study data (`data/`, all in one folder since 2026-12-28), separate from the skill. Claude chat would need something more
 - To explore for Claude chat: a small server of my own that Claude connects to (MCP), as blunderbase has. It could hold the data and the live board, but it has to run on the internet
-- Where should the study data live by default? Today it's whatever folder the agent is started in, so starting in another one means that the coach doesn't find my lessons. The README says to use the same folder each time, but nothing helps with it. To explore:
+- Where should the study data live by default? Today it's whatever folder the agent is started in, so starting in another one means that the coach doesn't find my lessons. `SETUP.md` helps the player choose a folder the first time, but nothing brings them back to it. To explore:
   - A default folder of its own, the same wherever the agent is started. Against: the notes are harder to come across, and an agent in a sandbox may not be allowed to write there
-  - Encouraging the player to set up a folder or a project for their chess, and helping them do it the first time. Against: one more step before the first game
   - For me: should it be the same folder as the skill's development, or not? Together, the coach can fix the skill while we use it (`CLAUDE.md`). Apart, I'd use it as everyone else does, and my data wouldn't sit inside a public repo's folder
 - Choose where the downloads go (engines, networks, endgame tables). Today it's always `.cache/engines/` in the current folder, and it can grow to several GB. Related to where the study data lives (see "Online persistence"), but these files can be downloaded again, so they don't need to follow me or be backed up
   - One folder for the whole computer: the engines would be downloaded once, not once per folder where I use the skill. Against: an agent in a sandbox may not be allowed to write there

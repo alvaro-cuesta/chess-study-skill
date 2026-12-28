@@ -13,12 +13,10 @@ asked about. The engine tools find them through .cache/engines/syzygy/syzygy.jso
 Interrupted downloads resume: files already complete are skipped. Standard library only.
 
 Never download without asking the user: it is a large download, and pointless on a
-short-lived machine. Before the first engine use in a session, run --status:
-  missing                 ask the user whether to download them, saying what they are for
-                          and the size. Yes: run it in the background and carry on
-                          meanwhile (the tools work without them). No: run --decline, which
-                          records it for this machine so nobody asks again.
-  installed or declined   don't ask.
+short-lived machine. It can run in the background: the tools work without the tables. --status:
+  missing     nobody has decided yet
+  installed
+  declined    the user said no (--decline records it for this machine): don't ask again
 
 Examples:
   install_syzygy.py --status       # installed, declined, or not installed
