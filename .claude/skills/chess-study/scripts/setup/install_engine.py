@@ -91,7 +91,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from fetch_game import (DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint, dropped,  # noqa: E402
                         http_get_json)
 from paths import ENGINES as ENGINES_DIR  # noqa: E402
@@ -259,10 +260,10 @@ def missing(kind: str) -> str:
         size = f"{e['mb']} MB to download" + (f", {e['disk']} MB on disk" if "disk" in e else "")
         if options:
             size = f"by default {size}; --list has the size of each build and network"
-        return f"{name} isn't installed. Ask the user first ({size}), then run scripts/install_engine.py {name}{options}"
+        return f"{name} isn't installed. Ask the user first ({size}), then run scripts/setup/install_engine.py {name}{options}"
     here = "; ".join(f"{what}: {', '.join(have[k])}" for what, k in (("builds", "builds"), ("networks", "nets")) if have[k])
     return (f"{name} isn't installed as asked ({here}). Ask the user first (--list has the sizes), then run "
-            f"scripts/install_engine.py {name}{options}")
+            f"scripts/setup/install_engine.py {name}{options}")
 
 
 # --------------------------------------------------------------------------- choosing a file
@@ -659,7 +660,7 @@ def remove(name: str, dest: Path, build: str | None = None, net: str | None = No
 
 
 def maia3_command(python: Path, model: Path, net: str, build: str | None = None) -> list[str]:
-    runner = Path(__file__).resolve().with_name("maia3_uci.py")
+    runner = Path(SCRIPTS, "support", "maia3_uci.py")
     # Not resolve() on the Python: on Linux it would leave the environment, following the link.
     return [os.path.abspath(python), str(runner), "--model", f"maia3-{net}", "--checkpoint-path",
             str(model.resolve()), "--use-uci-history", "--device", "cuda" if build == "nvidia" else "cpu",

@@ -123,7 +123,8 @@ import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict, deque
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from fetch_game import (DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint, dropped,  # noqa: E402
                         http_get_json, lichess_token, proxy_denied, save_into, say_abandoned)
 from fetch_user import PLAYERS_DIR, load_json, my_accounts, parse_user, player_dir, write_json  # noqa: E402

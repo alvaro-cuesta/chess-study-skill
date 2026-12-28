@@ -11,6 +11,7 @@ from unittest import mock
 import chess
 from helpers import TempDirTest, fake_engines, run
 import eval_many
+import install_engine
 import player_games
 
 START = chess.STARTING_FEN
@@ -37,10 +38,14 @@ class EvalMany(TempDirTest):
 
     def ask_maia(self, rows, *args):
         Path("maia3_many.py").write_text(textwrap.dedent(MAIA), encoding="utf-8")
-        popen = subprocess.Popen
-        with mock.patch("eval_many.engine_command", return_value=["python", "maia3_uci.py", "--model", "x"]), \
-                mock.patch("eval_many.subprocess.Popen",
-                           lambda command, **kw: popen([sys.executable, Path(command[1]).name], **kw)):
+        real_popen = subprocess.Popen
+
+        def popen(command, **kw):
+            self.assertTrue(Path(command[1]).is_file(), command[1])
+            return real_popen([sys.executable, Path(command[1]).name], **kw)
+        command = install_engine.maia3_command(Path("python"), Path("x"), "5m")
+        with mock.patch("eval_many.engine_command", return_value=command), \
+                mock.patch("eval_many.subprocess.Popen", popen):
             Path("rows.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
             code, out, err = run(eval_many.main, "rows.jsonl", "--engine", "maia3", *args)
         return code, [json.loads(x) for x in out.splitlines()], err

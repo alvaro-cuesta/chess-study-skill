@@ -12,7 +12,8 @@ from pathlib import Path
 from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parent.parent / ".claude" / "skills" / "chess-study" / "scripts"
-sys.path.insert(0, str(SCRIPTS))
+SUPPORT = SCRIPTS / "support"
+sys.path[:0] = [str(d) for d in SCRIPTS.iterdir()]
 
 
 class TempDirTest(unittest.TestCase):

@@ -66,7 +66,8 @@ from pathlib import Path
 from queue import SimpleQueue
 from typing import Iterator, NamedTuple
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from chesskit import (ChessError, add_engine_choice, configured, engine_settings, fmt_pov, hash_size,  # noqa: E402
                       label, open_engines, win_percent)
 from install_engine import base, engine_command, missing  # noqa: E402
@@ -122,7 +123,7 @@ def ask_maia(kind: str, asked: list[Asked], elos: list[int], batch: int) -> Iter
     command = engine_command(kind)
     if not command:
         raise ChessError(missing(kind))
-    command[1] = str(Path(__file__).resolve().with_name("maia3_many.py"))  # instead of the one that speaks UCI
+    command[1] = str(Path(command[1]).with_name("maia3_many.py"))  # instead of the one that speaks UCI
     with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as log, \
             subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
                              encoding="utf-8") as maia:

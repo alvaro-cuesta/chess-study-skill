@@ -1,6 +1,6 @@
 # Developing the chess-study skill
 
-This repo is the `chess-study` skill (`.claude/skills/chess-study/`): `SKILL.md` is the guide and the index of the tools, `coach/COACH.md` says how to coach, `scripts/` holds the tools, each documented by its `--help`. This file is for changing the skill. To use it, read `SKILL.md`.
+This repo is the `chess-study` skill (`.claude/skills/chess-study/`): `SKILL.md` is the guide and the index of the tools, `coach/COACH.md` says how to coach, `scripts/` holds the tools, in folders by use, each documented by its `--help`, and `scripts/support/` what they share. This file is for changing the skill. To use it, read `SKILL.md`.
 
 Add a learning here when a change teaches something that applies to the next one, and always say **why**: what happened, or what it would cost to do otherwise. Without the reason, nobody can tell when a rule doesn't apply, or when it has stopped being true.
 
@@ -56,6 +56,12 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
   *Why:* a file or a database (SQLite) would be one more copy that can get out of step, and all 6,319 games take 39 s; the user would accept SQLite if it became very slow. Where to draw a line depends on the question. The command exists because getting the rows right is the fiddly part (increments, whose side the evals are on, forced moves), and a mistake there wouldn't show.
 - The user's files go in `data/`, and what the tools can get again in `.cache/`, both at the top of the working folder (the user's choice, 2026-12-28). `.dist/` stays out of both: it belongs to the skill, not to the user. The tools take these paths from `paths.py`, never written by hand.
   *Why:* `data/` can then be backed up, zipped or put in git whole, without several GB of engines or the Lichess token. It used to be six folders, among the skill's own.
+- Scripts go in a folder by what they are used for: `setup/`, `platforms/` (Lichess and Chess.com), `engine/`, `position/`, `coaching/` (what the user sees, and the lessons), and `support/` for what isn't run by hand. None directly in `scripts/`, and no two with the same name (the user's choice, 2026-12-28).
+  *Why:* 26 files in one folder didn't show what each is for, nor which ones aren't tools. They import each other across folders, by name, so each one puts all the folders in `sys.path`.
+- Only the list in `SKILL.md` gives a tool's folder. Everywhere else, its name is enough, except in a command to copy.
+  *Why:* the folder would be repeated in hundreds of places, and would be wrong in all of them after a move.
+- `support/maia3_uci.py` and `support/maia3_many.py` stay, although the tools are for any engine.
+  *Why:* Stockfish and Leela are programs that already say all we ask of them. Maia-3 is a Python package, with an environment of its own, whose program gives the order of the likely moves but not their chances (`maia3_uci.py` adds them), and takes one position at a time (`maia3_many.py` takes hundreds). They are what lets the tools treat it like the others.
 - One place per fact, and no file too small to stand alone.
   *Why:* copies drift apart, and a tiny file is one more thing to remember to open. That is how `themes.md` ended up inside `COACH.md`.
 
@@ -147,8 +153,8 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
   *Why:* they had only run on one Windows machine with python-chess 2. Python 3.10 gets python-chess 1.11, which writes `1...e5` where 2 writes `1... e5`, and three tests failed. macOS is left out for now, so nothing is tested there: its jobs waited over five minutes for a machine (2026-12-23) when the others took about one, and releases wait for every job.
 - `test_docs.py` checks the docs against the tools: scripts, options and sections that they name must exist.
   *Why:* `SKILL.md` promised a `--line` that `render_board.py` didn't have.
-- They live outside the skill's folder, and the tools stay together in `scripts/`.
-  *Why:* everything in the skill's folder is packaged and shipped, and the tools import each other.
+- They live outside the skill's folder.
+  *Why:* everything in it is packaged and shipped.
 
 ## A/B testing a change
 

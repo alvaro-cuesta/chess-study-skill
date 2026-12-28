@@ -116,7 +116,8 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from chesskit import (ChessError, find_node, load_game, move_label, opening_name,  # noqa: E402
                       parse_move, user_color)
 from links import analysis_link, game_meta  # noqa: E402
@@ -129,7 +130,7 @@ import chess.pgn  # noqa: E402
 
 FOLDER = BOARD
 STATE = FOLDER / "state.json"
-WEB = Path(__file__).resolve().parent.parent / "web"
+WEB = Path(__file__).resolve().parents[2] / "web"
 FILES = {"/": ("board.html", "text/html; charset=utf-8"),
          "/icon.svg": ("icon.svg", "image/svg+xml"),
          "/board.css": ("board.css", "text/css; charset=utf-8"),

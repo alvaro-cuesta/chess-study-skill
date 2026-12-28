@@ -24,7 +24,8 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from fetch_game import DROPPED, USER_AGENT, _urlopen, proxy_denied  # noqa: E402
 
 # Domain -> a small URL on it that normally answers (any HTTP answer from the real

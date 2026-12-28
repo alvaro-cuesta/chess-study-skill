@@ -7,7 +7,7 @@ import time
 import unittest
 from unittest import mock
 
-from helpers import FAKE_ENGINE, SCRIPTS, RawServer, TempDirTest, run
+from helpers import FAKE_ENGINE, SUPPORT, RawServer, TempDirTest, run
 import chess
 import chess.engine
 import chesskit
@@ -92,7 +92,7 @@ class EngineServer(TempDirTest):
     def test_a_waiting_tool_says_so(self):
         self.start()
         self.busy()
-        relay = real_popen([sys.executable, str(SCRIPTS / "engine_relay.py"), "e"], text=True,
+        relay = real_popen([sys.executable, str(SUPPORT / "engine_relay.py"), "e"], text=True,
                            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         self.addCleanup(relay.communicate)
         self.addCleanup(relay.kill)

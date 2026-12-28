@@ -35,7 +35,8 @@ import os
 import sys
 import urllib.parse
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from chesskit import ChessError, add_position_args, resolve_position  # noqa: E402
 from fetch_game import FetchError, http_get_json  # noqa: E402
 
