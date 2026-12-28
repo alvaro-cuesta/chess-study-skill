@@ -11,8 +11,9 @@ click on the game page ("Request a computer analysis"). This tool does the rest:
      --open) so the user can request it;
   3. with --wait, polls until the analysis is ready (usually under a minute after
      the click);
-  4. re-downloads the analyzed game into data/games/<id>/source.pgn (with --into), so it
-     carries Lichess's [%eval] comments, and prints the per-side summary (accuracy, ACPL,
+  4. re-downloads the analyzed game into data/games/<id>/ (with --into), so that source.pgn
+     carries Lichess's [%eval] comments and engine/lichess.json its best moves for each
+     mistake (fetch_game.py --help), and prints the per-side summary (accuracy, ACPL,
      inaccuracies, mistakes, blunders).
 
 Only single Lichess games: no studies, broadcasts or Chess.com games (import those into
@@ -91,8 +92,8 @@ def refetch(game_id: str, into: str) -> str:
     class Opts:
         clocks = True
         evals = True
-    cid, pgn, url = fetch(("lichess", "game", game_id), Opts())
-    return save_into(into, cid, pgn.strip(), f"https://lichess.org/{game_id}", url)
+    cid, pgn, url, marks = fetch(("lichess", "game", game_id), Opts())
+    return save_into(into, cid, pgn.strip(), f"https://lichess.org/{game_id}", url, marks=marks)
 
 
 def main(argv: list[str] | None = None) -> int:
