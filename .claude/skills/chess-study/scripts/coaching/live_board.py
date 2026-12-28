@@ -118,8 +118,8 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
-from chesskit import (ChessError, find_node, load_game, move_label, opening_name,  # noqa: E402
-                      parse_move, user_color)
+from chesskit import (ChessError, comments_of, find_node, load_game, move_label, opening_name,  # noqa: E402
+                      parse_move, set_comment, user_color)
 from links import analysis_link, game_meta  # noqa: E402
 from paths import BOARD, GAMES  # noqa: E402
 from render_board import (SIGNS, SYMBOLS, Arrow, clean_comment, ending, glyphs, node_icons,  # noqa: E402
@@ -156,18 +156,6 @@ MAX_TITLE = 60
 
 
 # --------------------------------------------------------------------------- the tree of moves
-
-def comments_of(node: chess.pgn.GameNode) -> str:
-    """The raw comment, with its [%...] commands (python-chess 2 keeps a list, 1 a string)."""
-    return " ".join(node.comments) if hasattr(node, "comments") else node.comment
-
-
-def set_comment(node: chess.pgn.GameNode, comment: str) -> None:
-    if hasattr(node, "comments"):
-        node.comments = [comment] if comment else []
-    else:
-        node.comment = comment
-
 
 def set_signs(node: chess.pgn.GameNode, signs: list) -> None:
     node.nags = (node.nags - set(SIGNS.values())) | {SIGNS[s] for s in signs}

@@ -129,7 +129,7 @@ def game_link(game: chess.pgn.Game | None, ply: int | None, white_bottom: bool =
         return f"https://lichess.org/{m.group(1)}{'' if white_bottom else '/black'}{anchor}"
     if re.match(r"https?://lichess\.org/(study|broadcast)/", site):
         return site.rstrip("/") + anchor
-    m = re.search(r"chess\.com/(?:game/)?(live|daily)/(?:game/)?(\d+)", site + " " + h.get("Link", ""))
+    m = re.search(r"chess\.com/(?:game/)?(live|daily)/(?:game/)?(\d+)\b(?!-)", site + " " + h.get("Link", ""))
     if m:
         return f"https://www.chess.com/game/{m.group(1)}/{m.group(2)}"
     return site if site.startswith("http") else None

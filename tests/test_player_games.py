@@ -468,6 +468,21 @@ class FindPgns(TempDirTest):
         self.assertEqual({i: p.split()[-2] for i, p in found.items()},
                          {"aaaaaaaa": "e4", "bbbbbbbb": "d4", "cccccccc": "c4", "1": "g4"})
 
+    def test_a_chesscom_opponent_who_changed_their_name(self):
+        def text(white, black, moves):
+            return (f'[Event "x"]\n[Site "Chess.com"]\n[White "{white}"]\n[Black "{black}"]\n'
+                    f'[UTCDate "2026.01.02"]\n[UTCTime "10:00:00"]\n\n{moves} *')
+
+        def row(gid, black):
+            return record(gid, "2026-01-02", site="chesscom", white="Me", black=black, file="x.pgn")
+        Path("x.pgn").write_text(text("Me", "OldName", "1. e4") + "\n\n" + text("X", "Y", "1. c4") + "\n")
+        found = player_games.find_pgns(".", [row("1", "NewName")])
+        self.assertIn("1. e4", found["1"])
+        # Daily games can start in the same second: then the name of one player isn't enough.
+        Path("x.pgn").write_text(text("Me", "OldName", "1. e4") + "\n\n" + text("Me", "Z", "1. d4") + "\n")
+        found = player_games.find_pgns(".", [row("1", "NewName"), row("2", "Z")])
+        self.assertEqual(list(found), ["2"])
+
 
 class Records(unittest.TestCase):
     def test_plies_and_clocks_from_a_pgn(self):

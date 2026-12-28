@@ -100,28 +100,39 @@ def material(board: chess.Board) -> dict:
     return out
 
 
+def doubled_pawns(board: chess.Board, color: chess.Color) -> chess.SquareSet:
+    """Its pawns with another of its pawns on the same file."""
+    pawns = board.pieces(chess.PAWN, color)
+    return chess.SquareSet(s for s in pawns if len(pawns & chess.BB_FILES[chess.square_file(s)]) > 1)
+
+
+def isolated_pawns(board: chess.Board, color: chess.Color) -> chess.SquareSet:
+    """Its pawns with none of its pawns on the files next to them."""
+    files = {chess.square_file(s) for s in board.pieces(chess.PAWN, color)}
+    return chess.SquareSet(s for s in board.pieces(chess.PAWN, color)
+                           if not files & {chess.square_file(s) - 1, chess.square_file(s) + 1})
+
+
+def passed_pawns(board: chess.Board, color: chess.Color) -> chess.SquareSet:
+    """Its pawns with no enemy pawn ahead, on their file or the ones next to it."""
+    return chess.SquareSet(
+        s for s in board.pieces(chess.PAWN, color)
+        if not any(abs(chess.square_file(e) - chess.square_file(s)) <= 1
+                   and _behind(not color, chess.square_rank(s), chess.square_rank(e))
+                   for e in board.pieces(chess.PAWN, not color)))
+
+
 def pawn_structure(board: chess.Board) -> dict:
     out = {}
     for c in (chess.WHITE, chess.BLACK):
-        pawns = board.pieces(chess.PAWN, c)
-        enemy = board.pieces(chess.PAWN, not c)
-        files = [chess.square_file(s) for s in pawns]
-        doubled = sorted({SQ(s) for s in pawns if files.count(chess.square_file(s)) > 1})
-        isolated = sorted(SQ(s) for s in pawns
-                          if not any(abs(f - chess.square_file(s)) == 1 for f in files))
-        passed = []
-        for s in pawns:
-            f, r = chess.square_file(s), chess.square_rank(s)
-            ahead = (lambda rr: rr > r) if c == chess.WHITE else (lambda rr: rr < r)
-            if not any(abs(chess.square_file(e) - f) <= 1 and ahead(chess.square_rank(e)) for e in enemy):
-                passed.append(SQ(s))
         islands, prev = 0, -2
-        for f in sorted(set(files)):
+        for f in sorted({chess.square_file(s) for s in board.pieces(chess.PAWN, c)}):
             if f != prev + 1:
                 islands += 1
             prev = f
-        out[COLOR[c].lower()] = {"passed": sorted(passed), "isolated": isolated,
-                                 "doubled": doubled, "islands": islands}
+        out[COLOR[c].lower()] = {"passed": sorted(map(SQ, passed_pawns(board, c))),
+                                 "isolated": sorted(map(SQ, isolated_pawns(board, c))),
+                                 "doubled": sorted(map(SQ, doubled_pawns(board, c))), "islands": islands}
     return out
 
 

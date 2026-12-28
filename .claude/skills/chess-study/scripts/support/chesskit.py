@@ -115,6 +115,18 @@ def line_san(board: chess.Board, moves: list[chess.Move], limit: int | None = No
     return board.variation_san(moves)
 
 
+def comments_of(node: chess.pgn.GameNode) -> str:
+    """The raw comment, with its [%...] commands (python-chess 2 keeps a list, 1 a string)."""
+    return " ".join(node.comments) if hasattr(node, "comments") else node.comment
+
+
+def set_comment(node: chess.pgn.GameNode, comment: str) -> None:
+    if hasattr(node, "comments"):
+        node.comments = [comment] if comment else []
+    else:
+        node.comment = comment
+
+
 # --------------------------------------------------------------------------- positions from CLI
 
 def add_position_args(ap: argparse.ArgumentParser, default_at: str = "end") -> None:
@@ -149,13 +161,15 @@ def resolve_position(opts) -> tuple[chess.Board, chess.pgn.GameNode | None, ches
     return board, node, game
 
 
+def line_tokens(line: str) -> list[str]:
+    """The moves of a line as text, without move numbers: "14... h6, 15. Bxa6" gives ["h6", "Bxa6"]."""
+    return [tok for tok in (re.sub(r"^\d+\.+", "", t) for t in re.split(r"[,\s]+", line)) if tok]
+
+
 def play_line(board: chess.Board, line: str) -> chess.Board:
     """Play a line of moves. "pass" (or "--") passes the turn, to see the opponent's threat."""
     board = board.copy()
-    for tok in re.split(r"[,\s]+", line.strip()):
-        tok = re.sub(r"^\d+\.+", "", tok)
-        if not tok:
-            continue
+    for tok in line_tokens(line):
         if tok in ("--", "pass"):
             if board.is_check():
                 raise ChessError(f"can't pass while in check: {board.fen()}")
