@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Evaluate one position with an engine: top lines, or specific candidate moves. Or see what a
-player of some rating would play in it.
+"""Evaluate one position with an engine: top lines, or specific candidate moves.
+
+Or see what a player of some rating would play in it (--elo).
 
 Use it to check an idea before writing it down: "is 24. Qh5 really winning?",
 "what happens after 18... Ne7 19. Qf3?", "which of these three moves is best?".
@@ -75,13 +76,14 @@ sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other a
 from chesskit import (ChessError, add_engine_args, add_position_args, chosen_engine,  # noqa: E402
                       cloud_eval, engine_limit, engine_name, fmt_pov, label, limit_desc, limit_strength, line_san,
                       open_engine, opening_name, parse_move, resolve_position, win_percent)
-from engines import base  # noqa: E402
+from engines import base, syzygy_status  # noqa: E402
 
 import chess  # noqa: E402
 import chess.engine  # noqa: E402
 
 
 MAIA3_RATINGS = (600, 2600)  # what its authors use: outside, it answers all the same, but it means little
+FEW_PIECES = 7  # where the endgame tables matter: tablebase.py has these positions, the local tables up to 5
 MAIA3_MOVES = 20  # the most moves that Maia-3 gives chances for
 POLICY = re.compile(r"policy ([a-h][1-8][a-h][1-8][qrbn]?) ([\d.]+)$")  # what maia3_uci.py adds for each move
 
@@ -123,6 +125,13 @@ def _limited(engine, board: chess.Board, limit, only: list[chess.Move] | None, o
                        "depth": i.get("depth"), "line": line_san(board, i["pv"], opts.pv_length)}
                       for i in infos if i.get("pv") and "score" in i],
             "plays": board.san(best) if best else None}
+
+
+def note_tables(board: chess.Board) -> None:
+    """In a simple endgame, say what knows more than an engine without the endgame tables."""
+    if chess.popcount(board.occupied) <= FEW_PIECES and syzygy_status() == "missing":
+        print("note: with this few pieces, tablebase.py gives the exact result. The engine doesn't have the "
+              "endgame tables, which would help it here (install_syzygy.py, about 400 MB)", file=sys.stderr)
 
 
 def _game_over(board: chess.Board) -> bool:
@@ -287,6 +296,7 @@ def main(argv: list[str] | None = None) -> int:
         root_moves = moves_of(board, opts.moves) if opts.moves else None
         multipv = len(root_moves) if root_moves else opts.multipv
         multipv = min(multipv, board.legal_moves.count())
+        note_tables(board)
 
         limit = engine_limit(opts)
         engine = open_engine(kind, opts.threads, opts.hash, opts.server, limit.time)

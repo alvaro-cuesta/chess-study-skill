@@ -416,19 +416,9 @@ def limit_strength(engine: chess.engine.SimpleEngine, kind: str, elo: int) -> st
     raise ChessError(f"{engines.base(kind)} only plays at full strength: --elo doesn't apply")
 
 
-_syzygy_noted = False
-
-
 def syzygy_path() -> str | None:
-    """The local Syzygy tables, if installed (install_syzygy.py). When they
-    are missing and the user hasn't declined them on this machine, say so once."""
-    global _syzygy_noted
-    path = engines.find_syzygy()
-    if not path and not _syzygy_noted and engines.syzygy_status() == "missing":
-        print("note: the engine has no endgame tablebases; ask the user whether to download them "
-              "(scripts/setup/install_syzygy.py, about 400 MB) or record a no (--decline)", file=sys.stderr)
-        _syzygy_noted = True
-    return path
+    """The local Syzygy tables, if installed (install_syzygy.py)."""
+    return engines.find_syzygy()
 
 
 def open_engines(kind: str, n: int, threads: int | None, hash_mb: int | None) -> list[chess.engine.SimpleEngine]:
