@@ -46,14 +46,16 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
 - How to coach anyone: `COACH.md`.
 - How to change the skill: this file. `CLAUDE.md` only has what is needed while using it.
   *Why:* `CLAUDE.md` is loaded in every session here, coaching ones included, and an `@DEVELOPING.md` import in it would be too.
-- `knowledge/preferences.md`: only how this user likes to be coached.
-  *Why:* `knowledge/` isn't in git or in the packaged skill, so a general rule put there is lost to everyone else. It happened with "don't link lines with a skipped move" and "coach in the chat".
-- What the user struggles with: `knowledge/lessons.md`, in their words, without adding "most" or "especially".
+- `data/knowledge/preferences.md`: only how this user likes to be coached.
+  *Why:* `data/knowledge/` isn't in git or in the packaged skill, so a general rule put there is lost to everyone else. It happened with "don't link lines with a skipped move" and "coach in the chat".
+- What the user struggles with: `data/knowledge/lessons.md`, in their words, without adding "most" or "especially".
   *Why:* a struggle is something to learn, not a preference about how to be taught. The user rejected those words because they struggle in several ways: they were a guess written down as a fact.
 - Game history: the PGN files are the source, and statistics are calculated from them each time. No database.
   *Why:* a copy can get out of step with the files, and it would save only seconds: replaying all 5,509 games takes about 5 s (2026-12-23). If that gets too slow, add a cache that can be deleted and rebuilds itself when the PGNs change. Engine analysis is the exception: at half a minute per game, its results are saved in the game's folder.
 - `player_games.py moves` prints its rows and saves nothing, and only gives the facts: no "blunder" or "endgame" labels, and no ready-made questions (2026-12-28).
   *Why:* a file or a database (SQLite) would be one more copy that can get out of step, and all 6,319 games take 39 s; the user would accept SQLite if it became very slow. Where to draw a line depends on the question. The command exists because getting the rows right is the fiddly part (increments, whose side the evals are on, forced moves), and a mistake there wouldn't show.
+- The user's files go in `data/`, and what the tools can get again in `.cache/`, both at the top of the working folder (the user's choice, 2026-12-28). `.dist/` stays out of both: it belongs to the skill, not to the user. The tools take these paths from `paths.py`, never written by hand.
+  *Why:* `data/` can then be backed up, zipped or put in git whole, without several GB of engines or the Lichess token. It used to be six folders, among the skill's own.
 - One place per fact, and no file too small to stand alone.
   *Why:* copies drift apart, and a tiny file is one more thing to remember to open. That is how `themes.md` ended up inside `COACH.md`.
 
@@ -97,7 +99,7 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
   *Why:* given the same time on a GTX 1060, the larger ones did no better. On the 37 balanced positions above (4 s), the mean loss by Stockfish's judgment was 0.28, 0.27 and 0.19 win% points for small, medium and large. On 60 positions where a player had gone wrong (1 s), they found a good move in 57, 57 and 56, small on the CPU in 53, and Stockfish with only 100,000 positions in 57. A faster card or longer searches could change that.
 - **The tools take their defaults from the benchmark by themselves, in the same way for every engine** (2026-12-28): threads, how many copies or how large a batch, and which build when `--build` doesn't say. Of the settings within 5% of the fastest, the benchmark keeps the smallest, because so little can be chance. Without a benchmark, the defaults are Stockfish's own advice, `nvidia` for Leela and `cpu` for Maia-3.
   *Why:* the user asked for both. A rule in `SKILL.md` to read the results first would cost context and could be forgotten. And what we measure on one computer isn't true on another: these settings were first written into the code from tests on a GTX 1060.
-- **All the results stay in `knowledge/machine.json`**, the chosen settings next to what was measured. `--show` is the version to read.
+- **All the results stay in `data/knowledge/machine.json`**, the chosen settings next to what was measured. `--show` is the version to read.
   *Why:* the user wondered whether to have a folder with the results and only the defaults in this file. The defaults come from the results, so it would be two files to keep in step.
 - **Maia-3's `nvidia` build is an option, for thousands of positions at once** (2026-12-28; the user asked for it). For a single question it's slower to start and saves less than a second.
   *Why not more:* it is a download of 2.6 GB (4.4 GB on disk) for a GTX 10 card on Windows, against 180 MB. For other cards and for Linux, PyTorch comes in many packages, and the total isn't measured.
@@ -136,7 +138,7 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
 - **Every fix and every new feature comes with a test, in the same commit.** For a fix, see the test fail before the fix. Don't commit with a failing one.
   *Why:* on 2026-12-23 a review found 15 bugs in tools that had been used for days, all in cases nobody had run: a game that ends in mate, a connection that drops, a new user. Writing tests for the rest found three more, one of them `--since 2026-1-1` quietly dropping 770 of 812 games.
 - No real engine, network or user files: `helpers.py` has stand-ins for the engines (`fake_engine.py`) and for a web server, and `TempDirTest` runs each test in an empty folder.
-  *Why:* the tests must be quick and give the same result anywhere, and `games/` and `knowledge/` can't be recovered if a test overwrites them.
+  *Why:* the tests must be quick and give the same result anywhere, and `data/games/` and `data/knowledge/` can't be recovered if a test overwrites them.
 - No test opens a browser, so after changing `web/`, try the page in one: drag a piece, draw an arrow, ask, and make the window narrow.
   *Why:* every server test passed while the user's arrows vanished after each question (Chessground forgets them when it's given a position). Only a screenshot showed it.
 - They don't replace trying the change for real, on the case that failed.
@@ -155,7 +157,7 @@ To find out whether a tool or a piece of documentation earns its place, give two
 
 - Same prompt, positions and engine limits; also bar other tools that give the same information. *Why:* otherwise the result can't be put down to the thing under test.
 - Use tasks with an answer key, such as Lichess puzzles (they come with solutions and themes), plus a few positions from real games. *Why:* the key keeps the grading honest; the real positions show whether it matters in actual use.
-- Hide the key, and forbid saved reviews, the web and other files. *Why:* the reviews in `games/` contain the answers.
+- Hide the key, and forbid saved reviews, the web and other files. *Why:* the reviews in `data/games/` contain the answers.
 - Decide beforehand what result would change your mind. *Why:* afterward, any small difference can be made to support what you already thought.
 - Grade blind: shuffle, judge, then reveal who wrote which. *Why:* you already have an opinion about which should win.
 - Ask each agent what misled it. *Why:* scores don't show it. The agent using `motifs.py` reported that it called a plain queen trade a fork.
@@ -173,7 +175,7 @@ To find out whether a tool or a piece of documentation earns its place, give two
 ## Practical
 
 - Run the tools from the repo root.
-  *Why:* they use `games/`, `knowledge/`, `players/` and `.engines/` relative to the current folder. None of these is in git, so what is lost there can't be recovered.
+  *Why:* they use `data/` and `.cache/` relative to the current folder. Neither is in git, so what is lost in `data/` can't be recovered.
 - Linux line endings (LF) everywhere. `.gitattributes` sets it for git; in Python, write with `newline="\n"`.
   *Why:* on Windows, Python writes CRLF by default, and git hides it by converting on commit. Seven files had drifted to CRLF in the working copy, and multi-line edits written with LF then failed to match in them.
 - Soft wrapping in Markdown files: don't break lines inside a paragraph or a list item. Only a *Why:* starts its own line.

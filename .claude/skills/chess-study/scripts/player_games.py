@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A player's game history: download it, summarize it, list games, pull games out to study.
 
-Everything lives in players/<site>-<username>/ (shared with fetch_user.py):
+Everything lives in data/players/<site>-<username>/ (shared with fetch_user.py):
   profile.json         account info and ratings (fetch_user.py)
   history.json         sync state: last game seen, games still being played, when, how many
   games.jsonl          one line per game: date, speed, color, opponent, ratings, result,
@@ -28,11 +28,11 @@ Subcommands (each has its own --help):
            on the moves that matter?"). About 40 s for 6,300 games. With --positions, each row
            also has the position, to ask an engine about many of them (eval_many.py)
   list     matching games, newest first, with links and study ids
-  extract  copy games from the history into games/<id>/, without a download, oriented to
+  extract  copy games from the history into data/games/<id>/, without a download, oriented to
            that player's side (the user's, if they played it). To study a game, extract it, then analyze it there.
 
 Players are lichess:<name>, chesscom:<name>, a profile URL, or --me (the user's
-own accounts from knowledge/profile.json).
+own accounts from data/knowledge/profile.json).
 
 Examples:
   player_games.py sync --me
@@ -43,7 +43,7 @@ Examples:
   player_games.py moves --me --time-control 5+3 | python YOUR_SCRIPT  # ask them something
   player_games.py list --me --result loss --how outoftime --limit 10
   player_games.py list lichess:MyName --opening "Sicilian" --color black
-  player_games.py extract lichess-game-abcd1234 chesscom-live-123456789012 --into games
+  player_games.py extract lichess-game-abcd1234 chesscom-live-123456789012 --into data/games
 
 Filters (stats, moves, list): --since/--until YYYY-MM-DD, --speed, --time-control (minutes+increment,
 e.g. 3+2,5+3), --color, --result win|loss|draw, --how (mate, resign, outoftime, abandoned, agreed, repetition,
@@ -126,7 +126,8 @@ from collections import Counter, defaultdict, deque
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fetch_game import (DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint, dropped,  # noqa: E402
                         http_get_json, lichess_token, proxy_denied, save_into, say_abandoned)
-from fetch_user import load_json, my_accounts, parse_user, player_dir, write_json  # noqa: E402
+from fetch_user import PLAYERS_DIR, load_json, my_accounts, parse_user, player_dir, write_json  # noqa: E402
+from paths import GAMES  # noqa: E402
 
 DRAW_CODES = {"agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"}
 CHESSCOM_LOSS = {"checkmated": "mate", "resigned": "resign", "timeout": "outoftime",
@@ -862,7 +863,7 @@ def list_games(rows: list[dict], limit: int) -> None:
 # --------------------------------------------------------------------------- extract
 
 def extract(ids: list[str], root: str, into: str) -> int:
-    """Copy games from any player's history into games/<id>/ (no network)."""
+    """Copy games from any player's history into data/games/<id>/ (no network)."""
     wanted = set(ids)
     failures = 0
     # The user's own histories first: a game against another player with a history here is in
@@ -900,7 +901,7 @@ def resolve_players(o) -> list[tuple[str, str]]:
     if getattr(o, "me", False):
         targets += list(my_accounts().items())
         if not targets:
-            raise FetchError("no accounts in knowledge/profile.json (see fetch_user.py --set-me)")
+            raise FetchError("no accounts in data/knowledge/profile.json (see fetch_user.py --set-me)")
     for raw in getattr(o, "players", []) or []:
         targets.append(parse_user(raw))
     if not targets:
@@ -937,15 +938,15 @@ def main(argv: list[str] | None = None) -> int:
     add_filters(p)
     p.add_argument("--limit", type=int, default=20)
     p.add_argument("--json", action="store_true", help="print the index records as JSON")
-    p = sub.add_parser("extract", help="copy games from the history into games/<id>/")
+    p = sub.add_parser("extract", help="copy games from the history into data/games/<id>/")
     p.add_argument("ids", nargs="+", help="study ids (lichess-game-X, chesscom-live-N) or site game ids")
-    p.add_argument("--into", default="games")
+    p.add_argument("--into", default=str(GAMES))
     sys.stdout.reconfigure(encoding="utf-8")  # before parsing: --help prints there too
     o = ap.parse_args(argv)
 
     try:
         if o.cmd == "extract":
-            return extract(o.ids, "players", o.into)
+            return extract(o.ids, PLAYERS_DIR, o.into)
         if o.cmd == "moves" and not importlib.util.find_spec("chess"):
             raise FetchError("moves needs python-chess: python -m pip install --user chess")
         targets = resolve_players(o)

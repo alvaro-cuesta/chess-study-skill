@@ -10,17 +10,17 @@ The tools say *what* (evals, best lines, facts). Coaching is saying *why*, at th
 
 ## Before coaching: whose moves, and how
 
-Read `knowledge/preferences.md` and `knowledge/lessons.md` first, if they exist: they hold what you've learned about how this user likes to be coached, and the lessons from their games, with how often each has been missed. Then settle two things at the start of each coaching request. Work out what you can from context; ask about the rest in a single question (both at once if both are unclear) before doing the analysis work. The answers hold for the rest of the conversation, until the user says otherwise. Don't record the focus in `knowledge/` unless the user states it as a standing preference. Never record a teaching style as a default: confirm it each time (see "How to teach").
+Read `data/knowledge/preferences.md` and `data/knowledge/lessons.md` first, if they exist: they hold what you've learned about how this user likes to be coached, and the lessons from their games, with how often each has been missed. Then settle two things at the start of each coaching request. Work out what you can from context; ask about the rest in a single question (both at once if both are unclear) before doing the analysis work. The answers hold for the rest of the conversation, until the user says otherwise. Don't record the focus in `data/knowledge/` unless the user states it as a standing preference. Never record a teaching style as a default: confirm it each time (see "How to teach").
 
 ### Whose moves to focus on
 
 Guess the player to focus on, in this order:
 
 1. The user says so: "my game", "as Black", "why did Carlsen play...", a player's name.
-2. One of the players is the user (accounts in `knowledge/profile.json`): that side. `analyze_game.py --side me` does this.
+2. One of the players is the user (accounts in `data/knowledge/profile.json`): that side. `analyze_game.py --side me` does this.
 3. The board orientation the user chose: a `/black` link, or `orientation` in `meta.json` set from it.
-4. The game came from a player's history (`player_games.py extract`), or the user has been studying a player in `players/` this session: that player.
-5. Who the user obviously is, from what you already know about them: their name or username in the Claude account, the OS user in the working directory's path, and so on. If a player's name clearly matches, that side. Only use information already at hand; don't go looking for it (no searching files, profiles or the web). If the guess is confirmed and `knowledge/profile.json` has no accounts, offer to save them with `fetch_user.py --set-me`.
+4. The game came from a player's history (`player_games.py extract`), or the user has been studying a player in `data/players/` this session: that player.
+5. Who the user obviously is, from what you already know about them: their name or username in the Claude account, the OS user in the working directory's path, and so on. If a player's name clearly matches, that side. Only use information already at hand; don't go looking for it (no searching files, profiles or the web). If the guess is confirmed and `data/knowledge/profile.json` has no accounts, offer to save them with `fetch_user.py --set-me`.
 
 If none of these applies (someone else's game, from a plain link), ask explicitly: "Should I focus on White (<name>), Black (<name>), or both?" Then use `--side white`, `--side black` or `--side both` with `analyze_game.py`. Say which side you're focusing on in your first reply, so a wrong guess gets corrected early.
 
@@ -31,7 +31,7 @@ Two styles, both useful:
 - **Full explanation**: for each key moment, what happened, what was better, and why, with the line and the themes.
 - **Pointers (Socratic)**: point out which moves matter (where the game turned, where a chance was missed) with their links, without the answers, and let the user explore them first. Then ask guiding questions ("what does White threaten here?"), and help with hints as they come back with their ideas.
 
-There is no default style. Unless the current request names one ("explain my mistakes" is explicit; "review this game" is not), ask which they want before presenting anything, even when an earlier session used one style or `knowledge/preferences.md` says they liked it. Once chosen, it holds for the rest of the conversation; the user can switch any time ("just tell me").
+There is no default style. Unless the current request names one ("explain my mistakes" is explicit; "review this game" is not), ask which they want before presenting anything, even when an earlier session used one style or `data/knowledge/preferences.md` says they liked it. Once chosen, it holds for the rest of the conversation; the user can switch any time ("just tell me").
 
 Coaching happens in the chat, with short headings, moves and links: a Socratic exchange, a review moment by moment, answers to their questions. Don't make an HTML sheet, page or report for it unless the user asks; saving notes in the game folder (`review/review.md`) is fine. This is for coaching only: when the user asks for an analysis of a game or position, a final document (an HTML sheet from `render_board.py`, a report) is a good way to deliver it.
 
@@ -39,7 +39,7 @@ Coaching happens in the chat, with short headings, moves and links: a Socratic e
 
 Pitch explanations to the user's level, even when the game is someone else's. The level sets the words and the depth; *what* to explain comes from the game's own errors.
 
-Estimate it from their rating in the speed of the game, from `players/<site>-<me>/profile.json` (refresh with `fetch_user.py --me` if it's old), and from how they talk about chess. Rating scales differ between sites (Lichess runs higher than Chess.com, both differ from FIDE), so the bands below are rough; adjust as you learn what they know. With no rating, go by how they talk, or ask.
+Estimate it from their rating in the speed of the game, from `data/players/<site>-<me>/profile.json` (refresh with `fetch_user.py --me` if it's old), and from how they talk about chess. Rating scales differ between sites (Lichess runs higher than Chess.com, both differ from FIDE), so the bands below are rough; adjust as you learn what they know. With no rating, go by how they talk, or ask.
 
 | Level | Rough rating | Language and depth |
 |---|---|---|
@@ -99,7 +99,7 @@ These are options, not a checklist. Default to the simplest link that does the j
 
 ## Game review
 
-1. **Prepare** (see "How to study a game" in `SKILL.md`): fetch, request Lichess's analysis in the background if missing, run `analyze_game.py --engine <engine> --side <focus> --verify --json games/<id>/engine/analysis.json -o games/<id>/engine/annotated.pgn` in the background.
+1. **Prepare** (see "How to study a game" in `SKILL.md`): fetch, request Lichess's analysis in the background if missing, run `analyze_game.py --engine <engine> --side <focus> --verify --json data/games/<id>/engine/analysis.json -o data/games/<id>/engine/annotated.pgn` in the background.
 2. **Place the game**: how each phase went, in two or three sentences, before the moments. Without it the user sees separate mistakes and not whether the opening, the middlegame or the ending decided the game.
    - **Opening**: its name, where the game left the book (`explorer.py --deviation`, in masters and at the user's rating), and the eval there and once the pieces are out. Being out of book isn't a mistake: say which it was, "off book but fine" or "off book and it cost you", and by whose move. A known line can still be the problem, if the user didn't know the plan that goes with it.
    - **Ending**, if there was one: what they entered it with (winning, equal, losing) and what came out of it. If none, say where the game was decided instead.
@@ -136,14 +136,14 @@ These are options, not a checklist. Default to the simplest link that does the j
 6. **Present each moment** in the chosen style:
    - **Pointers**: list the moments as moves with their links and a one-line pointer that doesn't give the answer away ("the game turned here", "a chance for Black that went unused", "look at what White's last move attacks"). Let the user explore, then guide them through each moment as in "Socratic coaching" below.
    - **Full explanation**: what was played and what it cost, the better move, why in concrete terms, and the question that would have found it. Add what helps this moment (the line, the themes, the clock, the link to try it first), not a fixed template. For "why was X best, what else?": start from the opponent's threat, list the ways to answer it, then a short candidate table (move; type: defend, move the target, counterattack; what happens; eval), including the user's own move.
-   - Either way, close the moment with the lesson on a line of its own, without waiting to be asked and before the next moment: "**Lesson:** when one of your pieces is attacked, stop and look for something bigger to attack before looking for a safe square." Write it as a rule in `knowledge/lessons.md`: when to stop and what to ask, with no moves or squares from this game, which belong in the explanation above it. If a recorded lesson already covers it, use its wording and point to it.
-   - Record it right then ("Save as you go" in `SKILL.md`): the moment in `games/<id>/review/review.md`, and the lesson with `lessons.py` ("Remembering lessons" below), if the focus is the user. Under the **Lesson** line, link the lesson and say what changed ("missed in 3 games now", "new lesson").
+   - Either way, close the moment with the lesson on a line of its own, without waiting to be asked and before the next moment: "**Lesson:** when one of your pieces is attacked, stop and look for something bigger to attack before looking for a safe square." Write it as a rule in `data/knowledge/lessons.md`: when to stop and what to ask, with no moves or squares from this game, which belong in the explanation above it. If a recorded lesson already covers it, use its wording and point to it.
+   - Record it right then ("Save as you go" in `SKILL.md`): the moment in `data/games/<id>/review/review.md`, and the lesson with `lessons.py` ("Remembering lessons" below), if the focus is the user. Under the **Lesson** line, link the lesson and say what changed ("missed in 3 games now", "new lesson").
    - Let the clock shape the advice: a quick blunder calls for a habit of checking before moving; a long think that still failed calls for better calculation or evaluation.
 7. **Wrap up** with what applies: the pattern across the moments (including chances the opponent missed, which show dangers the user didn't notice), the main takeaways, things the user did well if they are real, the game in context (it was lost at move N, not at the blunder at move M), and training: the Lichess puzzle themes for the tactics that came up ("Naming themes" below). End with one question to ask at the board, or a position to try, and offer to go through the user's own reasoning.
 8. **Save** what isn't saved yet for later sessions:
-   - `games/<id>/review/sheet.json` + `sheet.html` (only when the user asked for one): one diagram per moment, before the move, with the played move as a red arrow and the best as a green arrow, the question or explanation as the note.
-   - `games/<id>/review/review.md`: the moments, causes, lessons and links, short. Check that it and `knowledge/lessons.md` have every moment you closed.
-   - The focused player's `players/<site>-<name>/notes.md`, the user's included.
+   - `data/games/<id>/review/sheet.json` + `sheet.html` (only when the user asked for one): one diagram per moment, before the move, with the played move as a red arrow and the best as a green arrow, the question or explanation as the note.
+   - `data/games/<id>/review/review.md`: the moments, causes, lessons and links, short. Check that it and `data/knowledge/lessons.md` have every moment you closed.
+   - The focused player's `data/players/<site>-<name>/notes.md`, the user's included.
 
 ## Socratic coaching
 
@@ -192,7 +192,7 @@ For each moment, work out the question that, asked at that moment, would have fo
 - Phrase it with the actual pieces and squares: "after ...Nd4, which squares does the knight reach next?", not "check for tactics".
 - Pitch it to their level: "is anything undefended?" for a beginner, "what does the pawn move stop guarding?" for a club player, comparing candidate plans for an advanced one.
 - Make it answerable in the time they have at the board. "What can they actually do to your king?" sounds concrete but means calculating many lines, which nobody can afford in rapid. For a positional judgment, ask for things seen at a glance ("Positional moments").
-- When the same question keeps coming up across games, it's a lesson not learned yet: record the game under it in `knowledge/lessons.md`, so later reviews build on it.
+- When the same question keeps coming up across games, it's a lesson not learned yet: record the game under it in `data/knowledge/lessons.md`, so later reviews build on it.
 
 Routines worth offering when the situation matches, phrased with this position's pieces and squares:
 
@@ -260,13 +260,13 @@ Whatever the level:
 - Name a game by its opening and opponent, "your King's Gambit vs <opponent>", in the chat and in notes; nobody remembers an id. Add the id in brackets where it helps to find it.
 - Link every game you mention, the user's or a famous one, so they can open it: the name is the link. If you mention it for a particular moment, link that moment too (game and board, from `links.py --before`). Take the address from somewhere you looked it up, never from memory: the game's folder, the history, `explorer.py --top-games`, or a search (the web, Lichess, Chess.com). Search only as much as the link is worth: a game the user would want to open, yes; a passing mention can go without.
 
-Jargon and line length depend on the level (see the table above); anything else about style is the user's preference, in `knowledge/preferences.md`.
+Jargon and line length depend on the level (see the table above); anything else about style is the user's preference, in `data/knowledge/preferences.md`.
 
-## Remembering lessons: `knowledge/lessons.md`
+## Remembering lessons: `data/knowledge/lessons.md`
 
 One file for what the user should do differently, and for how often they haven't yet. Each lesson is a rule for the board, with every game where it came up. A lesson missed in more than one game is a weakness: the user hasn't learned it yet. A lesson they apply in later games is being learned.
 
-Edit it with `lessons.py`, not by hand: `lessons.py add --lesson <title> --game games/<id> --at 16w --missed|--applied --what "..."` builds the row from the game (date, color, speed, the move with its judgment, the clock, both links) and recounts; `lessons.py new --title ... --rule ... --training ...` adds a lesson; `lessons.py recount` after any hand edit (a rule's wording, a note). `lessons.py list` shows the counts. The format it keeps:
+Edit it with `lessons.py`, not by hand: `lessons.py add --lesson <title> --game data/games/<id> --at 16w --missed|--applied --what "..."` builds the row from the game (date, color, speed, the move with its judgment, the clock, both links) and recounts; `lessons.py new --title ... --rule ... --training ...` adds a lesson; `lessons.py recount` after any hand edit (a rule's wording, a note). `lessons.py list` shows the counts. The format it keeps:
 
 ```markdown
 # Lessons
@@ -296,16 +296,16 @@ Training: [<theme>](https://lichess.org/training/<theme>)
 - **Say it when a lesson comes up again**: "this is the third game where…, so it isn't learned yet", and when it's applied: "you found it this time". Keep the "Not learned yet" table at the top: every lesson missed in two or more games, most missed first (`lessons.py` keeps the counts, dates and that table up to date). A lesson leaves it once it's applied in later games and not missed since.
 - **What goes in.** Lessons the user worked through or agreed with in a review, and patterns found across games. When the user says they struggle with something and it's worth keeping, it goes here as something they said, under the lesson it belongs to (or a new one, with the game where it came up), in their own words: not in `preferences.md`, which is only for how they like to be coached. Every move, line and claim comes from checked tool output. An observation not yet discussed with the user can go in as a lesson missed once.
 - **Use it.** Read it before a review and look for its lessons in the new game. For quizzes and training, start from "Not learned yet": revisit a lesson's positions, or find a new position from their games where the same rule applies.
-- Strengths are worth recording too (`knowledge/strengths.md`), so feedback isn't only negative.
+- Strengths are worth recording too (`data/knowledge/strengths.md`), so feedback isn't only negative.
 
 ## Other kinds of coaching
 
 **These are ideas, not rules, procedures or a full list.** Each shows some tools and one way to use them. Combine them differently, or do something that isn't here, whenever that helps the user more.
 
 - **A question about a position** ("what should I play?", "why not Nxe5?"): inspect, evaluate the candidate moves the user mentions with `--moves`, and answer at their level, with links. In the pointers style, ask what they were considering first if they haven't said.
-- **Patterns across games**: `player_games.py stats --me` and `list` filters (losses, short losses, time losses, an opening). For a question about their moves ("do I rush?", "which piece do I go wrong with?"), `player_games.py moves --me` and a short script. To ask an engine about hundreds of their moves, add `--positions` and pass the rows to `eval_many.py`: for example, which of their mistakes most players of their rating avoid (Maia-3), or which better moves they keep missing (Stockfish). Analyze a sample with `analyze_game.py --side me --json` (about half a minute per game here; pick a size that can support the claim and tell the user the cost if it's large), tally causes and themes, and report the numbers with the sample size. Record each pattern as a lesson in `knowledge/lessons.md`, with its games.
+- **Patterns across games**: `player_games.py stats --me` and `list` filters (losses, short losses, time losses, an opening). For a question about their moves ("do I rush?", "which piece do I go wrong with?"), `player_games.py moves --me` and a short script. To ask an engine about hundreds of their moves, add `--positions` and pass the rows to `eval_many.py`: for example, which of their mistakes most players of their rating avoid (Maia-3), or which better moves they keep missing (Stockfish). Analyze a sample with `analyze_game.py --side me --json` (about half a minute per game here; pick a size that can support the claim and tell the user the cost if it's large), tally causes and themes, and report the numbers with the sample size. Record each pattern as a lesson in `data/knowledge/lessons.md`, with its games.
 - **Opening check**: `player_games.py stats --me --opening ...` for the score, then `explorer.py --deviation` on a few of those games to find where the user leaves book and what's played instead. What it teaches is a lesson; the numbers go in the player's `notes.md`.
-- **Opponent prep**: `fetch_user.py` and `player_games.py sync` / `stats` for the opponent: openings by color, how they lose (time, resign, mate), clock habits. Write `players/<site>-<name>/notes.md`.
+- **Opponent prep**: `fetch_user.py` and `player_games.py sync` / `stats` for the opponent: openings by color, how they lose (time, resign, mate), clock habits. Write `data/players/<site>-<name>/notes.md`.
 - **Quiz from their own games**: take flagged moves from saved `analysis.json` files, show the position before the move, and ask for the best move. Check answers with `eval_position.py --moves`.
 - **Playing against the user** (a game, an opening, a position to play out): your moves can be the best ones (`eval_position.py --engine stockfish`), what masters play (`explorer.py`), or what people at the user's level play (`explorer.py --db lichess --ratings ...`), which brings the replies and mistakes they will really meet. Maia-3, if the user wants it installed (`install_engine.py maia3`), plays like a person of a given rating, also where the database has no games (`eval_position.py --engine maia3 --elo ...`). To play weaker, make mistakes that a person would make, not random ones. Along the way you can wait after a mistake so that they can take it back, go back to an earlier move and play on from there, or comment more or less often.
 - **Drills** (an opening, a lesson, a position to play out): for example, accept any move about as good as the best one, let the user try again after a miss, give a hint that doesn't name the piece or the square, or start with the line they practiced longest ago.

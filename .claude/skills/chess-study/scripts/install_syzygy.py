@@ -7,9 +7,9 @@ tablebase.py reads them too, for positions with 5 pieces or fewer, offline (it a
 Lichess for more).
 
 Downloads the 3-4-5 piece WDL tables (win/draw/loss, 145 files, about 400 MB) from
-tablebase.lichess.org into .engines/syzygy/ under the current directory; --dtz adds the
+tablebase.lichess.org into .cache/engines/syzygy/ under the current directory; --dtz adds the
 DTZ tables (about 590 MB more), which an engine only uses for the position it is
-asked about. The engine tools find them through .engines/syzygy/syzygy.json.
+asked about. The engine tools find them through .cache/engines/syzygy/syzygy.json.
 Interrupted downloads resume: files already complete are skipped. Standard library only.
 
 Never download without asking the user: it is a large download, and pointless on a
@@ -32,7 +32,7 @@ Notes:
 - stockfish and lc0 read them. maia3 doesn't: it predicts what people play, mistakes included.
 - With stockfish, a proved win or loss shows as +TB / -TB in the tools' evals. lc0 only gives a
   very high or low number: for the exact result, use tablebase.py.
-- .engines/syzygy/ is gitignored.
+- .cache/engines/syzygy/ is gitignored.
 """
 
 from __future__ import annotations
@@ -50,10 +50,11 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fetch_game import DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint, dropped  # noqa: E402
+from paths import ENGINES  # noqa: E402
 
 BASE = "https://tablebase.lichess.org/tables/standard"
 SETS = {"wdl": "3-4-5-wdl", "dtz": "3-4-5-dtz"}
-DEFAULT_DEST = Path(".engines") / "syzygy"
+DEFAULT_DEST = ENGINES / "syzygy"
 TABLES = "3-4-5"  # folder under DEFAULT_DEST holding the table files
 
 

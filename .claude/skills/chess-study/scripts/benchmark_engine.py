@@ -27,7 +27,7 @@ depends on it:
 Of the settings within 5% of the fastest it keeps the smallest: fewest engines, threads or
 positions at once.
 
-Results go to knowledge/machine.json, which chesskit.engine_settings() reads: one entry per
+Results go to data/knowledge/machine.json, which chesskit.engine_settings() reads: one entry per
 engine and configuration, with its version. Tools ignore an entry (and say so) with another
 version or CPU. Takes about 3 minutes for stockfish (--quick: about 1), and 1 to 3 for each
 configuration of the rest: 16 in all for nine of them on a 6-core CPU with a GTX 1060.

@@ -1,11 +1,9 @@
-# Persistent data for the user
-games/
-knowledge/
-players/
-.secrets/
+# Persistent data for the user. The slash matters: the skill has a data/ folder of its own.
+/data/
+
+# What the tools can get again, and the Lichess token
+/.cache/
 
 # Temporary files
 __pycache__/
-.engines/
-.board/
 .dist/

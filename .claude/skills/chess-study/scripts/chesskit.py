@@ -29,6 +29,7 @@ except ImportError:
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fetch_game import lichess_token  # noqa: E402,F401  (re-exported)
 from machine import available_cpus, free_memory_mb  # noqa: E402
+from paths import KNOWLEDGE, PROFILE  # noqa: E402
 
 
 class ChessError(Exception):
@@ -179,11 +180,11 @@ def parse_move(board: chess.Board, tok: str) -> chess.Move:
 
 # --------------------------------------------------------------------------- engine
 
-MACHINE_FILE = Path("knowledge") / "machine.json"
+MACHINE_FILE = KNOWLEDGE / "machine.json"
 
 
 def installed_engine(kind: str) -> dict:
-    """{'name', 'tag', ...} of an installed engine (from .engines/<kind>/engine.json)."""
+    """{'name', 'tag', ...} of an installed engine (from .cache/engines/<kind>/engine.json)."""
     from install_engine import engine_command, installed_info, missing
     if not engine_command(kind):
         raise ChessError(missing(kind))
@@ -580,7 +581,7 @@ def game_accuracy(white_wins: list[float], move_accs: list[float], start_color: 
 
 # --------------------------------------------------------------------------- profile and secrets
 
-def load_profile(path: str = os.path.join("knowledge", "profile.json")) -> dict:
+def load_profile(path: str | Path = PROFILE) -> dict:
     try:
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -588,7 +589,7 @@ def load_profile(path: str = os.path.join("knowledge", "profile.json")) -> dict:
 
 
 def user_color(game: chess.pgn.Game, profile: dict | None = None) -> chess.Color | None:
-    """Which side the user played, from the accounts in knowledge/profile.json."""
+    """Which side the user played, from the accounts in data/knowledge/profile.json."""
     profile = profile if profile is not None else load_profile()
     names = {n.lower() for n in (profile.get("accounts") or {}).values() if n}
     white = game.headers.get("White", "").lower()
@@ -614,7 +615,7 @@ def parse_side(side: str | None, game: chess.pgn.Game | None) -> chess.Color | N
         c = user_color(game)
         if c is None:
             raise ChessError("can't tell which side you played: neither player matches "
-                             "the accounts in knowledge/profile.json")
+                             "the accounts in data/knowledge/profile.json")
         return c
     raise ChessError(f"bad side {side!r}")
 

@@ -84,7 +84,7 @@ A review can be a long conversation, so on a plan with low limits you may run ou
 - **Other apps, or if that doesn't work:** upload the same `.skill` file as a skill. It's a ZIP file: if the app doesn't accept it, change its extension to `.zip`.
 
 The skill then runs on the app's servers, on a temporary machine:
-- **Your files don't carry over to other chats.** Before you leave one, ask for a ZIP file of your `games/`, `knowledge/` and `players/` folders, and upload it at the start of the next. Without it, the skill still works, but it doesn't remember you or your lessons.
+- **Your files don't carry over to other chats.** Before you leave one, ask for a ZIP file of your `data/` folder, and upload it at the start of the next. Without it, the skill still works, but it doesn't remember you or your lessons.
 - **The chess engines are installed again in each chat**, and may be slower than on your computer.
 - **It can only reach the sites that the app allows**, which can depend on your plan. Ask it to check the network access, and it will tell you what is blocked and what won't work.
 
@@ -146,7 +146,7 @@ The agent chooses the engine for each question, and asks you before it downloads
 
 - **Access to Lichess with your account**, to see what players at your level play in an opening. The masters' database works without it. There are two ways, and in a chat app you have to repeat either one in each chat:
   - **Log in:** ask the agent to log in to Lichess. It gives you a link, and you press "Authorize". It never sees your password, and it asks for no permissions unless you want it to read your private studies.
-  - **Use your own token:** [create one](https://lichess.org/account/oauth/token) with no permissions, and give it to the agent or save it in `.secrets/lichess_token` in the folder you study in.
+  - **Use your own token:** [create one](https://lichess.org/account/oauth/token) with no permissions, and give it to the agent or save it in `.cache/secrets/lichess_token` in the folder you study in.
 - **Chrome, Edge or cairosvg**, for diagrams as PNG images. SVG and HTML work without them.
 - **Endgame tables** (about 400 MB), for more exact engine analysis of endgames. The agent asks before downloading them.
 
@@ -154,16 +154,18 @@ The agent chooses the engine for each question, and asks you before it downloads
 
 On your computer, everything is saved in the folder where you start the agent, so use the same one each time. In a chat app, the same folders are on the temporary machine.
 
+`data/` is yours: it's the one to back up or take to another computer. `.cache/` can be deleted, and the agent will download or ask for what it needs again.
+
 | Folder | What's in it |
 |---|---|
-| `games/` | One folder per game: the PGN, engine analysis, diagrams and review |
-| `knowledge/` | What the agent has learned about you: your accounts, lessons, strengths and preferences |
-| `players/` | Profiles and game histories, yours and other players' |
-| `.engines/` | The chess engines and endgame tables you downloaded |
-| `.board/` | The live board's address and log |
-| `.secrets/` | Your Lichess token, if you use one |
+| `data/games/` | One folder per game: the PGN, engine analysis, diagrams and review |
+| `data/knowledge/` | What the agent has learned about you: your accounts, lessons, strengths and preferences |
+| `data/players/` | Profiles and game histories, yours and other players' |
+| `.cache/engines/` | The chess engines and endgame tables you downloaded |
+| `.cache/board/` | The live board's address and log |
+| `.cache/secrets/` | Your Lichess token, if you use one |
 
-You can read and edit the notes: they are Markdown files. This repository's `.gitignore` leaves all these folders out. If you keep your own folder in git, do the same there, above all for `.secrets/`.
+You can read and edit the notes: they are Markdown files. This repository's `.gitignore` leaves both folders out. If you keep your own folder in git, leave `.cache/` out: it has your Lichess token.
 
 ## Reporting problems and contributing
 

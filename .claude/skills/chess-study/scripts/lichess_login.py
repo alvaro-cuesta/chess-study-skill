@@ -2,7 +2,7 @@
 """Log in to Lichess in the browser, so that the user doesn't have to create a token by hand.
 
 It is one of two ways to get the token that some tools need, and the user chooses. The other is
-to create one at https://lichess.org/account/oauth/token and save it in .secrets/lichess_token
+to create one at https://lichess.org/account/oauth/token and save it in .cache/secrets/lichess_token
 (or $LICHESS_TOKEN), pasting it in the chat if they don't mind.
 
 When the user's browser is on this computer:
@@ -23,10 +23,10 @@ When it isn't (a chat app, a container, a remote computer):
 Options for the link:
   --private-studies   also let the skill read their private and unlisted studies (study:read).
                       Without it, the token has no permissions: enough for explorer.py.
-  --replace           needed if there is already a token in .secrets/lichess_token
+  --replace           needed if there is already a token in .cache/secrets/lichess_token
 
 Notes:
-- The token is saved in .secrets/lichess_token, never printed. It lasts a year.
+- The token is saved in .cache/secrets/lichess_token, never printed. It lasts a year.
 - It never opens the browser itself.
 - The user can revoke it at https://lichess.org/account/security.
 """
@@ -54,11 +54,11 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fetch_game import (DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint, dropped,  # noqa: E402
                         proxy_denied)
+from paths import SECRETS, TOKEN  # noqa: E402
 
 LICHESS = "https://lichess.org"
 CLIENT_ID = "chess-study-skill"  # Lichess has no registration: any name works
-TOKEN = Path(".secrets") / "lichess_token"
-PENDING = Path(".secrets") / "lichess_login.json"  # between --no-wait and --finish
+PENDING = SECRETS / "lichess_login.json"  # between --no-wait and --finish
 WAIT = 10 * 60
 
 
@@ -68,6 +68,7 @@ class LoginError(Exception):
 
 def write_private(path: Path, text: str) -> None:
     """Write a file that other users of this computer can't read."""
+    path.parent.parent.mkdir(parents=True, exist_ok=True)
     path.parent.mkdir(mode=0o700, exist_ok=True)
     path.unlink(missing_ok=True)  # an existing file would keep its permissions
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8",

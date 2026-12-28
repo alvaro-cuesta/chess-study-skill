@@ -9,7 +9,7 @@ It runs on this computer, so it needs you to run on the user's computer too: fro
 app's sandbox they can't open it. Use links.py and render_board.py there.
 
 Examples:
-  live_board.py open games/<id>/source.pgn --at 14b     # starts it, or changes what it shows
+  live_board.py open data/games/<id>/source.pgn --at 14b     # starts it, or changes what it shows
   live_board.py open --fen "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1"
   live_board.py open                                    # the starting position
   live_board.py watch                                   # wait for the user (see below)
@@ -44,9 +44,9 @@ lost: the next `watch` or `show` prints it. Without a way to watch, tell the use
 the chat when they want you to look, and run `show`.
 
 What is saved, and where:
-- For a PGN in games/<id>/: games/<id>/board.pgn, or board-2.pgn and so on if there is one
+- For a PGN in data/games/<id>/: data/games/<id>/board.pgn, or board-2.pgn and so on if there is one
   already. The PGN you open is never changed, except a board*.pgn, which is carried on.
-- For another PGN or a position: the folder in games/ that SKILL.md gives it.
+- For another PGN or a position: the folder in data/games/ that SKILL.md gives it.
 - For a what-if (`setup`): what-if.pgn, what-if-2.pgn..., in the same folder.
 - Nothing is saved until something is added. The user's drawings aren't saved, yours are.
 
@@ -92,7 +92,7 @@ Notes:
   exercise, use `open --hide`.
 - The page shows no evals. Check what you say with the engine tools, as always.
 - It only answers on this computer, and only to a page or tool with its key. It stops after 2
-  hours with no page open. State and log: .board/.
+  hours with no page open. State and log: .cache/board/.
 - Standard chess and Chess960 only.
 """
 
@@ -120,13 +120,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chesskit import (ChessError, find_node, load_game, move_label, opening_name,  # noqa: E402
                       parse_move, user_color)
 from links import analysis_link, game_meta  # noqa: E402
+from paths import BOARD, GAMES  # noqa: E402
 from render_board import (SIGNS, SYMBOLS, Arrow, clean_comment, ending, glyphs, node_icons,  # noqa: E402
                           node_signs, node_title, parse_annotation, parse_icon, parse_signs, split_list)
 
 import chess  # noqa: E402
 import chess.pgn  # noqa: E402
 
-FOLDER = Path(".board")
+FOLDER = BOARD
 STATE = FOLDER / "state.json"
 WEB = Path(__file__).resolve().parent.parent / "web"
 FILES = {"/": ("board.html", "text/html; charset=utf-8"),
@@ -319,7 +320,7 @@ def sha(data: str | bytes) -> str:
 
 def save_folder(path: Path | None, text: str | None, fen: str) -> Path:
     """The folder for this material, by the rules in SKILL.md ("Where output goes")."""
-    games = Path("games")
+    games = GAMES
     if path is not None:
         with contextlib.suppress(ValueError):
             inside = path.resolve().relative_to(games.resolve())
@@ -1073,7 +1074,7 @@ def read_state() -> dict | None:
 
 
 def write_state(state: dict) -> None:
-    FOLDER.mkdir(exist_ok=True)
+    FOLDER.mkdir(parents=True, exist_ok=True)
     tmp = STATE.with_suffix(".tmp")
     tmp.write_text(json.dumps(state), encoding="utf-8", newline="\n")
     os.replace(tmp, STATE)
@@ -1113,7 +1114,7 @@ def call(action: str, req: dict | None = None, timeout: float = 20) -> dict:
 
 
 def start_server() -> None:
-    FOLDER.mkdir(exist_ok=True)
+    FOLDER.mkdir(parents=True, exist_ok=True)
     old = read_state()
     if old:
         write_state({**old, "pid": None})

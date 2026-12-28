@@ -14,8 +14,8 @@ and the output says that moves with the same result aren't ranked.
 
 Examples:
   tablebase.py --fen "8/8/8/8/8/4k3/4p3/4K3 w - - 0 1"
-  tablebase.py games/<id>/source.pgn --at 54b
-  tablebase.py games/<id>/source.pgn --at 54b --online    # Lichess, with distance to mate
+  tablebase.py data/games/<id>/source.pgn --at 54b
+  tablebase.py data/games/<id>/source.pgn --at 54b --online    # Lichess, with distance to mate
 
 Notes:
 - With 8 pieces, Lichess only has positions with a pair of opposing pawns and more than one

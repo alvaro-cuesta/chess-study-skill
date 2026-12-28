@@ -22,7 +22,7 @@ PGN = """[White "Ann"]
 class BoardTest(TempDirTest):
     def setUp(self):
         super().setUp()
-        self.game = Path("games/lichess-game-abcd1234/source.pgn")
+        self.game = Path("data/games/lichess-game-abcd1234/source.pgn")
         self.game.parent.mkdir(parents=True)
         self.game.write_text(PGN, encoding="utf-8")
 
@@ -43,7 +43,7 @@ class State(BoardTest):
     def sans(self):
         return [m["san"] for m in self.live.page()["moves"]]
 
-    def saved(self, path="games/lichess-game-abcd1234/board.pgn"):
+    def saved(self, path="data/games/lichess-game-abcd1234/board.pgn"):
         with open(path, encoding="utf-8") as f:
             return chess.pgn.read_game(f)
 
@@ -72,12 +72,12 @@ class State(BoardTest):
         self.live.play({"moves": "Bc4"})
         self.assertEqual(self.game.read_text(encoding="utf-8"), PGN)
         self.assertEqual(self.saved().end().san(), "Bb5")
-        self.assertEqual(self.saved("games/lichess-game-abcd1234/board-2.pgn").end().san(), "Bc4")
+        self.assertEqual(self.saved("data/games/lichess-game-abcd1234/board-2.pgn").end().san(), "Bc4")
 
     def test_a_board_file_is_carried_on(self):
         self.open(at="end")
         self.live.play({"moves": "Bb5"})
-        self.live.load({"path": "games/lichess-game-abcd1234/board.pgn", "at": "end"})
+        self.live.load({"path": "data/games/lichess-game-abcd1234/board.pgn", "at": "end"})
         self.live.play({"moves": "a6"})
         self.assertEqual(self.saved().end().san(), "a6")
         self.assertEqual(len(list(self.game.parent.glob("board*"))), 1)
@@ -90,10 +90,10 @@ class State(BoardTest):
     def test_folders_for_positions_and_other_pgns(self):
         fen = "8/P6k/8/8/8/8/8/K7 w - - 0 1"
         self.live.load({"fen": fen})
-        self.assertRegex(self.live.file.as_posix(), r"^games/position-[0-9a-f]{10}/board\.pgn$")
+        self.assertRegex(self.live.file.as_posix(), r"^data/games/position-[0-9a-f]{10}/board\.pgn$")
         Path("mine.pgn").write_text(PGN, encoding="utf-8")
         self.live.load({"path": "mine.pgn"})
-        self.assertRegex(self.live.file.as_posix(), r"^games/pgn-mine-[0-9a-f]{10}/board\.pgn$")
+        self.assertRegex(self.live.file.as_posix(), r"^data/games/pgn-mine-[0-9a-f]{10}/board\.pgn$")
 
     def test_a_line_with_an_illegal_move_adds_nothing(self):
         self.open(at="end")
@@ -204,7 +204,7 @@ class State(BoardTest):
 
         self.open(at="end")
         check()
-        self.live.load({"path": "games/lichess-game-abcd1234/board.pgn", "at": "2b"})  # and when it's opened again
+        self.live.load({"path": "data/games/lichess-game-abcd1234/board.pgn", "at": "2b"})  # and when it's opened again
         check()
 
     def test_hidden_moves_are_not_sent_to_the_page(self):
@@ -262,7 +262,7 @@ class State(BoardTest):
         self.assertEqual(self.live.tree.path("n8"), "1. e4 pass")
         self.assertEqual(self.live.tree.label("n8"), "1... pass")
         self.assertIn("pass", self.sans())
-        self.live.load({"path": "games/lichess-game-abcd1234/board.pgn"})  # it's kept in the PGN
+        self.live.load({"path": "data/games/lichess-game-abcd1234/board.pgn"})  # it's kept in the PGN
         self.assertIn("pass", self.sans())
         self.live.load({"fen": "4k3/8/8/8/8/8/4r3/4K3 w - - 0 1"})
         with self.assertRaisesRegex(ChessError, "in check"):
@@ -279,7 +279,7 @@ class State(BoardTest):
                          ("What if: Ann – Bob, 2... d6", True, "", []))
         self.live.play({"moves": "Nxh4"})
         self.assertEqual(self.live.current, "x1")
-        self.assertEqual(self.saved("games/lichess-game-abcd1234/what-if.pgn").end().san(), "Nxh4")
+        self.assertEqual(self.saved("data/games/lichess-game-abcd1234/what-if.pgn").end().san(), "Nxh4")
         self.live.setup({"remove": ["e5"]})  # from the changed board, and back is still to the game
         self.assertEqual(self.live.file.name, "what-if-2.pgn")
         with self.assertRaisesRegex(ChessError, "back"):
@@ -335,8 +335,8 @@ class State(BoardTest):
         self.assertEqual(self.live.page()["fen"], chess.STARTING_FEN)
 
     def test_the_board_is_seen_from_the_users_side(self):
-        Path("knowledge").mkdir()
-        Path("knowledge/profile.json").write_text('{"accounts": {"lichess": "bob"}}')
+        Path("data/knowledge").mkdir(parents=True)
+        Path("data/knowledge/profile.json").write_text('{"accounts": {"lichess": "bob"}}')
         self.open()
         self.assertEqual(self.live.orientation, "black")
         (self.game.parent / "meta.json").write_text('{"orientation": "white"}')
@@ -479,7 +479,7 @@ class Served(BoardTest):
         self.assertIn("On the board: n8", self.cli("back"))
         code, _, err = run(live_board.main, "play", "Qh6")
         self.assertEqual((code, "illegal" in err), (1, True))
-        self.assertIn("games/lichess-game-abcd1234/board.pgn", self.cli("close"))
+        self.assertIn("data/games/lichess-game-abcd1234/board.pgn", self.cli("close"))
 
     def test_watch_prints_all_that_the_user_does(self):
         with mock.patch("builtins.print") as out:
@@ -605,7 +605,7 @@ class Process(BoardTest):
                 time.sleep(0.05)
             for _ in range(100):  # the process ends a moment later, and Windows keeps its log until then
                 try:
-                    Path(".board/log.txt").unlink(missing_ok=True)
+                    Path(".cache/board/log.txt").unlink(missing_ok=True)
                     break
                 except PermissionError:
                     time.sleep(0.05)

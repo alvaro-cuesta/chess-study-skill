@@ -38,7 +38,7 @@
     - In Claude Chat on the web and the desktop app, Claude can draw inside the conversation, and a click there can send it a message. Not in the phone apps
 - **Help the skill understand which environment it's running on**, persistent or ephemeral, so that it can behave differently. Today `SKILL.md` mentions temporary machines, but never says how to tell
   - Why it matters: on an ephemeral one, my files are lost with the chat (only the README says so, and the coach should offer me a ZIP before I leave), the engines have to be installed again, large downloads and benchmarks are wasted, and the live board can't be opened
-  - How, to explore: what the coach can already tell by itself, a tool that reports the signs (a container, a `knowledge/` folder from before...), or asking me when it isn't clear. A wrong guess can lose my notes, so it should say what it assumed
+  - How, to explore: what the coach can already tell by itself, a tool that reports the signs (a container, a `data/knowledge/` folder from before...), or asking me when it isn't clear. A wrong guess can lose my notes, so it should say what it assumed
 - Other affordances for each place where I may be using the skill, and sometimes several at the same time on the same conversation, so what works in one may not open in another. Then say in `SKILL.md` what to use where. What is known (2026-12-26, from the docs except where it says tried):
 
   | Place | The skill runs on | Files stay | Showing a picture | Live board |
@@ -59,7 +59,7 @@ Should we reorganize the skill so that the coach reads less, at the start of a s
 - A shorter `COACH.md` (on hold)
   - For: every coaching session reads all of it. In a small test (2026-12-23, 3 games), a shorter draft did as well as the full one
   - Against: a cut can change how it coaches in ways that a small test doesn't show, and what is lost is hard to notice
-- Not reading all of `knowledge/lessons.md`: for example, `lessons.py list` could show each lesson's rule and counts, and the coach would open a lesson's games only when it comes up
+- Not reading all of `data/knowledge/lessons.md`: for example, `lessons.py list` could show each lesson's rule and counts, and the coach would open a lesson's games only when it comes up
   - For: the file grows with every game
   - Against: the games are the examples of each lesson, so with only the rule the coach may not notice when a new game repeats it, and it wouldn't know that it missed something
 - Coaching playbooks (or routines), to explore: for each kind of session, which tools help, some ways to run it and what went wrong when we tried it (some of this already exists in `COACH.md`!). "Other kinds of coaching" in `COACH.md` is already a short version
@@ -74,13 +74,13 @@ Should we reorganize the skill so that the coach reads less, at the start of a s
 
 My games, notes and preferences should follow me to other computers and to Claude chat.
 
-- Simplest start: a private git repo only for the study data, separate from the skill. Claude chat would need something more
+- Simplest start: a private git repo only for the study data (`data/`, all in one folder since 2026-12-28), separate from the skill. Claude chat would need something more
 - To explore for Claude chat: a small server of my own that Claude connects to (MCP), as blunderbase has. It could hold the data and the live board, but it has to run on the internet
 - Where should the study data live by default? Today it's whatever folder the agent is started in, so starting in another one means that the coach doesn't find my lessons. The README says to use the same folder each time, but nothing helps with it. To explore:
   - A default folder of its own, the same wherever the agent is started. Against: the notes are harder to come across, and an agent in a sandbox may not be allowed to write there
   - Encouraging the player to set up a folder or a project for their chess, and helping them do it the first time. Against: one more step before the first game
   - For me: should it be the same folder as the skill's development, or not? Together, the coach can fix the skill while we use it (`CLAUDE.md`). Apart, I'd use it as everyone else does, and my data wouldn't sit inside a public repo's folder
-- Choose where the downloads go (engines, networks, endgame tables). Today it's always `.engines/` in the current folder, and it can grow to several GB. Related to where the study data lives (see "Online persistence"), but these files can be downloaded again, so they don't need to follow me or be backed up
+- Choose where the downloads go (engines, networks, endgame tables). Today it's always `.cache/engines/` in the current folder, and it can grow to several GB. Related to where the study data lives (see "Online persistence"), but these files can be downloaded again, so they don't need to follow me or be backed up
   - One folder for the whole computer: the engines would be downloaded once, not once per folder where I use the skill. Against: an agent in a sandbox may not be allowed to write there
   - A folder per tool, for example only Maia on another drive. `--dest` already installs an engine elsewhere, but then the engine tools don't find it
-  - What works today: replacing `.engines/<engine>` with a link to the other folder (a junction on Windows), as I have with Maia on E: since 2026-12-28. Would explaining that be enough?
+  - What works today: replacing `.cache/engines/<engine>` with a link to the other folder (a junction on Windows), as I have with Maia on E: since 2026-12-28. Would explaining that be enough?

@@ -16,8 +16,8 @@ sys.path.insert(0, str(SCRIPTS))
 
 
 class TempDirTest(unittest.TestCase):
-    """Runs each test in an empty folder: the tools read and write games/, knowledge/,
-    players/ and .engines/ under the current one, and the real ones can't be recovered."""
+    """Runs each test in an empty folder: the tools read and write data/games/, data/knowledge/,
+    data/players/ and .cache/engines/ under the current one, and the real ones can't be recovered."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

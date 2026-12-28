@@ -7,7 +7,9 @@ compatibility: Needs Python 3.10+ and python-chess. Engine analysis needs a ches
 
 # Chess study toolkit
 
-A set of small, composable command-line tools for working with chess games. All scripts live in `scripts/` next to this file and need Python 3.10+. `fetch_game.py`, `fetch_user.py`, `player_games.py`, `lichess_login.py`, `install_engine.py` and `check_network.py` use only the standard library (`player_games.py moves` needs python-chess, and `stats` leaves out the endgames and winning chances without it). The rest need python-chess (`python -m pip install --user chess`), and the engine tools need a chess engine (`install_engine.py`). `chesskit.py` is a shared module, not a tool.
+A set of small, composable command-line tools for working with chess games. All scripts live in `scripts/` next to this file and need Python 3.10+. `fetch_game.py`, `fetch_user.py`, `player_games.py`, `lichess_login.py`, `install_engine.py` and `check_network.py` use only the standard library (`player_games.py moves` needs python-chess, and `stats` leaves out the endgames and winning chances without it). The rest need python-chess (`python -m pip install --user chess`), and the engine tools need a chess engine (`install_engine.py`). `chesskit.py` and `paths.py` are shared modules, not tools.
+
+The tools keep their files in two folders under the current working directory: `data/` is the user's (games, knowledge, players) and worth keeping, and `.cache/` is what the tools can get again (engines, the live board's state, the Lichess token). If the user wants to back up their data or take it elsewhere, it's `data/`: never include `.cache/`, because of the token.
 
 Position-based tools (`eval_position`, `inspect_position`, `links`, `tablebase`, `explorer`, `render_board`) share the same way of choosing a position: `--fen FEN`, or a PGN file plus `--at` (`start`, `end`, `12w` / `12.` = after White's 12th move, `12b` / `12...` = after Black's 12th, or a ply number). `--line "Qh5 g6"` plays moves from there first, to look at a hypothetical position; `pass` in a line passes the turn, which shows what the opponent threatens (`eval_position.py --at 21w --line pass`).
 
@@ -36,10 +38,10 @@ The tools talk to these domains. Sandboxes such as Claude's code execution only 
 
 ## How to study a game
 
-1. Fetch it into its folder: `fetch_game.py --into games <link>`.
-   - **Lichess game without server analysis** (`meta.json` has `"has_evals": false`): by default, get Lichess's analysis too. Run `lichess_analysis.py <folder> --open --wait --into games` in the background, and tell the user that a browser tab is open and they need to click "Request a computer analysis" (Lichess doesn't let API tokens request it). Carry on with the next steps meanwhile. When it finishes, `source.pgn` has Lichess's evals; use them as a second opinion next to the local engine. Skip this if the user says not to bother.
+1. Fetch it into its folder: `fetch_game.py --into data/games <link>`.
+   - **Lichess game without server analysis** (`meta.json` has `"has_evals": false`): by default, get Lichess's analysis too. Run `lichess_analysis.py <folder> --open --wait --into data/games` in the background, and tell the user that a browser tab is open and they need to click "Request a computer analysis" (Lichess doesn't let API tokens request it). Carry on with the next steps meanwhile. When it finishes, `source.pgn` has Lichess's evals; use them as a second opinion next to the local engine. Skip this if the user says not to bother.
    - Chess.com games: no Lichess analysis unless the user explicitly asks to import the game.
-2. If `install_syzygy.py --status` says `missing`, ask the user whether to download the endgame tables first (see `install_syzygy.py`). Then run `analyze_game.py` on `source.pgn` (`--side me` if it's the user's game) with `--verify` and the engine you choose (usually `--engine stockfish`, so that its marks compare with Lichess's), in the background (it takes a few minutes), and save the annotated PGN and JSON in `games/<id>/engine/`. Judge moves by the verified report.
+2. If `install_syzygy.py --status` says `missing`, ask the user whether to download the endgame tables first (see `install_syzygy.py`). Then run `analyze_game.py` on `source.pgn` (`--side me` if it's the user's game) with `--verify` and the engine you choose (usually `--engine stockfish`, so that its marks compare with Lichess's), in the background (it takes a few minutes), and save the annotated PGN and JSON in `data/games/<id>/engine/`. Judge moves by the verified report.
 3. The flagged moves are where to start, not the full list: go through the game yourself too. For each critical moment, find out *why* before saying anything. Look at the position and form your own explanation first, then test it (`coach/COACH.md`, "Think first, then check"): `inspect_position.py` for the facts, `eval_position.py` for the candidate moves and lines you want to talk about, `explorer.py --deviation` for the opening, and `tablebase.py` for endgames with 8 or fewer pieces. When no short tactic explains a moment, don't stop at "it's a long engine line": decide whether it is positional or engine-deep, and for a positional one work out the plan (`coach/COACH.md`, "Positional moments").
 4. Show the moments with `render_board.py` (an HTML sheet for the user, PNGs for yourself). When you mention a move in text, add its links from `links.py`.
 
@@ -53,39 +55,39 @@ Run them with the path relative to this skill's directory, e.g. `python <skill-d
 
 A session can stop at any message, and the next one starts without this conversation. So don't keep things for the end: write each one down in the same turn you learn it, in the folder it belongs to (the next three sections):
 
-- `games/<id>/`: conclusions about the game, checked lines and evals worth keeping, what the user was thinking, and what is still open (a moment half discussed, a topic they want to come back to). `review/review.md` for a review, `notes.md` for anything else.
-- `knowledge/`: anything lasting about the user.
-- `players/<site>-<username>/notes.md`: what a game shows about a player.
+- `data/games/<id>/`: conclusions about the game, checked lines and evals worth keeping, what the user was thinking, and what is still open (a moment half discussed, a topic they want to come back to). `review/review.md` for a review, `notes.md` for anything else.
+- `data/knowledge/`: anything lasting about the user.
+- `data/players/<site>-<username>/notes.md`: what a game shows about a player.
 
 Correct a note when the discussion changes it. Leave out the answer to an exercise the user hasn't solved yet: they may read the file. When you pick up a game again, read its notes first and carry on from what is open.
 
-## Global knowledge: `knowledge/`
+## Global knowledge: `data/knowledge/`
 
-`knowledge/`, under the current working directory, holds what you learn about the user that isn't tied to one game and is worth reusing in later sessions. Read it at the start of any chess-study work. Update it whenever the user tells you something lasting, or you notice a pattern across games.
+`data/knowledge/`, under the current working directory, holds what you learn about the user that isn't tied to one game and is worth reusing in later sessions. Read it at the start of any chess-study work. Update it whenever the user tells you something lasting, or you notice a pattern across games.
 
-- **`knowledge/profile.json`** says who the user is, and nothing more:
+- **`data/knowledge/profile.json`** says who the user is, and nothing more:
   ```json
   {"accounts": {"lichess": "<username>", "chesscom": "<username>"}, "updated": "YYYY-MM-DD"}
   ```
-  Everything about those accounts (ratings, game history) lives in `players/`, like any other player's. `fetch_user.py <accounts> --set-me` writes it. Never guess a username; ask for it. Tools use the accounts to tell which side the user played (`--side me`, `--me`) and to show the user's games from their side.
-- **`knowledge/machine.json`** (optional) holds what `benchmark_engine.py` measured on this computer. The engine tools read it by themselves; don't edit it by hand.
+  Everything about those accounts (ratings, game history) lives in `data/players/`, like any other player's. `fetch_user.py <accounts> --set-me` writes it. Never guess a username; ask for it. Tools use the accounts to tell which side the user played (`--side me`, `--me`) and to show the user's games from their side.
+- **`data/knowledge/machine.json`** (optional) holds what `benchmark_engine.py` measured on this computer. The engine tools read it by themselves; don't edit it by hand.
 - **Markdown files for everything else**, one topic per file: `lessons.md` (rules for the board drawn from reviewed games, each with the games where it was missed or applied; a lesson missed in several games is a weakness; format in `coach/COACH.md`; edit it with `lessons.py`), `strengths.md`, `preferences.md` (how they like to be coached and to work: style, format, language; never what they struggle with or are good at, which goes in `lessons.md` and `strengths.md`).
 - Keep entries short and dated. Correct or remove facts that turn out to be wrong rather than piling up contradictions.
 - Record what the user says about themselves in their own terms. Don't add degree or ranking they didn't give ("the most", "especially", "often").
 
-## Players: `players/<site>-<username>/`
+## Players: `data/players/<site>-<username>/`
 
 One folder per account (username lowercased), the user's own accounts included, so other players (opponents, players to learn from) can be studied the same way:
 
 - `profile.json`: account info and ratings, written by `fetch_user.py`. Ratings from different sites aren't on the same scale, and a rating with few games says little.
 - `games/YYYY-MM.pgn`, `games.jsonl`, `history.json`: the game history and its index, written by `player_games.py sync`.
-- `notes.md`: your own notes about that player (style, repertoire, recurring mistakes), short and dated, linking to `games/<id>/` folders as evidence. For the user, put lasting conclusions in `knowledge/` too.
+- `notes.md`: your own notes about that player (style, repertoire, recurring mistakes), short and dated, linking to `data/games/<id>/` folders as evidence. For the user, put lasting conclusions in `data/knowledge/` too.
 
-## Where output goes: `games/<id>/`
+## Where output goes: `data/games/<id>/`
 
-Everything produced while working on a game goes in `games/<id>/` under the current working directory: downloads, renders, annotated or modified PGNs, notes, analysis. Never write game material anywhere else.
+Everything produced while working on a game goes in `data/games/<id>/` under the current working directory: downloads, renders, annotated or modified PGNs, notes, analysis. Never write game material anywhere else.
 
-- **Getting the folder:** `fetch_game.py --into games <link-or-id>` downloads the game, creates the folder and prints its path.
+- **Getting the folder:** `fetch_game.py --into data/games <link-or-id>` downloads the game, creates the folder and prints its path.
 - **Game ids** record the site and the input type, and `fetch_game.py` assigns them: `lichess-game-<id>`, `lichess-study-<study>[-<chapter>]`, `lichess-broadcast-<round>[-<game>]`, `chesscom-live-<id>`, `chesscom-daily-<id>`. Lichess's 12-character player links and `/black` links map to the same 8-character game.
 - **Inputs that aren't site links:**
   - A local PGN whose `Site` header is a Lichess or Chess.com game: fetch that URL with `--into` and use its folder.
@@ -96,7 +98,7 @@ Everything produced while working on a game goes in `games/<id>/` under the curr
   - `meta.json` holds the id, canonical URL, the inputs used, the fetch time, and the board `orientation`: black if the link asked for Black's view or the user played Black (or, for games extracted from a history, that player's color). `render_board.py` uses it by default for PGNs in the folder.
   - `board.pgn`, `board-2.pgn`...: what was added on the live board, and `what-if.pgn`...: positions with pieces changed there. `live_board.py` writes them; open one with it to carry on.
 - **Your own files:** name them by content, e.g. `annotated.pgn`, `notes.md`, `renders/23b-fork.png`.
-- **Subthreads:** when a line of inquiry deserves its own space (an opening investigation, a critical moment), make a subfolder with a short descriptive slug, e.g. `games/<id>/opening-b5-push/`, and keep that thread's specs, renders and notes there. A sheet of the game's key moments goes in `games/<id>/review/`. A spec's `pgn` path is relative to the spec, so use `"../source.pgn"`.
+- **Subthreads:** when a line of inquiry deserves its own space (an opening investigation, a critical moment), make a subfolder with a short descriptive slug, e.g. `data/games/<id>/opening-b5-push/`, and keep that thread's specs, renders and notes there. A sheet of the game's key moments goes in `data/games/<id>/review/`. A spec's `pgn` path is relative to the spec, so use `"../source.pgn"`.
 
 ## Tools
 
@@ -105,7 +107,7 @@ Everything produced while working on a game goes in `games/<id>/` under the curr
 Getting games and players:
 - **`fetch_game.py`**: download a Lichess or Chess.com game, study or broadcast as PGN, from a link or id. When the user gives a game to study, fetch it first and work from the PGN rather than from memory.
 - **`fetch_user.py`**: a player's ratings, game counts and account details.
-- **`player_games.py`**: a player's whole history: download it, statistics (openings, types of endgame, how games end, time trouble), list games by filter, copy one into `games/`. `moves` gives every move as data (time spent, clock, piece, winning chances before and after), for a question about how someone plays that `stats` doesn't answer: write a short script that asks it.
+- **`player_games.py`**: a player's whole history: download it, statistics (openings, types of endgame, how games end, time trouble), list games by filter, copy one into `data/games/`. `moves` gives every move as data (time spent, clock, piece, winning chances before and after), for a question about how someone plays that `stats` doesn't answer: write a short script that asks it.
 - **`lichess_analysis.py`**: Lichess's own analysis of a Lichess game. Only the user can request it, with one click on the game page.
 
 Engine:
@@ -131,7 +133,7 @@ Showing and recording:
 - **`links.py`**: links to a move in the game, or to a position or line on the analysis board. Use them for every move you mention.
 - **`render_board.py`**: diagrams: PNG to look at yourself, HTML sheet for the user. Can also show the players, their clocks, the moves so far and an evaluation bar around the board.
 - **`live_board.py`**: a board in the user's browser that you both control, for going over moves together: positions, side lines, what-ifs (take a piece off, pass), notes, arrows, signs, icons, pauses, a button to say "got it", and their questions. How to pace it: `coach/COACH.md`, "Teaching on the live board". Only when you run on the user's own computer.
-- **`lessons.py`**: adds games and lessons to `knowledge/lessons.md` and keeps its counts. What goes in: `coach/COACH.md`, "Remembering lessons".
+- **`lessons.py`**: adds games and lessons to `data/knowledge/lessons.md` and keeps its counts. What goes in: `coach/COACH.md`, "Remembering lessons".
 
 Setup, all optional except having an engine:
 - **`install_engine.py`**: installs the engines above. **Never without asking the user, with the size** that `--list` shows. If the one you need isn't there, offer to install it rather than judging a position yourself.

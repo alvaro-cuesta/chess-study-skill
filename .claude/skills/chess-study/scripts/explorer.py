@@ -8,8 +8,8 @@ Databases:
 
 Examples:
   explorer.py --fen "<FEN>"
-  explorer.py games/<id>/source.pgn --at 6b                     # position after 6... b5
-  explorer.py games/<id>/source.pgn --deviation                 # where did the game leave the book?
+  explorer.py data/games/<id>/source.pgn --at 6b                     # position after 6... b5
+  explorer.py data/games/<id>/source.pgn --deviation                 # where did the game leave the book?
   explorer.py game.pgn --deviation --db lichess --ratings 1400,1600 --speeds blitz,rapid   # 1400-1799
 
 Rating groups (--ratings): 0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500. Each runs up to
@@ -59,7 +59,7 @@ def query(board: chess.Board, opts, moves: int | None = None) -> dict:
             raise ChessError("the Lichess database needs a Lichess token, and the user can choose how to get it: "
                              "log in with lichess_login.py, or create one at "
                              "https://lichess.org/account/oauth/token (no scopes needed) and put it in "
-                             "$LICHESS_TOKEN or .secrets/lichess_token")
+                             "$LICHESS_TOKEN or .cache/secrets/lichess_token")
         if opts.ratings:
             wrong = [r for r in opts.ratings.split(",") if r.strip() not in RATING_GROUPS]
             if wrong:
