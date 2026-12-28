@@ -224,9 +224,28 @@ To find out whether a tool or a piece of documentation earns its place, give two
   *Why:* the same depth isn't the same amount of search. Comparing depth made `--verify` throw away 30 of 33 good results in one test.
 - On Windows, start background programs with no console window.
   *Why:* the engine server once opened a window on the user's screen.
-- `.claude-plugin/marketplace.json` lets Claude Code and Claude's apps install the skill from the repo as a plugin. It has no version on purpose.
-  *Why:* without one, each commit on `main` counts as a new version. With one, people would get nothing new until someone remembered to change it. A version wouldn't make Claude's apps update by themselves either: with "Sync automatically" on, the user's account missed seven pushes to `main` (2026-12-28). It's a bug in Claude, where only merged pull requests start a sync, with or without a version ([95456](https://github.com/anthropics/claude-code/issues/95456)). "Check for updates" always worked.
+- `.claude-plugin/marketplace.json` lets Claude Code and Claude's apps install the skill from the repo as a plugin. Its `version` is the only one, and changing it is how the skill is published (the user's idea, 2026-12-28). Don't add a `plugin.json`: its version would win over this one.
+  *Why:* it had none, so each push to `main` was an update in Claude Code, finished or not, and nobody could tell which version they had. We had left it out in case someone forgot to change it, but if that is how we publish, forgetting only means "not yet".
+- The version says what an update means for the people who have the skill: the last number for fixes, the middle one for something new, the first one if they have to do something, such as installing a newer Python. While it starts with 0, the middle one covers that too.
 - `SKILL.md`'s description is there to get the skill loaded: say what the user may want or send, not how the tools work, and don't add to it for each new tool. Before changing it, try it on messages that should load the skill and on some that only sound like it.
   *Why:* every session pays for it, chess or not, and nothing else in the skill can help if it isn't loaded. It had grown to 878 characters by listing the tools. In a test with Sonnet (2026-12-28, 10 messages that should load it and 6 that shouldn't), that version missed 4 of the 10, all questions that Claude thought it could answer by itself, such as whether an endgame is a draw. The one of 556 characters got all 16 right, twice. What made the difference was "use it instead of answering from memory"; "even for quick chess questions" also loaded it for trivia.
 - `scripts/package_skill.py` (top level, not part of the skill) builds the `.skill` file into `.dist/` and checks `SKILL.md`'s front matter.
-- To publish it: on GitHub, Actions > Release > Run workflow (`.github/workflows/release.yml`). It runs all the tests first, and refuses a version that is already published, so a release needs a commit that changed the skill's folder.
+- To publish: push the changes to `main` as always, then open a pull request that only changes the version, and say in its description what is new, for the people who use the skill. When it's merged, `.github/workflows/release.yml` runs all the tests, and publishes the release with that description, its `.skill` file and its tag (`v0.2.0`). Offer it when there is something worth publishing, and never merge it without the user's yes.
+  *Why:* a pull request, because in Claude's apps "Sync automatically" only notices those. With it on, the user's account missed seven direct pushes (2026-12-28), and people report that a new version doesn't help, nor a pull request with a failed check. It's [a bug in Claude](https://github.com/anthropics/claude-code/issues/95456). "Check for updates" always works.
+
+  ```sh
+  git push origin main                 # what is going to be published
+  git switch -c release-0.2.0
+  # change "version" in .claude-plugin/marketplace.json
+  git commit -m "Release 0.2.0" .claude-plugin/marketplace.json
+  git push -u origin release-0.2.0
+  gh pr create --title "Release 0.2.0" --body "What's new, for the people who use the skill"
+  gh pr checks --watch                 # all of them have to pass
+  gh pr merge --merge --delete-branch  # this publishes it: only with the user's yes
+  gh run list --workflow release.yml   # wait until it's done
+  gh release view v0.2.0
+  ```
+
+  If publishing fails halfway, fix the cause and start it again: `gh workflow run release.yml`.
+- `main` always has to work, published or not.
+  *Why:* the version only holds back Claude Code. Claude's apps, the skills installer and a copy by hand get whatever is on `main`.

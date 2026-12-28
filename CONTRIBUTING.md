@@ -6,7 +6,7 @@
 - the command that was run and its full output (your agent can give you both);
 - the game link, PGN or FEN;
 - your operating system, your Python version, and the agent you use;
-- the version of the skill: the name of the `.skill` file, the commit you cloned, or the day you downloaded the ZIP file.
+- the version of the skill, such as 0.1.0: it's in the name of the `.skill` file, and where your app shows the plugin. If you cloned the repo or downloaded it as a ZIP file, the commit or the day.
 
 **If the coaching was wrong or unhelpful**, include the position, what you asked, what the agent said, and what you expected instead. Say which AI model you used, as the answers depend on it.
 
@@ -22,6 +22,7 @@ Issues are public. Game links, PGNs and folder names can show your username, so 
 
 Read [DEVELOPING.md](DEVELOPING.md) before you start, and have your agent read it if it's helping you: it explains what belongs in the skill and why. In short:
 - one change per pull request, saying why it's needed;
+- no change to the version in `marketplace.json`, because that publishes a release;
 - a test with every fix or new feature;
 - all the tests passing:
 
