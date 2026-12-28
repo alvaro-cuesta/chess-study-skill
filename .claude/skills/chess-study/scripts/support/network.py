@@ -16,7 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from paths import TOKEN
+from paths import OLD_TOKEN, TOKEN
 
 # Note: chess.com 403s user agents mentioning "python-urllib".
 USER_AGENT = "chess-study-skill/0.1"
@@ -37,15 +37,16 @@ def dropped(url: str, e: Exception) -> str:
 
 
 def lichess_token() -> str | None:
-    """Lichess API token from $LICHESS_TOKEN or .cache/secrets/lichess_token, if any."""
+    """Lichess API token from $LICHESS_TOKEN or the file that lichess_login.py saves, if any."""
     tok = os.environ.get("LICHESS_TOKEN")
     if tok:
         return tok.strip()
-    try:
-        with open(TOKEN, encoding="utf-8") as f:
-            return f.read().strip() or None
-    except OSError:
-        return None
+    for path in (TOKEN, OLD_TOKEN):
+        try:
+            return path.read_text(encoding="utf-8").strip() or None
+        except OSError:
+            pass
+    return None
 
 
 def blocked_hint(url: str) -> str:
@@ -131,7 +132,7 @@ def http_get(url: str, accept: str | None = None, retries: int = 2,
                 continue
             if e.code == 401:
                 raise FetchError(f"authorization required (401): {url}; set a Lichess token "
-                                 "in $LICHESS_TOKEN or .cache/secrets/lichess_token") from None
+                                 "in $LICHESS_TOKEN or saved by lichess_login.py") from None
             if e.code == 404:
                 raise FetchError(f"not found (404): {url}") from None
             if proxy_denied(e):

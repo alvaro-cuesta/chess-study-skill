@@ -11,7 +11,7 @@ click on the game page ("Request a computer analysis"). This tool does the rest:
      --open) so the user can request it;
   3. with --wait, polls until the analysis is ready (usually under a minute after
      the click);
-  4. re-downloads the analyzed game into data/games/<id>/ (with --into), so that source.pgn
+  4. re-downloads the analyzed game into data/games/<id>/ (with --save), so that source.pgn
      carries Lichess's [%eval] comments and engine/lichess.json its best moves for each
      mistake (fetch_game.py --help), and prints the per-side summary (accuracy, ACPL,
      inaccuracies, mistakes, blunders).
@@ -21,8 +21,8 @@ Lichess only if the user asks).
 
 Examples:
   lichess_analysis.py https://lichess.org/abcd1234                    # status only
-  lichess_analysis.py abcd1234 --open --wait --into data/games             # the usual way
-  lichess_analysis.py data/games/lichess-game-abcd1234 --open --wait --into data/games
+  lichess_analysis.py abcd1234 --open --wait --save             # the usual way
+  lichess_analysis.py data/games/lichess-game-abcd1234 --open --wait --save
 """
 
 from __future__ import annotations
@@ -38,6 +38,7 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from fetch_game import fetch, lichess_export, my_side, parse_ref, save_into  # noqa: E402
 from network import FetchError  # noqa: E402
+from paths import GAMES, check, need  # noqa: E402
 
 
 def status(game_id: str) -> dict:
@@ -106,9 +107,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--open", action="store_true", help="open unanalyzed games in the browser")
     ap.add_argument("--wait", type=int, nargs="?", const=600, default=0, metavar="SECONDS",
                     help="poll until analyzed (default 600 s when given without a value)")
-    ap.add_argument("--into", metavar="DIR",
-                    help="re-download analyzed games into DIR/<id>/ (e.g. games)")
+    ap.add_argument("--save", action="store_true", help="re-download analyzed games into data/games/<id>/")
+    ap.add_argument("--into", metavar="DIR", help="the same, into DIR/<id>/ instead")
     opts = ap.parse_args(argv)
+    check()  # it needs the user's accounts, for the side they played
+    if opts.save and not opts.into:
+        need()
+        opts.into = str(GAMES)
     sys.stdout.reconfigure(encoding="utf-8")
 
     pending: dict[str, dict] = {}

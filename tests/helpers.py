@@ -14,6 +14,8 @@ from unittest import mock
 SCRIPTS = Path(__file__).resolve().parent.parent / ".claude" / "skills" / "chess-study" / "scripts"
 SUPPORT = SCRIPTS / "support"
 sys.path[:0] = [str(d) for d in SCRIPTS.iterdir()]
+# Before any tool is imported: the folders of whichever test is running, never this computer's own.
+os.environ.update(CHESS_STUDY_DATA="data", CHESS_STUDY_CACHE=".cache")
 
 
 class TempDirTest(unittest.TestCase):

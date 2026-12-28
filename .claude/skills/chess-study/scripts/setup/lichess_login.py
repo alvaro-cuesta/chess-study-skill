@@ -2,8 +2,8 @@
 """Log in to Lichess in the browser, so that the user doesn't have to create a token by hand.
 
 It is one of two ways to get the token that some tools need, and the user chooses. The other is
-to create one at https://lichess.org/account/oauth/token and save it in .cache/secrets/lichess_token
-(or $LICHESS_TOKEN), pasting it in the chat if they don't mind.
+to create one at https://lichess.org/account/oauth/token and save it in the file that --where
+prints (or in $LICHESS_TOKEN), pasting it in the chat if they don't mind.
 
 When the user's browser is on this computer:
   lichess_login.py                    # run it in the background and give the user the link
@@ -18,15 +18,16 @@ When it isn't (a chat app, a container, a remote computer):
   After "Authorize", their browser goes to a 127.0.0.1 page that can't load. Warn them before
   they start: that is expected, and they have to paste that page's whole address in the chat
   within 2 minutes, because it expires. It holds a code that works once, and only together with
-  a secret that stays here, so it is safe to paste. Run both commands in the same folder.
+  a secret that stays here, so it is safe to paste. Run both commands on this computer.
 
 Options for the link:
   --private-studies   also let the skill read their private and unlisted studies (study:read).
                       Without it, the token has no permissions: enough for explorer.py.
-  --replace           needed if there is already a token in .cache/secrets/lichess_token
+  --replace           needed if there is already a token
 
 Notes:
-- The token is saved in .cache/secrets/lichess_token, never printed. It lasts a year.
+- The token is saved in a file that other users of the computer can't read (--where), never printed.
+  It lasts a year.
 - It never opens the browser itself.
 - The user can revoke it at https://lichess.org/account/security.
 """
@@ -54,7 +55,7 @@ from pathlib import Path
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from network import DROPPED, USER_AGENT, FetchError, blocked_hint, dropped, proxy_denied, urlopen  # noqa: E402
-from paths import SECRETS, TOKEN  # noqa: E402
+from paths import OLD_TOKEN, SECRETS, TOKEN, need  # noqa: E402
 
 LICHESS = "https://lichess.org"
 CLIENT_ID = "chess-study-skill"  # Lichess has no registration: any name works
@@ -234,7 +235,7 @@ def finish_elsewhere(address: str) -> str:
     try:
         login = json.loads(PENDING.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        raise LoginError("no login was started in this folder: run --no-wait first") from None
+        raise LoginError("no login was started here: run --no-wait first") from None
     query = urllib.parse.urlsplit(address.strip().strip("<>\"'`")).query
     if not query:
         raise LoginError("that isn't the whole address: it has \"?code=\" and \"&state=\" in it")
@@ -248,15 +249,21 @@ def main(argv: list[str] | None = None) -> int:
     how = ap.add_mutually_exclusive_group()
     how.add_argument("--no-wait", action="store_true", help="only print the link: the user's browser is elsewhere")
     how.add_argument("--finish", metavar="ADDRESS", help="the address the user pasted, after --no-wait")
+    how.add_argument("--where", action="store_true", help="print the file where the token is or would be saved")
     ap.add_argument("--private-studies", action="store_true", help="also ask to read private and unlisted studies")
     ap.add_argument("--replace", action="store_true", help="replace the token there is now")
     a = ap.parse_args(argv)
+    need(chess=False)
     try:
+        if a.where:
+            print(os.path.abspath(TOKEN))
+            return 0
         if a.finish is not None:
             print(finish_elsewhere(a.finish))
             return 0
-        if TOKEN.exists() and not a.replace:
-            raise LoginError(f"there is already a token in {TOKEN.as_posix()}; --replace gets a new one instead")
+        there = next((t for t in (TOKEN, OLD_TOKEN) if t.exists()), None)
+        if there and not a.replace:
+            raise LoginError(f"there is already a token in {there.as_posix()}; --replace gets a new one instead")
         print(start_elsewhere(a.private_studies) if a.no_wait else wait_for_browser(a.private_studies), flush=True)
         return 0
     except (LoginError, FetchError, OSError) as e:

@@ -43,7 +43,7 @@ import urllib.parse
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from network import FetchError, http_get_json  # noqa: E402
-from paths import PLAYERS, PROFILE  # noqa: E402
+from paths import PLAYERS, PROFILE, check, need  # noqa: E402
 
 # Lichess perfs that are ratings of real games (puzzle is a rating too, kept separately).
 LICHESS_GAME_PERFS = ["ultraBullet", "bullet", "blitz", "rapid", "classical", "correspondence",
@@ -193,6 +193,8 @@ PROFILE_FILE = str(PROFILE)
 
 def player_dir(site: str, username: str, root: str = PLAYERS_DIR) -> str:
     """Folder holding everything about one account: data/players/lichess-myname/ etc."""
+    if root == PLAYERS_DIR:
+        check()
     return os.path.join(root, f"{site}-{username.lower()}")
 
 
@@ -213,6 +215,8 @@ def write_json(path: str, data) -> None:
 
 def my_accounts(path: str = PROFILE_FILE) -> dict[str, str]:
     """{site: username} for the user's own accounts."""
+    if path == PROFILE_FILE:
+        check()
     return {k: v for k, v in (load_json(path, {}).get("accounts") or {}).items() if v}
 
 
@@ -263,6 +267,8 @@ def main(argv: list[str] | None = None) -> int:
             failures += 1
     if not targets and not failures:
         ap.error("give at least one user, or --me")
+    if not opts.no_save or opts.set_me:
+        need()
 
     results, raws = [], []
     for site, name in targets:

@@ -60,7 +60,7 @@ def query(board: chess.Board, opts, moves: int | None = None) -> dict:
             raise ChessError("the Lichess database needs a Lichess token, and the user can choose how to get it: "
                              "log in with lichess_login.py, or create one at "
                              "https://lichess.org/account/oauth/token (no scopes needed) and put it in "
-                             "$LICHESS_TOKEN or .cache/secrets/lichess_token")
+                             "$LICHESS_TOKEN or saved by lichess_login.py")
         if opts.ratings:
             wrong = [r for r in opts.ratings.split(",") if r.strip() not in RATING_GROUPS]
             if wrong:

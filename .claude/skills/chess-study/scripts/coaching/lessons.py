@@ -45,7 +45,7 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from chesskit import ChessError, find_node, load_game, move_label, opening_name, user_color  # noqa: E402
 from links import analysis_link, game_link, game_meta  # noqa: E402
-from paths import GAMES, KNOWLEDGE  # noqa: E402
+from paths import GAMES, KNOWLEDGE, check, need  # noqa: E402
 
 import chess  # noqa: E402
 
@@ -178,6 +178,7 @@ def parse(text: str) -> tuple[list[str], list[tuple[str, list[str]]]]:
 
 
 def load() -> tuple[list[str], list[tuple[str, list[str]]]]:
+    check()
     if not LESSONS.exists():  # no lessons yet: `new` creates the file
         return PREAMBLE.splitlines(), []
     return parse(LESSONS.read_text(encoding="utf-8"))
@@ -195,6 +196,7 @@ def save(pre, sections) -> None:
             out.append("")
         out.append(f"## {title}")
         out.extend(lines)
+    need()
     LESSONS.parent.mkdir(parents=True, exist_ok=True)
     LESSONS.write_text("\n".join(out).rstrip("\n") + "\n", encoding="utf-8", newline="\n")
 

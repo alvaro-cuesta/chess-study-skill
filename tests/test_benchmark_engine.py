@@ -38,7 +38,7 @@ class Benchmark(TempDirTest):
             self.assertEqual(run(benchmark_engine.main)[0], 1)  # which engine?
             self.assertEqual(run(benchmark_engine.main, "--engine", "stockfish")[0], 0)
             s = chesskit.engine_settings("stockfish")
-        saved = json.loads(Path("data/knowledge/machine.json").read_text())["engines"]
+        saved = json.loads(Path(".cache/machine.json").read_text())["engines"]
         self.assertEqual({k: v["engine_tag"] for k, v in saved.items()}, {"stockfish": "sf_1"})
         # 2 threads are within 5% of the fastest, 4.
         self.assertEqual((s["benchmarked"], s["analysis_workers"], s["analysis_threads"], s["single_threads"]),
@@ -79,7 +79,7 @@ class Benchmark(TempDirTest):
     def test_maia_is_timed(self):
         """Also on a card without memory for the larger batch."""
         self.benchmark("--engine", "maia3", "--net", "5m")
-        saved = json.loads(Path("data/knowledge/machine.json").read_text())["engines"]["maia3::5m"]
+        saved = json.loads(Path(".cache/machine.json").read_text())["engines"]["maia3::5m"]
         self.assertGreater(saved["answer_seconds"], 0)
         self.assertEqual((saved["many"]["batch"], len(saved["many"]["results"])), (32, 1))
 
@@ -93,7 +93,7 @@ class Benchmark(TempDirTest):
             self.assertIn("No engine is installed", run(benchmark_engine.main, "--show")[1])
 
     def test_what_is_missing_is_measured_and_shown(self):
-        Path("data/knowledge").mkdir(parents=True)
+        Path(".cache").mkdir(parents=True)
         have = {"lc0": {"builds": {"cpu": {"tag": "v1"}, "nvidia": {"tag": "v1"}}, "nets": {"small": {}}}}
         engine = {"name": "Fake", "tag": "v1"}
         done = {"engine_tag": "v1", "benchmarked": "2026-12-28", "single": {"threads": 6, "results": [{"threads": 6, "nps": 274}]},
@@ -123,7 +123,7 @@ class Benchmark(TempDirTest):
 
     def test_what_was_measured_before_is_kept(self):
         """The file held one engine, so measuring another threw it away."""
-        Path("data/knowledge").mkdir(parents=True)
+        Path(".cache").mkdir(parents=True)
         old = {"cpu": "CPU", "logical_cpus": 4, "physical_cores": 2, "engine": "Stockfish 1", "engine_tag": "v1",
                "analysis": {"workers": 3, "threads": 1}, "single": {"threads": 3, "hash_mb_per_second": 9}}
         chesskit.MACHINE_FILE.write_text(json.dumps(old))

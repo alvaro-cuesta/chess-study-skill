@@ -6,12 +6,6 @@
 - Maybe CQLi (cql64.com, a search language for chess games, free), only if `toolkit.py` is too slow. Not for my own games (about 20 s for all of them), but maybe for the local databases (see "Local game databases"): at that speed, 1.5 million games would take over an hour
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
 - Render themes: let the player customize the colors etc. of the diagrams, and maybe of the live board
-- Setup of user data and cache folders
-  - User data is cheap but we want it somewhere permanent probably (depends on where we're running! Claude Code and Claude Chat have different needs)
-  - Cache can become huge but it doesn't matter if it's permanent
-  - Consider defaults (UserData/Roaming/Local or Documents folder, etc.)
-  - But consider hard drive free space (e.g. maybe C: is super full and they have another drive, this could guide your decision to stop and not use the defaults and ask the user instead)
-  - And always tell the user when choosing one, except if in a CLEARLY ephemeral environment like a Claude Chat VM
 
 ## Pending tests
 
@@ -41,9 +35,9 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
     - Explore the options before building one. A page (artifact) can hold a board to play on, as ChessDrive's do, but pages can feel awkward
     - A published page can also keep data that Claude reads and writes, and has a button-like way to send something to the Claude Code session that published it (from the docs on 2026-12-26, not tried). So one page could be the shared board everywhere, phone included. To test: does it work in the phone app, how fast does Claude hear a move, and can Claude Chat read the data too?
     - In Claude Chat on the web and the desktop app, Claude can draw inside the conversation, and a click there can send it a message. Not in the phone apps
-- **Help the skill understand which environment it's running on**, persistent or ephemeral, so that it can behave differently. Today `SKILL.md` says to ask if it can't tell, but not what to look at
-  - Why it matters: on an ephemeral one, my files are lost with the chat (only the README says so, and the coach should offer me a ZIP before I leave), the engines have to be installed again, large downloads and benchmarks are wasted, and the live board can't be opened
-  - How, to explore: what the coach can already tell by itself, a tool that reports the signs (a container, a `data/knowledge/` folder from before...), or asking me when it isn't clear. A wrong guess can lose my notes, so it should say what it assumed
+- **Help the skill understand which environment it's running on**, persistent or ephemeral, so that it can behave differently
+  - Why it matters: on an ephemeral one, my files are lost with the chat (the coach should offer me a ZIP before I leave: `SKILL.md` says so since 2026-12-28, not tried), the engines have to be installed again, large downloads and benchmarks are wasted, and the live board can't be opened
+  - Done for the folders (2026-12-28): `folders.py` reports the signs, and `SKILL.md` says how to weigh them. To test: is it right in Claude Chat, in the cloud and in a sandbox? The signs come from the docs and weren't tried there. Also to test: the proposed folders on macOS and on a Linux desktop (tried on Windows, and on Linux only inside WSL). Then use the same for the rest (downloads, benchmarks, the live board)
 - Other affordances for each place where I may be using the skill, and sometimes several at the same time on the same conversation, so what works in one may not open in another. Then say in `SKILL.md` what to use where. What is known (2026-12-26, from the docs except where it says tried):
 
   | Place | The skill runs on | Files stay | Showing a picture | Live board |
@@ -80,14 +74,11 @@ Should we reorganize the skill so that the coach reads less, at the start of a s
 My games, notes and preferences should follow me to other computers and to Claude chat.
 
 - Simplest start: a private git repo only for the study data (`data/`, all in one folder since 2026-12-28), separate from the skill. Claude chat would need something more
+  - It can be `data/` itself, right where it is: this repo ignores it, so a `git init` inside makes a second repo and the settings don't change
+  - To settle: does the agent commit by itself after each session, or only when I ask? And does it push, or is that up to me?
 - To explore for Claude chat: a small server of my own that Claude connects to (MCP), as blunderbase has. It could hold the data and the live board, but it has to run on the internet
-- Where should the study data live by default? Today it's whatever folder the agent is started in, so starting in another one means that the coach doesn't find my lessons. `SETUP.md` helps the player choose a folder the first time, but nothing brings them back to it. To explore:
-  - A default folder of its own, the same wherever the agent is started. Against: the notes are harder to come across, and an agent in a sandbox may not be allowed to write there
-  - For me: should it be the same folder as the skill's development, or not? Together, the coach can fix the skill while we use it (`CLAUDE.md`). Apart, I'd use it as everyone else does, and my data wouldn't sit inside a public repo's folder
-- Choose where the downloads go (engines, networks, endgame tables). Today it's always `.cache/engines/` in the current folder, and it can grow to several GB. Related to where the study data lives (see "Online persistence"), but these files can be downloaded again, so they don't need to follow me or be backed up
-  - One folder for the whole computer: the engines would be downloaded once, not once per folder where I use the skill. Against: an agent in a sandbox may not be allowed to write there
-  - A folder per tool, for example only Maia on another drive. `--dest` already installs an engine elsewhere, but then the engine tools don't find it
-  - What works today: replacing `.cache/engines/<engine>` with a link to the other folder (a junction on Windows), as I have with Maia on E: since 2026-12-28. Would explaining that be enough?
+- For me: should the study data be in the same folder as the skill's development, or not? For now it stays there (2026-12-28), until we get to the rest of this section. Together, the coach can fix the skill while we use it (`CLAUDE.md`). Apart, I'd use it as everyone else does, and my data wouldn't sit inside a public repo's folder. `folders.py --save` changes it
+- A folder per tool, for example only Maia on another drive. `--dest` already installs an engine elsewhere, but then the engine tools don't find it. What works today: replacing `engines/<engine>` in the cache with a link to the other folder (a junction on Windows), as I have with Maia on E: since 2026-12-28. Would explaining that be enough?
 - Maybe Git submodules, but also other sync solutions like rsync or cloud storage could be considered for keeping the study data consistent across machines.
 
 ## Packaging

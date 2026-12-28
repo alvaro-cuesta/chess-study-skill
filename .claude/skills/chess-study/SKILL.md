@@ -7,9 +7,9 @@ compatibility: Needs Python 3.10+ and python-chess. Engine analysis needs a ches
 
 # Chess study toolkit
 
-A set of small, composable command-line tools for working with chess games. All scripts live in the folders of `scripts/`, next to this file ("Tools" says which is where; elsewhere they are named without the folder), and need Python 3.10+. `fetch_game.py`, `fetch_user.py`, `player_games.py`, `lichess_login.py`, `install_engine.py` and `check_network.py` use only the standard library (`player_games.py moves` needs python-chess, and `stats` leaves out the endgames and winning chances without it). The rest need python-chess (`python -m pip install --user chess`), and the engine tools need a chess engine (`install_engine.py`). What is in `scripts/support/` is used by the tools, not run by hand.
+A set of small, composable command-line tools for working with chess games. All scripts live in the folders of `scripts/`, next to this file ("Tools" says which is where; elsewhere they are named without the folder), and need Python 3.10+. `folders.py`, `fetch_game.py`, `fetch_user.py`, `player_games.py`, `lichess_login.py`, `install_engine.py` and `check_network.py` use only the standard library (`player_games.py moves` needs python-chess, and `stats` leaves out the endgames and winning chances without it). The rest need python-chess (`python -m pip install --user chess`), and the engine tools need a chess engine (`install_engine.py`). What is in `scripts/support/` is used by the tools, not run by hand.
 
-The tools keep their files in two folders under the current working directory: `data/` is the user's (games, knowledge, players) and worth keeping, and `.cache/` is what the tools can get again (engines, the live board's state, the Lichess token). If the user wants to back up their data or take it elsewhere, it's `data/`: never include `.cache/`, because of the token.
+The tools keep their files in two folders, which these docs call `data/` and `.cache/` wherever they are ("Where the files are"): `data/` is the user's (games, knowledge, players) and worth keeping, and `.cache/` is what the tools can get again (engines, what was measured on this computer, the live board's state). If the user wants to back up their data or take it elsewhere, it's `data/`: never include `.cache/`, because the Lichess token may be in it.
 
 Position-based tools (`eval_position`, `inspect_position`, `links`, `tablebase`, `explorer`, `render_board`) share the same way of choosing a position: `--fen FEN`, or a PGN file plus `--at` (`start`, `end`, `12w` / `12.` = after White's 12th move, `12b` / `12...` = after Black's 12th, or a ply number). `--line "Qh5 g6"` plays moves from there first, to look at a hypothetical position; `pass` in a line passes the turn, which shows what the opponent threatens (`eval_position.py --at 21w --line pass`).
 
@@ -19,6 +19,25 @@ This file is for every session. These are for particular ones: when one applies,
 
 - **`SETUP.md`**, setting up: when the user wants to set up, install or change something. It isn't needed to start ("What this person needs now").
 - **`COACH.md`**, coaching: when the user wants to learn rather than just see (review a game of theirs, "what did I do wrong", "why is this move bad", patterns across their games, opening or opponent prep). It covers working out whose moves to focus on (or asking), choosing between full explanations and pointers to explore (or asking), pitching explanations to the user's level, picking and explaining key moments, links for every move discussed, naming themes and the Lichess puzzles that train them, and recording lessons and how often they're missed.
+
+## Where the files are
+
+Run `folders.py` at the start of a session that uses their files or saves something: it says where `data/` and `.cache/` are. Use those real paths wherever these docs or a tool's help say `data/...`, both in commands and in the files you write yourself.
+
+If it says that nothing is settled, the tools can still answer, but the ones that save something stop. Settle it when you first need to save, by weighing what it reports. These are cases, not rules:
+
+- **A computer they will use again:** the proposed folders are good if they can be written and the drive has space to spare after what this person may end up installing: from 100 MB for one engine to about 8 GB for everything, nearly all of it in the cache. Use them (`--save`). If the space is tight, or another drive is clearly better, ask before you download anything large. Their chess is small, so that doesn't have to hold up the answer: the two can be on different drives, and `--save --cache` changes the cache later.
+- **A sandbox that doesn't let you write there:** ask for access to them, and to the settings file, if your environment has a way. If it doesn't, and the current folder is one for their chess or an empty one they made for this, use it (`--here`), and tell them to start you there each time. If it has something else in it, such as a project from work, ask.
+- **Clearly temporary, such as a chat app's machine:** `--here`, and don't trouble them with folders. But their files are lost with it, so once there are notes worth keeping, offer a ZIP of `data/`. If they have been here before, ask for the last one.
+- **If you can't tell,** treat it as one they will use again, and say what you assumed: notes lost by a wrong guess can't be recovered.
+
+When you settle it, tell them where their chess is, except on a clearly temporary machine. If its path is in OneDrive, say that it's synced: a good backup, but the notes are personal. If they say that they have used this before and there is nothing here, look for their folder with them before starting an empty one.
+
+If it's settled only by what is in the current folder, their chess is found there and nowhere else. Carry on with it, and offer once, after you have helped them, to have it found from any folder: `--save --data data --cache .cache`, run from there, or the proposed folders. If they don't want to, note it in `data/knowledge/preferences.md`.
+
+If there is chess in two places, the current folder and the one in the settings, the tools that use it stop and show both. Don't choose for them, not even to answer quickly: ask which one is theirs. The answer is remembered, and `folders.py --help` says how to give it and how to combine the two.
+
+**Git:** a repository is a good place for `data/`: it gives them history, a backup and a way to take it to another computer. If it's in one of its own or one for their chess, there is nothing to say. Say it once, before the first notes are saved, if it would go into a repository of something else, such as a project from work, or into a public one: it has notes about them and the people they play. If they want a backup or to use another computer, suggest a private one. Never commit or push it unless they ask. `folders.py` keeps the cache out of git by itself.
 
 ## What this person needs now
 
@@ -34,7 +53,7 @@ Someone with a question about chess wants an answer, not an interview. What help
 
 - Take what fits the question: Stockfish for the best move or for where a game turned, Maia for what players at their level do, endgame tables for an engine that has to judge endings. For a Lichess game without evals, Lichess's own analysis takes one click of theirs and no download, but it can't judge other moves or their own ideas. Say what it adds here, and its size.
 - On a computer they will use again, a download also serves the next questions, so it can be worth offering for a small gain today. On a temporary machine, such as a chat app's, it's gone afterward, so it has to be worth it for this answer alone.
-- If they will use this computer again and there was no `data/` folder here when you began, they may want the whole setup rather than one thing at a time. Say once, in a sentence, after you have helped them, that you can set everything up.
+- If they will use this computer again and nothing was settled when you began (`folders.py`), they may want the whole setup rather than one thing at a time. Say once, in a sentence, after you have helped them, that you can set everything up.
 
 **How long are they happy to wait?** Run anything slow in the background, and go on with them meanwhile.
 
@@ -54,8 +73,8 @@ Sandboxes such as Claude's code execution only reach domains the user has allowe
 
 This is a whole study. A single question may need only part of it ("What this person needs now").
 
-1. Fetch it into its folder: `fetch_game.py --into data/games <link>`.
-   - **Lichess game without server analysis** (`meta.json` has `"has_evals": false`): if there is no engine here yet, settle first with the user how to check the game ("What this person needs now"). Otherwise, by default, get Lichess's analysis too. Run `lichess_analysis.py <folder> --open --wait --into data/games` in the background, and tell the user that a browser tab is open and they need to click "Request a computer analysis" (Lichess doesn't let API tokens request it). Carry on with the next steps meanwhile. When it finishes, `source.pgn` has Lichess's evals; use them as a second opinion next to the local engine. Skip this if the user says not to bother.
+1. Fetch it into its folder: `fetch_game.py --save <link>`.
+   - **Lichess game without server analysis** (`meta.json` has `"has_evals": false`): if there is no engine here yet, settle first with the user how to check the game ("What this person needs now"). Otherwise, by default, get Lichess's analysis too. Run `lichess_analysis.py <folder> --open --wait --save` in the background, and tell the user that a browser tab is open and they need to click "Request a computer analysis" (Lichess doesn't let API tokens request it). Carry on with the next steps meanwhile. When it finishes, `source.pgn` has Lichess's evals; use them as a second opinion next to the local engine. Skip this if the user says not to bother.
    - Chess.com games: no Lichess analysis unless the user explicitly asks to import the game.
 2. Run `analyze_game.py` on `source.pgn` (`--side me` if it's the user's game) with `--verify` and the engine you choose (usually `--engine stockfish`, so that its marks compare with Lichess's), in the background (it takes a few minutes), and save the annotated PGN and JSON in `data/games/<id>/engine/`. Judge moves by the verified report.
 3. The flagged moves are where to start, not the full list: go through the game yourself too. For each critical moment, find out *why* before saying anything. Look at the position and form your own explanation first, then test it (`COACH.md`, "Think first, then check"): `inspect_position.py` for the facts, `eval_position.py` for the candidate moves and lines you want to talk about, `explorer.py --deviation` for the opening, and `tablebase.py` for endgames with 8 or fewer pieces. When no short tactic explains a moment, don't stop at "it's a long engine line": decide whether it is positional or engine-deep, and for a positional one work out the plan (`COACH.md`, "Positional moments").
@@ -79,14 +98,13 @@ Correct a note when the discussion changes it. Leave out the answer to an exerci
 
 ## Global knowledge: `data/knowledge/`
 
-`data/knowledge/`, under the current working directory, holds what you learn about the user that isn't tied to one game and is worth reusing in later sessions. Read it at the start of any chess-study work. Update it whenever the user tells you something lasting, or you notice a pattern across games.
+`data/knowledge/` holds what you learn about the user that isn't tied to one game and is worth reusing in later sessions. Read it at the start of any chess-study work. Update it whenever the user tells you something lasting, or you notice a pattern across games.
 
 - **`data/knowledge/profile.json`** says who the user is, and nothing more:
   ```json
   {"accounts": {"lichess": "<username>", "chesscom": "<username>"}, "updated": "YYYY-MM-DD"}
   ```
   Everything about those accounts (ratings, game history) lives in `data/players/`, like any other player's. `fetch_user.py <accounts> --set-me` writes it. Never guess a username; ask for it. Tools use the accounts to tell which side the user played (`--side me`, `--me`) and to show the user's games from their side.
-- **`data/knowledge/machine.json`** (optional) holds what `benchmark_engine.py` measured on this computer. The engine tools read it by themselves; don't edit it by hand.
 - **Markdown files for everything else**, one topic per file: `lessons.md` (rules for the board drawn from reviewed games, each with the games where it was missed or applied; a lesson missed in several games is a weakness; format in `COACH.md`; edit it with `lessons.py`), `strengths.md`, `preferences.md` (what they want from this, and how they like to be coached and to work: style, format, language; never what they struggle with or are good at, which goes in `lessons.md` and `strengths.md`).
 - Keep entries short and dated. Correct or remove facts that turn out to be wrong rather than piling up contradictions.
 - Record what the user says about themselves in their own terms. Don't add degree or ranking they didn't give ("the most", "especially", "often").
@@ -101,16 +119,16 @@ One folder per account (username lowercased), the user's own accounts included, 
 
 ## Where output goes: `data/games/<id>/`
 
-Everything produced while working on a game goes in `data/games/<id>/` under the current working directory: downloads, renders, annotated or modified PGNs, notes, analysis. Never write game material anywhere else.
+Everything produced while working on a game goes in `data/games/<id>/`: downloads, renders, annotated or modified PGNs, notes, analysis. Never write game material anywhere else.
 
-- **Getting the folder:** `fetch_game.py --into data/games <link-or-id>` downloads the game, creates the folder and prints its path.
+- **Getting the folder:** `fetch_game.py --save <link-or-id>` downloads the game, creates the folder and prints its path.
 - **Game ids** record the site and the input type, and `fetch_game.py` assigns them: `lichess-game-<id>`, `lichess-study-<study>[-<chapter>]`, `lichess-broadcast-<round>[-<game>]`, `chesscom-live-<id>`, `chesscom-daily-<id>`. Lichess's 12-character player links and `/black` links map to the same 8-character game.
 - **Inputs that aren't site links:**
-  - A local PGN whose `Site` header is a Lichess or Chess.com game: fetch that URL with `--into` and use its folder.
+  - A local PGN whose `Site` header is a Lichess or Chess.com game: fetch that URL with `--save` and use its folder.
   - Any other PGN: `pgn-<file-stem>-<sha1(content)[:10]>`.
   - A bare position: `position-<sha1(fen)[:10]>`.
 - **Fixed files:**
-  - `source.pgn` is the game exactly as downloaded. Don't edit it. `--into` overwrites it on every re-fetch.
+  - `source.pgn` is the game exactly as downloaded. Don't edit it. `--save` overwrites it on every re-fetch.
   - `meta.json` holds the id, canonical URL, the inputs used, the fetch time, and the board `orientation`: black if the link asked for Black's view or the user played Black (or, for games extracted from a history, that player's color). `render_board.py` uses it by default for PGNs in the folder.
   - `engine/lichess.json`: Lichess's own best move for each mistake it marked, if it has analyzed the game. `fetch_game.py` and `lichess_analysis.py` write it.
   - `board.pgn`, `board-2.pgn`...: what was added on the live board, and `what-if.pgn`...: positions with pieces changed there. `live_board.py` writes them; open one with it to carry on.
@@ -156,11 +174,12 @@ Showing and recording:
 - **`coaching/live_board.py`**: a board in the user's browser that you both control, for going over moves together: positions, side lines, what-ifs (take a piece off, pass), notes, arrows, signs, icons, pauses, a button to say "got it", and their questions. How to pace it: `COACH.md`, "Teaching on the live board". Only when you run on the user's own computer.
 - **`coaching/lessons.py`**: adds games and lessons to `data/knowledge/lessons.md` and keeps its counts. What goes in: `COACH.md`, "Remembering lessons".
 
-Setup, all optional except having an engine:
+Setup, all optional except the folders and having an engine:
+- **`setup/folders.py`**: where `data/` and `.cache/` are, and the facts to choose them by: free space, what can be written, signs of a temporary machine. When and how: "Where the files are".
 - **`setup/install_engine.py`**: installs the engines above. **Never without asking the user, with the size** that `--list` shows. If the one you need isn't there, offer to install it rather than judging a position yourself.
 - **`setup/install_syzygy.py`**: endgame tables for the engines that can read them. **Never without asking the user.**
 - **`setup/lichess_login.py`**: gets a Lichess token by logging in from the browser, for the Lichess opening database and private studies. The user chooses: this, or a token they create and give you.
-- **`setup/benchmark_engine.py`**: measures every engine, build and network here. The engine tools then take their defaults from it by themselves: threads, how many positions at once, the faster build. Without it they use sensible ones.
+- **`setup/benchmark_engine.py`**: measures every engine, build and network here. The engine tools then take their defaults from it by themselves (`.cache/machine.json`): threads, how many positions at once, the faster build. Without it they use sensible ones.
 - **`setup/check_network.py`**: which domains are blocked (see "Network access").
 
 ## Reporting problems and contributing

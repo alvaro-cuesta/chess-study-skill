@@ -27,7 +27,7 @@ depends on it:
 Of the settings within 5% of the fastest it keeps the smallest: fewest engines, threads or
 positions at once.
 
-Results go to data/knowledge/machine.json, which chesskit.engine_settings() reads: one entry per
+Results go to .cache/machine.json, which chesskit.engine_settings() reads: one entry per
 engine and configuration, with its version. Tools ignore an entry (and say so) with another
 version or CPU. Takes about 3 minutes for stockfish (--quick: about 1), and 1 to 3 for each
 configuration of the rest: 16 in all for nine of them on a 6-core CPU with a GTX 1060.
@@ -88,6 +88,7 @@ from chesskit import (ANALYSIS_HASH, MACHINE_FILE, ChessError, add_engine_choice
                       hash_size, installed_engine, label, open_engine, open_engines, play_line)
 from eval_many import NODES, Asked, ask_engines, ask_maia, start  # noqa: E402
 from engines import ENGINES, base, installed  # noqa: E402
+from paths import need  # noqa: E402
 from machine import available_cpus  # noqa: E402
 
 import chess  # noqa: E402
@@ -426,6 +427,8 @@ def main(argv: list[str] | None = None) -> int:
     opts = ap.parse_args(argv)
 
     out = Path(opts.out)
+    if out == MACHINE_FILE and not opts.show:
+        need(chess=False)
     try:
         saved = benchmarks(out)
     except (OSError, ValueError, AttributeError):
