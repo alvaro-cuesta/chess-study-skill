@@ -92,6 +92,19 @@ class Builds(TempDirTest):
         with self.assertRaisesRegex(FetchError, "lc0 has no nvidia build for linux-x86-64"):
             self.pick("lc0", "linux-x86-64", files, build="nvidia")
 
+    def test_the_known_release_has_a_file_for_every_system(self):
+        for name, e in engines.ENGINES.items():
+            if "known" not in e:
+                continue
+            for system in e["builds"]["default"]["files"]:
+                with self.subTest(name, system=system), mock.patch("install_engine.system", return_value=system), \
+                        mock.patch("install_engine.http_get_json", side_effect=FetchError("HTTP 403 for x")), \
+                        mock.patch("sys.stderr"):
+                    tag, files = install_engine.candidates(name)
+                    self.assertEqual(tag, e["known"][0])
+                    self.assertRegex(files[0][0], rf"^https://github\.com/{e['repo']}/releases/download/{tag}/\S+-universal\.")
+                    self.assertRegex(files[0][1], r"^[0-9a-f]{64}$")
+
     def test_a_changed_file_is_refused(self):
         with mock.patch("install_engine.download", side_effect=lambda url, to: Path(to).write_bytes(b"other")):
             install_engine.fetch("https://x/a", self.dir / "a")
@@ -108,8 +121,9 @@ class Builds(TempDirTest):
 
 
 class Install(TempDirTest):
-    def install(self, *args, runs=lambda exe: True, system="windows-x86-64", tag="v1", on_path=None):
-        """Install without downloading; `runs` says whether a program works on this computer."""
+    def install(self, *args, runs=lambda exe: True, system="windows-x86-64", tag="v1", on_path=None, refused=None):
+        """Install without downloading; `runs` says whether a program works on this computer, and
+        `refused` what GitHub answers instead of the list of releases."""
         def fetch(url, to, sha256=None):
             if str(to).endswith(".zip"):
                 with zipfile.ZipFile(to, "w") as z:
@@ -126,8 +140,8 @@ class Install(TempDirTest):
                                         "lc0-v1-windows-gpu-nvidia-cuda12.zip"],
                  "official-stockfish/Stockfish": ["stockfish-windows-x86-64-universal.zip"]}
         with mock.patch("install_engine.system", return_value=system), \
-                mock.patch("install_engine.http_get_json", side_effect=lambda url: {
-                    **release(*files[url.split("/repos/")[1].split("/releases")[0]]), "tag_name": tag}), \
+                mock.patch("install_engine.http_get_json", side_effect=refused and FetchError(refused) or (lambda url: {
+                    **release(*files[url.split("/repos/")[1].split("/releases")[0]]), "tag_name": tag})), \
                 mock.patch("install_engine.fetch", side_effect=fetch) as self.fetched, \
                 mock.patch("install_engine.shutil.which", return_value=on_path), \
                 mock.patch("install_engine.check", side_effect=check):
@@ -144,6 +158,30 @@ class Install(TempDirTest):
             self.assertFalse(old.exists())
             self.assertTrue(Path(engines.engine_command("stockfish")[0]).exists())
             self.assertEqual(engines.installed_info("stockfish")["tag"], "v2")
+
+    def test_the_known_release_if_the_list_is_refused(self):
+        """Claude Chat refuses the list of a repository's releases, but not their files."""
+        no = 'HTTP 403 for https://api.github.com/x: {"message": "use add_repo"}'
+        tag, files = engines.ENGINES["stockfish"]["known"]
+        file = "stockfish-windows-x86-64-universal.zip"
+        code, _, err = self.install("stockfish", "--tag", "sf_1", refused=no)
+        self.assertEqual((code, self.fetched.called), (1, False))  # another version isn't what was asked for
+        code, out, err = self.install("stockfish", refused=no)
+        self.assertEqual((code, json.loads(out)["tag"]), (0, tag), err)
+        url, _, sha = self.fetched.call_args.args
+        self.assertEqual((url, sha), (f"https://github.com/official-stockfish/Stockfish/releases/download/{tag}/{file}", files[file]))
+        self.assertIn(f"installing {tag}, the version that this skill knows", err)
+        self.assertNotIn("add_repo", err)
+
+    def test_the_known_release_does_not_replace_what_there_is(self):
+        """It could be older."""
+        self.install("stockfish", tag="sf_99")
+        code, _, err = self.install("stockfish", refused="HTTP 403 for x")
+        self.assertEqual((code, self.fetched.called, engines.installed_info("stockfish")["tag"]), (1, False, "sf_99"))
+        self.assertIn("sf_99 is still installed", err)
+        known = engines.ENGINES["stockfish"]["known"][0]  # unless it's asked for
+        self.assertEqual(self.install("stockfish", "--tag", known, refused="HTTP 403 for x")[0], 0)
+        self.assertEqual(engines.installed_info("stockfish")["tag"], known)
 
     def test_falls_back_to_a_build_for_older_processors(self):
         code, out, _ = self.install("lc0", runs=mock.Mock(side_effect=[False, True]))

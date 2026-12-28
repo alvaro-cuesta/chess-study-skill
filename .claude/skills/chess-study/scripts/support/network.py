@@ -57,17 +57,24 @@ def blocked_hint(url: str) -> str:
             f"domain the skill needs")
 
 
+def refusal(e: urllib.error.HTTPError) -> str:
+    """What came with an HTTP error, if it's text, on one line. It can be asked for more than once."""
+    if not hasattr(e, "refusal"):
+        try:
+            text = " ".join(e.read(2000).decode("utf-8", "replace").split())
+        except Exception:
+            text = ""
+        e.refusal = text
+    return e.refusal
+
+
 def proxy_denied(e: urllib.error.HTTPError) -> bool:
     """True if a 403 came from an egress proxy rather than the site itself."""
     if e.code != 403:
         return False
     if any(h.lower().startswith("x-deny") for h in (e.headers or {}).keys()):
         return True
-    try:
-        body = e.read(2000).decode("utf-8", "replace").lower()
-    except Exception:
-        return False
-    return any(w in body for w in ("allowlist", "not allowed", "host_not_allowed", "egress", "proxy"))
+    return any(w in refusal(e).lower() for w in ("allowlist", "not allowed", "host_not_allowed", "egress", "proxy"))
 
 
 def _fallback_ca_bundles() -> list[str]:
@@ -140,6 +147,8 @@ def http_get(url: str, accept: str | None = None, retries: int = 2,
             why = ""
             if e.code == 400 and e.headers.get_content_type() == "text/plain":
                 why = ": " + e.read(300).decode("utf-8", "replace").strip()
+            if e.code == 403 and refusal(e) and not refusal(e).startswith("<"):  # not a web page
+                why = ": " + refusal(e)[:300]
             raise FetchError(f"HTTP {e.code} for {url}{why}") from None
         except urllib.error.URLError as e:
             raise FetchError(f"network error for {url}: {e.reason}{blocked_hint(url)}") from None

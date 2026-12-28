@@ -27,7 +27,8 @@ def _stockfish(key: str) -> list[str]:
 
 # Per engine: `about`, one line for --list; `mb`, roughly what is downloaded by default, and `disk`,
 # what it takes there if it's much more; `path`, the program to look for on PATH; `repo`, for
-# those that come from a GitHub release.
+# those that come from a GitHub release; `known`, one of those releases and the SHA-256 of its
+# files, to install when GitHub doesn't give the list (GitHub shows them in the release's page).
 # `builds` (--build): the first is the one installed by default. `prefer` is the one to use, if it's
 # installed, when none is asked for; otherwise, the first. `files` are the files of the release to try on
 # each system, best first (maia3 has an installer of its own).
@@ -39,7 +40,20 @@ ENGINES: dict[str, dict] = {
                   "builds": {"default": {"mb": 110, "files": {
                       **{k: _stockfish(k) for k in ("windows-x86-64", "windows-arm64", "linux-x86-64",
                                                     "linux-arm64", "linux-riscv64")},
-                      "macos-x86-64": _stockfish("macos"), "macos-arm64": _stockfish("macos")}}}},
+                      "macos-x86-64": _stockfish("macos"), "macos-arm64": _stockfish("macos")}}},
+                  "known": ("sf_19", {
+                      "stockfish-windows-x86-64-universal.zip":
+                          "3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7",
+                      "stockfish-windows-arm64-universal.zip":
+                          "8372ad3f0d7276deb2c70f801f541ec7db463219fc6d9c7592864e542aa4f401",
+                      "stockfish-linux-x86-64-universal.tar.gz":
+                          "9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f",
+                      "stockfish-linux-arm64-universal.tar.gz":
+                          "fe26cfd1d9db4c8af3d21e24d9ff34cacb31c1f940085a7583da11796f2bac01",
+                      "stockfish-linux-riscv64-universal.tar.gz":
+                          "d4b4d118c003bc669a939d9fb208e3ef6b367730fd79a70dbc278b18475df3d1",
+                      "stockfish-macos-universal.tar.gz":
+                          "a1f0e3bcc5a6927a11fe6fc8e54a779754645f3c2bae2cf13420fd1957adaa77"})},
     "maia3": {"about": "what people of a rating would play, with chances", "mb": 200, "disk": 850,
               "builds": {"cpu": {"mb": 180},
                          "nvidia": {"mb": 2600, "disk": 4400, "systems": ("windows-x86-64", "linux-x86-64")}},

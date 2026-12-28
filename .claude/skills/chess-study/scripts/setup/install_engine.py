@@ -59,6 +59,8 @@ Notes:
   versions are removed once the new one works. They run with the user's permissions, like any
   program: they come from their authors' own pages, and are checked against a checksum where
   there is one.
+- If GitHub refuses the list of releases (Claude's chats do), a first install of stockfish gets
+  the version that this skill knows, with its checksum. It says so.
 - Stockfish is also found in $STOCKFISH and on PATH. Its "universal" build picks the best CPU
   code path itself. It works without a benchmark, which only
   makes it faster on this computer (benchmark_engine.py).
@@ -130,8 +132,18 @@ def get_release(repo: str, tag: str | None = None) -> dict:
     return http_get_json(f"https://api.github.com/repos/{repo}/releases/{f'tags/{tag}' if tag else 'latest'}")
 
 
-def candidates(name: str, tag: str | None = None, build: str | None = None) -> tuple[str, list]:
-    """(tag, files to try with the best first), as (address, SHA-256 or None)."""
+def known_release(name: str) -> dict:
+    """The release in ENGINES, as GitHub would describe it."""
+    e = ENGINES[name]
+    tag, files = e["known"]
+    return {"tag_name": tag, "assets": [
+        {"name": f, "browser_download_url": f"https://github.com/{e['repo']}/releases/download/{tag}/{f}",
+         "digest": f"sha256:{sha}"} for f, sha in files.items()]}
+
+
+def candidates(name: str, tag: str | None = None, build: str | None = None, known: bool = True) -> tuple[str, list]:
+    """(tag, files to try with the best first), as (address, SHA-256 or None). If GitHub
+    doesn't give the list, those of the known release (with `known`), unless another was asked for."""
     e, here = ENGINES[name], system()
     build = build or next(iter(e["builds"]))
     if build in e["builds"]:
@@ -142,7 +154,14 @@ def candidates(name: str, tag: str | None = None, build: str | None = None) -> t
         patterns = [re.escape(build)]
     if not patterns:
         return "", []
-    release = get_release(e["repo"], tag)
+    try:
+        release = get_release(e["repo"], tag)
+    except FetchError as err:
+        if not known or "known" not in e or tag not in (None, e["known"][0]):
+            raise
+        release = known_release(name)
+        print(f"GitHub didn't give the list of releases ({str(err).split(': ')[0]}), so installing "
+              f"{release['tag_name']}, the version that this skill knows. There may be a newer one", file=sys.stderr)
     assets = [(a["name"], (a["browser_download_url"], (a.get("digest") or "").removeprefix("sha256:") or None))
               for a in release["assets"]]
     found = []
@@ -341,7 +360,13 @@ def _install_build(name: str, dest: Path, have: dict, build: str | None, tag: st
                    force: bool) -> tuple[str, bool]:
     """Install one build, with a network if one is needed. Returns its name, and whether it's new."""
     e = ENGINES[name]
-    tag, options = candidates(name, tag, None if build == SYSTEM else build)
+    there = have["builds"].get(build or next(iter(e["builds"])))
+    try:  # the known release could be older than what there is
+        tag, options = candidates(name, tag, None if build == SYSTEM else build, known=bool(tag) or not there)
+    except FetchError as err:
+        if tag or not there:
+            raise
+        raise FetchError(f"{err}\n{name} {there.get('tag')} is still installed") from None
     on_path = None
     if not options:
         on_path = shutil.which(e["path"])
