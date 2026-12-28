@@ -1,7 +1,11 @@
-# Started by hand: Actions > Release > Run workflow.
+# Publishes a release when the version in marketplace.json changes on the default branch.
+# It can also be started by hand (Actions > Release > Run workflow), such as after one that failed.
 name: Release
 
 on:
+  push:
+    branches: [main]
+    paths: [.claude-plugin/marketplace.json]
   workflow_dispatch:
 
 permissions:
@@ -10,15 +14,11 @@ permissions:
 concurrency: release
 
 jobs:
-  test:
-    uses: ./.github/workflows/test.yml
-
-  publish:
-    needs: test # not run unless every test passes on every system
+  version:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write # to create the release and its tag
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }} # empty when there is nothing to publish
     steps:
       - name: Check that this is the main branch
         if: github.ref_name != github.event.repository.default_branch
@@ -26,23 +26,42 @@ jobs:
           echo "::error::Releases are only made from the default branch."
           exit 1
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0 # the version is the last commit that changed the skill
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.x"
-      - run: python scripts/package_skill.py
-      - name: Publish the release
+      - id: check
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          file=$(ls .dist/*.skill)
-          version=$(basename "$file" .skill)
-          version=${version#chess-study-}
-          if gh release view "$version" > /dev/null 2>&1; then
-            echo "::error::$version is already published: the skill hasn't changed since."
-            exit 1
+          version=$(jq -er '.plugins[0].version' .claude-plugin/marketplace.json)
+          published=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if grep -qxF "v$version" <<< "$published"; then
+            echo "::notice::$version is already published. To publish again, change the version."
+          else
+            echo "version=$version" >> "$GITHUB_OUTPUT"
           fi
-          title="${version:0:10} ${version:11:2}:${version:13:2}" # 2026-12-23 15:39
-          gh release create "$version" "$file" --target "$GITHUB_SHA" \
-            --title "$title" --generate-notes
+
+  test:
+    needs: version
+    if: needs.version.outputs.version != ''
+    uses: ./.github/workflows/test.yml
+
+  publish:
+    needs: [version, test] # not run unless every test passes on every system
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to create the release and its tag
+      pull-requests: read # for its description
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - run: python scripts/package_skill.py --release
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          # What's new: the description of the pull request that brought this commit, if any.
+          notes=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].body // ""')
+          gh release create "v$VERSION" ".dist/chess-study-$VERSION.skill" --target "$GITHUB_SHA" \
+            --title "$VERSION" --notes "$notes"
