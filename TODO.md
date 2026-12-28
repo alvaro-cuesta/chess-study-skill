@@ -25,7 +25,7 @@
 - Render themes: let the player customize the colors etc. of the diagrams, and maybe of the live board
 - `SETUP.md` guides the agent through the first time on a persistent environment (2026-12-28). Still to do:
   - Try it with a real new player, in an empty folder. So far only an agent playing the first session has, up to the proposal, without installing anything
-  - An ephemeral environment: `SKILL.md` only says to install the bare minimum. Does it need more? It has to know which one it's on (see "Help the skill understand which environment it's running on"). We probably want to only install or setup things as we go in the ephemeral environments, while in a persistent environment we might want to encourage the user to setup large downloads first
+  - An ephemeral environment: `SKILL.md` only says to install the bare minimum. Does it need more? It has to know which one it's on (see "Help the skill understand which environment it's running on")
 - README: a picture of the live board
 
 ## Multi-environment support
