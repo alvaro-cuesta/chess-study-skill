@@ -247,5 +247,7 @@ To find out whether a tool or a piece of documentation earns its place, give two
   ```
 
   If publishing fails halfway, fix the cause and start it again: `gh workflow run release.yml`.
+- Every pull request to `main` needs a new version, so merging one always publishes it (the user's idea, 2026-12-28). `version.yml` fails without it. In someone else's, set the version yourself before merging: `gh pr checkout <number>`, change it, commit and push.
+  *Why:* Claude's apps bring what is on `main` after any merged pull request, with a new version or not, so people would get changes under the number of the version before.
 - `main` always has to work, published or not.
   *Why:* the version only holds back Claude Code. Claude's apps, the skills installer and a copy by hand get whatever is on `main`.

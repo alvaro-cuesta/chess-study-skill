@@ -1,0 +1,27 @@
+# Every merged pull request reaches people, so each one needs a new version. See DEVELOPING.md.
+name: Version
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: The version is new
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7 # main with the pull request merged into it
+      - run: |
+          git fetch --quiet --depth=1 origin "$GITHUB_BASE_REF"
+          file=.claude-plugin/marketplace.json
+          old=$(git show "FETCH_HEAD:$file" | jq -er '.plugins[0].version')
+          new=$(jq -er '.plugins[0].version' "$file")
+          if [ "$new" = "$old" ] || [ "$(printf '%s\n' "$old" "$new" | sort -V | tail -n 1)" != "$new" ]; then
+            echo "::error file=$file::The version has to be higher than $old, because merging publishes it. If this isn't your repo, you can leave that to its owner."
+            exit 1
+          fi
+          echo "$old -> $new"
