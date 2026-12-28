@@ -15,7 +15,6 @@ Examples:
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import os
 import sys
@@ -70,8 +69,6 @@ FEATURES = {
     "lc0": ("Installing Leela (install_engine.py lc0)",
             ["api.github.com", "github.com", "release-assets.githubusercontent.com",
              "storage.lczero.org", "raw.githubusercontent.com"]),
-    "python-chess": ("Installing python-chess with pip (only if it's missing)",
-                     ["pypi.org", "files.pythonhosted.org"]),
 }
 
 
@@ -115,8 +112,6 @@ def main(argv: list[str] | None = None) -> int:
         if unknown:
             ap.error(f"unknown feature(s): {', '.join(sorted(unknown))}")
         features = {k: v for k, v in FEATURES.items() if k in wanted}
-    elif importlib.util.find_spec("chess") is not None:
-        features.pop("python-chess")  # already installed: pip not needed
 
     domains = sorted({d for _, ds in features.values() for d in ds})
     with ThreadPoolExecutor(max_workers=len(domains)) as pool:

@@ -9,9 +9,6 @@ Everything lives in data/players/<site>-<username>/ (shared with fetch_user.py):
   games/YYYY-MM.pgn    the games themselves, one file per month
   notes.md             your own notes about this player (style, openings, weaknesses)
 
-Standard library only, except that moves needs python-chess, and stats uses it to look inside the
-games (winning chances and endgames); without it, stats leaves those out and says so.
-
 Subcommands (each has its own --help):
   sync     download new games: everything the first time (--since to limit), then only
            what's new, including older games that have ended since. It downloads the oldest games
@@ -118,7 +115,6 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime as dt
-import importlib.util
 import io
 import json
 import os
@@ -652,12 +648,8 @@ def look_inside(pgn: str, rec: dict) -> dict | None:
     return {"chance": seen[min(AFTER_PLIES, last)][3], "endgames": endgames}
 
 
-def look_inside_all(folder: str, rows: list[dict]) -> dict[str, dict] | None:
-    """look_inside() for each game that has a PGN and can be replayed, by id. None without python-chess."""
-    try:
-        import chess  # noqa: F401
-    except ImportError:
-        return None
+def look_inside_all(folder: str, rows: list[dict]) -> dict[str, dict]:
+    """look_inside() for each game that has a PGN and can be replayed, by id."""
     by_id = {r["id"]: r for r in rows}
     seen = {gid: look_inside(pgn, by_id[gid]) for gid, pgn in find_pgns(folder, rows).items()}
     return {gid: s for gid, s in seen.items() if s}
@@ -897,16 +889,12 @@ def stats(rows: list[dict], who: str, top: int, inside: dict[str, dict] | None) 
             if after:
                 print(f"      after move 10, {after}")
 
-    if inside is None:
-        print("\nLeft out: winning chances and endgames. They need python-chess "
-              "(python -m pip install --user chess)")
-    else:
-        if all(s["chance"] is None for s in inside.values()):
-            print("  No winning chances after move 10: none of these games has evals saved")
-        endgame_stats(rows, inside)
-        if len(inside) < len(rows):
-            print(f"  Left out of the endgames and winning chances: {len(rows) - len(inside)} games "
-                  "whose moves are missing or can't be replayed")
+    if all(s["chance"] is None for s in inside.values()):
+        print("  No winning chances after move 10: none of these games has evals saved")
+    endgame_stats(rows, inside)
+    if len(inside) < len(rows):
+        print(f"  Left out of the endgames and winning chances: {len(rows) - len(inside)} games "
+              "whose moves are missing or can't be replayed")
 
     print("\nHow games ended:")
     for res, label in (("win", "wins"), ("loss", "losses"), ("draw", "draws")):
@@ -1049,8 +1037,6 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if o.cmd == "extract":
             return extract(o.ids, PLAYERS_DIR, o.into)
-        if o.cmd == "moves" and not importlib.util.find_spec("chess"):
-            raise FetchError("moves needs python-chess: python -m pip install --user chess")
         targets = resolve_players(o)
         since = (dt.datetime.fromisoformat(o.since).replace(tzinfo=dt.timezone.utc)
                  if o.cmd == "sync" and o.since else None)

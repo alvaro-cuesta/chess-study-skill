@@ -1,0 +1,15 @@
+chess/__init__.py,sha256=5gdKAbxsg7Go_ZNizM872DaSmA_Hwx5iTs4vex-wdLo,182596
+chess/chesstb.py,sha256=id-KgGj7_vI9HR5GbMxsOycS48Iw2tNEKb_OIuqPheQ,142713
+chess/engine.py,sha256=F2n26segB2Kwto5BGo1_7nfiZmKoOya2XPsCP-mTb1E,134283
+chess/gaviota.py,sha256=P55Vxee7yaAy51Ze9GqCs6Fuo3c2AS9_WhVWMUBRJ8U,60483
+chess/pgn.py,sha256=A7MCD2mypdAew_FQ3hDGydEPcQSqVohttjLV6D50kww,76289
+chess/polyglot.py,sha256=BNQAuKwwWSs02iqk4xKKHlwd23ydCrKL4HxSoUsPfPg,27476
+chess/py.typed,sha256=47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU,0
+chess/svg.py,sha256=N89KOETE-cXjlEnxjnXUzNiu_P3ysTeQF2XV9rEI8JE,34525
+chess/syzygy.py,sha256=TXYerUNgN0WB81yjnKQ94Voyqs80Z-wWD4pWWefDkvM,69912
+chess/variant.py,sha256=xl-Qp3SHH0QtP6uxwp5JruhIRxmwhm4JenLGGfP1t9k,54567
+chess-2.1.0.dist-info/licenses/LICENSE.txt,sha256=jOtLnuWt7d5Hsx6XXB2QxzrSe2sWWh3NgMfFRetluQM,35147
+chess-2.1.0.dist-info/METADATA,sha256=sm8vUkyFfQM4qL2txHjw81j-o-6FLsQLtpWiGn6fXo0,16918
+chess-2.1.0.dist-info/WHEEL,sha256=mOdXR9C3wMVov7cSY8PY-XCzo3SmmWCHvGQr5csJoao,91
+chess-2.1.0.dist-info/top_level.txt,sha256=KQh_dmhsO-MtGPgCihpBa-q5XF6tGfA9_MKDXETuyss,6
+chess-2.1.0.dist-info/RECORD,,

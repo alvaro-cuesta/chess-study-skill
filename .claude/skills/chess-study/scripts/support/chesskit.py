@@ -19,19 +19,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-try:
-    import chess
-    import chess.engine
-    import chess.pgn
-except ImportError:
-    sys.exit("error: python-chess is required: python -m pip install --user chess")
-
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
-import engines  # noqa: E402
+import engines  # noqa: E402  (before chess: it says so if Python is too old)
 import network  # noqa: E402
 from machine import available_cpus, free_memory_mb  # noqa: E402
 from paths import MACHINE as MACHINE_FILE, OLD_MACHINE, PROFILE, check  # noqa: E402
+
+import chess  # noqa: E402
+import chess.engine  # noqa: E402
+import chess.pgn  # noqa: E402
 
 
 class ChessError(Exception):
@@ -116,15 +113,12 @@ def line_san(board: chess.Board, moves: list[chess.Move], limit: int | None = No
 
 
 def comments_of(node: chess.pgn.GameNode) -> str:
-    """The raw comment, with its [%...] commands (python-chess 2 keeps a list, 1 a string)."""
-    return " ".join(node.comments) if hasattr(node, "comments") else node.comment
+    """The raw comment, with its [%...] commands."""
+    return " ".join(node.comments)
 
 
 def set_comment(node: chess.pgn.GameNode, comment: str) -> None:
-    if hasattr(node, "comments"):
-        node.comments = [comment] if comment else []
-    else:
-        node.comment = comment
+    node.comments = [comment] if comment else []
 
 
 # --------------------------------------------------------------------------- positions from CLI

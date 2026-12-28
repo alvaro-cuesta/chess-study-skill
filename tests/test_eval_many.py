@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import chess
 from helpers import TempDirTest, fake_engines, run
+import chess
 import eval_many
 import engines
 import player_games

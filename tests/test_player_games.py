@@ -360,13 +360,6 @@ class StatsInside(TempDirTest):
         self.assertIn("No winning chances after move 10: none of these games has evals saved", out)
         self.assertNotIn("Left out", out)
 
-    def test_without_python_chess_it_says_what_is_missing(self):
-        with mock.patch.dict(sys.modules, {"chess": None}):
-            out = self.stats(("win", shuffle(20, {20: "0.0"})))
-        self.assertIn("Left out: winning chances and endgames. They need python-chess", out)
-        self.assertNotIn("any endgame", out)
-        self.assertIn("How games ended:", out)
-
 
 class Moves(TempDirTest):
     def rows(self, moves, fen=None, **kw):
@@ -446,12 +439,6 @@ class Moves(TempDirTest):
         err = p.stderr.read()
         p.stderr.close()
         self.assertEqual((p.wait(), err), (0, b""))
-
-    def test_without_python_chess(self):
-        with mock.patch.dict(sys.modules, {"chess": None}):
-            code, _, err = run(player_games.main, "moves", "lichess:Me")
-        self.assertEqual(code, 1)
-        self.assertIn("python-chess", err)
 
 
 class FindPgns(TempDirTest):
