@@ -34,6 +34,14 @@ class Network(unittest.TestCase):
         self.assertIn("Invalid speed", self.failure(
             b"HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s" % (len(body), body)))
 
+    def test_the_reason_for_a_refusal_is_shown(self):
+        body = b'{"message": "this repository is not in the session"}'
+        head = b"HTTP/1.1 403 Forbidden\r\nContent-Length: %d\r\n\r\n"
+        message = self.failure(head % len(body) + body)
+        self.assertIn("HTTP 403 for", message)
+        self.assertIn("not in the session", message)
+        self.assertNotIn("<html", self.failure(head % 17 + b"<html>x</html>   "))
+
 
 if __name__ == "__main__":
     unittest.main()

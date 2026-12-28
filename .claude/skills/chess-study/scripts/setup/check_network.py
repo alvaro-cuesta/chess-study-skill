@@ -26,10 +26,15 @@ from concurrent.futures import ThreadPoolExecutor
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
-from network import DROPPED, USER_AGENT, proxy_denied, urlopen  # noqa: E402
+from engines import ENGINES  # noqa: E402
+from network import DROPPED, USER_AGENT, proxy_denied, refusal, urlopen  # noqa: E402
 
-# Domain -> a small URL on it that normally answers (any HTTP answer from the real
-# server counts as reachable; a 403 from a proxy or a connection failure does not).
+# In Claude's chats, GitHub refuses the list of releases but not their files, so ask for a file.
+_release, _files = ENGINES["stockfish"]["known"]
+KNOWN_FILE = f"https://github.com/{ENGINES['stockfish']['repo']}/releases/download/{_release}/{next(iter(_files))}"
+
+# Domain -> a URL on it that normally answers (only the start of the answer is read). Any HTTP answer counts as reachable, except
+# a 403: none of these gives one normally, so a proxy or the site is refusing us.
 PROBES = {
     "lichess.org": "https://lichess.org/api/user/lichess",
     "explorer.lichess.org": "https://explorer.lichess.org/masters?moves=1&topGames=0",
@@ -37,7 +42,7 @@ PROBES = {
     "www.chess.com": "https://www.chess.com/callback/live/game/12345678901",
     "api.chess.com": "https://api.chess.com/pub/player/hikaru",
     "api.github.com": "https://api.github.com/repos/official-stockfish/Stockfish/releases/latest",
-    "github.com": "https://github.com/official-stockfish/Stockfish",
+    "github.com": KNOWN_FILE,
     "codeload.github.com": "https://codeload.github.com/CSSLab/maia3/zip/HEAD",
     "release-assets.githubusercontent.com": "https://release-assets.githubusercontent.com/",
     "raw.githubusercontent.com": "https://raw.githubusercontent.com/CallOn84/LeelaNets/HEAD/README.md",
@@ -45,6 +50,7 @@ PROBES = {
     "huggingface.co": "https://huggingface.co/api/models/UofTCSSLab/Maia3-5M",
     "us.aws.cdn.hf.co": "https://us.aws.cdn.hf.co/",
     "download.pytorch.org": "https://download.pytorch.org/whl/cpu/torch/",
+    "download-r2.pytorch.org": "https://download-r2.pytorch.org/",
     "pypi.org": "https://pypi.org/simple/chess/",
     "files.pythonhosted.org": "https://files.pythonhosted.org/",
 }
@@ -57,10 +63,10 @@ FEATURES = {
                   "(install_syzygy.py)", ["tablebase.lichess.org"]),
     "chesscom": ("Chess.com games, players and histories", ["www.chess.com", "api.chess.com"]),
     "stockfish": ("Installing Stockfish (install_engine.py stockfish)",
-                  ["api.github.com", "github.com", "release-assets.githubusercontent.com"]),
+                  ["github.com", "release-assets.githubusercontent.com"]),  # api.github.com only for the latest
     "maia3": ("Installing Maia-3 (install_engine.py maia3)",
               ["github.com", "codeload.github.com", "huggingface.co", "us.aws.cdn.hf.co", "download.pytorch.org",
-               "pypi.org", "files.pythonhosted.org"]),
+               "download-r2.pytorch.org", "pypi.org", "files.pythonhosted.org"]),
     "lc0": ("Installing Leela (install_engine.py lc0)",
             ["api.github.com", "github.com", "release-assets.githubusercontent.com",
              "storage.lczero.org", "raw.githubusercontent.com"]),
@@ -70,19 +76,26 @@ FEATURES = {
 
 
 def probe(domain: str) -> tuple[str, str]:
-    """('ok' | 'blocked', detail)."""
+    """('ok' | 'blocked' | 'refused', detail). Refused: a 403 that doesn't say that it's for the domain."""
     req = urllib.request.Request(PROBES[domain], headers={"User-Agent": USER_AGENT})
     try:
         with urlopen(req) as resp:
             return "ok", f"HTTP {resp.status}"
-    except urllib.error.HTTPError as e:
+    except (urllib.error.URLError, *DROPPED) as e:
+        if getattr(req, "redirect_dict", None):  # it answered, and the one it sent us to has its own probe
+            return "ok", "it redirects"
+        return failure(e)
+
+
+def failure(e: Exception) -> tuple[str, str]:
+    if isinstance(e, urllib.error.HTTPError):
         if proxy_denied(e):
             return "blocked", "HTTP 403 from a proxy"
+        if e.code == 403:
+            said = refusal(e)
+            return "refused", "HTTP 403" + (f": {said[:200]}" if said and not said.startswith("<") else "")
         return "ok", f"HTTP {e.code} (server reached)"
-    except urllib.error.URLError as e:
-        return "blocked", str(e.reason)
-    except DROPPED as e:
-        return "blocked", str(e) or type(e).__name__
+    return "blocked", str(getattr(e, "reason", "") or e) or type(e).__name__
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -110,14 +123,16 @@ def main(argv: list[str] | None = None) -> int:
         results = dict(zip(domains, pool.map(probe, domains)))
 
     blocked = [d for d in domains if results[d][0] == "blocked"]
+    refused = [d for d in domains if results[d][0] == "refused"]
     sys.stdout.reconfigure(encoding="utf-8")
     if opts.json:
         print(json.dumps({"domains": {d: {"status": s, "detail": det} for d, (s, det) in results.items()},
                           "blocked": blocked,
+                          "refused": refused,
                           "features": {k: {"description": desc, "domains": ds,
                                            "ok": all(results[d][0] == "ok" for d in ds)}
                                        for k, (desc, ds) in features.items()}}, indent=2))
-        return 1 if blocked else 0
+        return 1 if blocked or refused else 0
 
     for key, (desc, ds) in features.items():
         ok = all(results[d][0] == "ok" for d in ds)
@@ -129,6 +144,12 @@ def main(argv: list[str] | None = None) -> int:
         print("\nAllow these domains in the sandbox's network settings, then try again:")
         for d in blocked:
             print(f"  {d}")
+    if refused:
+        print("\nThese refuse us (HTTP 403), and allowing the domain may change nothing. A chat app may limit what "
+              "it lets through of a site (GitHub did this in one of Claude's chats), or the site may limit requests:")
+        for d in refused:
+            print(f"  {d}")
+    if blocked or refused:
         return 1
     print("\nAll needed domains are reachable.")
     return 0

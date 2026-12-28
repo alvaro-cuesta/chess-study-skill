@@ -35,9 +35,10 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
     - Explore the options before building one. A page (artifact) can hold a board to play on, as ChessDrive's do, but pages can feel awkward
     - A published page can also keep data that Claude reads and writes, and has a button-like way to send something to the Claude Code session that published it (from the docs on 2026-12-26, not tried). So one page could be the shared board everywhere, phone included. To test: does it work in the phone app, how fast does Claude hear a move, and can Claude Chat read the data too?
     - In Claude Chat on the web and the desktop app, Claude can draw inside the conversation, and a click there can send it a message. Not in the phone apps
-- **Help the skill understand which environment it's running on**, persistent or ephemeral, so that it can behave differently
-  - Why it matters: on an ephemeral one, my files are lost with the chat (the coach should offer me a ZIP before I leave: `SKILL.md` says so since 2026-12-28, not tried), the engines have to be installed again, large downloads and benchmarks are wasted, and the live board can't be opened
-  - Done for the folders (2026-12-28): `folders.py` reports the signs, and `SKILL.md` says how to weigh them. To test: is it right in Claude Chat, in the cloud and in a sandbox? The signs come from the docs and weren't tried there. Also to test: the proposed folders on macOS and on a Linux desktop (tried on Windows, and on Linux only inside WSL). Then use the same for the rest (downloads, benchmarks, the live board)
+- See how the skill does on other machines, when I use it there:
+  - Claude Chat: does it make a ZIP only when I say yes?
+  - A real sandbox: does the agent ask for access, instead of giving up or saving in the wrong place?
+  - macOS and a Linux desktop: are the folders that `folders.py` proposes right?
 - Other affordances for each place where I may be using the skill, and sometimes several at the same time on the same conversation, so what works in one may not open in another. Then say in `SKILL.md` what to use where. What is known (2026-12-26, from the docs except where it says tried):
 
   | Place | The skill runs on | Files stay | Showing a picture | Live board |

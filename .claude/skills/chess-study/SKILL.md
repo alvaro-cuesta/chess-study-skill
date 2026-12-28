@@ -28,12 +28,12 @@ If it says that nothing is settled, the tools can still answer, but the ones tha
 
 - **A computer they will use again:** the proposed folders are good if they can be written and the drive has space to spare after what this person may end up installing: from 100 MB for one engine to about 8 GB for everything, nearly all of it in the cache. Use them (`--save`). If the space is tight, or another drive is clearly better, ask before you download anything large. Their chess is small, so that doesn't have to hold up the answer: the two can be on different drives, and `--save --cache` changes the cache later.
 - **A sandbox that doesn't let you write there:** ask for access to them, and to the settings file, if your environment has a way. If it doesn't, and the current folder is one for their chess or an empty one they made for this, use it (`--here`), and tell them to start you there each time. If it has something else in it, such as a project from work, ask.
-- **Clearly temporary, such as a chat app's machine:** `--here`, and don't trouble them with folders. But their files are lost with it, so once there are notes worth keeping, offer a ZIP of `data/`. If they have been here before, ask for the last one.
+- **Clearly temporary, such as a chat app's machine:** `--here`, run from the home folder or wherever you work, never from the skill's, and don't trouble them with folders. But their files are lost with it. So once there are new notes worth keeping, tell them so in a sentence and ask whether they want a ZIP of `data/`, to upload at the start of their next chat. Whether to have one is their choice: make it only when they say yes to that. If they don't answer, or ask you to remember something, that isn't a yes, so carry on with the chess. Don't ask for a ZIP from before: whoever has one knows. Only if they count on something from another chat ("like last time"), explain that you can't see it, and that they can upload the ZIP if they have one. Then unpack it so that its `data/` is the one in use, and read the notes.
 - **If you can't tell,** treat it as one they will use again, and say what you assumed: notes lost by a wrong guess can't be recovered.
 
 When you settle it, tell them where their chess is, except on a clearly temporary machine. If its path is in OneDrive, say that it's synced: a good backup, but the notes are personal. If they say that they have used this before and there is nothing here, look for their folder with them before starting an empty one.
 
-If it's settled only by what is in the current folder, their chess is found there and nowhere else. Carry on with it, and offer once, after you have helped them, to have it found from any folder: `--save --data data --cache .cache`, run from there, or the proposed folders. If they don't want to, note it in `data/knowledge/preferences.md`.
+On a computer they will use again, if it's settled only by what is in the current folder, their chess is found there and nowhere else. Carry on with it, and offer once, after you have helped them, to have it found from any folder: `--save --data data --cache .cache`, run from there, or the proposed folders. If they don't want to, note it in `data/knowledge/preferences.md`.
 
 If there is chess in two places, the current folder and the one in the settings, the tools that use it stop and show both. Don't choose for them, not even to answer quickly: ask which one is theirs. The answer is remembered, and `folders.py --help` says how to give it and how to combine the two.
 
@@ -41,7 +41,7 @@ If there is chess in two places, the current folder and the one in the settings,
 
 ## What this person needs now
 
-Someone with a question about chess wants an answer, not an interview. What helps them most depends on who is asking, what they asked and how, what is already here, and whether they will use this computer again. So think it through each time. What follows is how to weigh it, and the cases are examples, not rules: when they don't fit the person in front of you, do what helps that person. Only one thing is fixed: never install anything without asking.
+Someone with a question about chess wants an answer, not an interview. What helps them most depends on who is asking, what they asked and how, what is already here, and whether they will use this computer again. `folders.py` shows the signs of a temporary machine, so look at them before you offer a download, a benchmark or the live board. Think it through each time. What follows is how to weigh it, and the cases are examples, not rules: when they don't fit the person in front of you, do what helps that person. Only one thing is fixed: never install anything without asking.
 
 **How much of a good answer can you give right now?** A lot is at hand without a download: the rules and the facts of a position, the evals and best moves of a game that Lichess has analyzed (`engine/lichess.json`), the opening explorer, the online tablebase.
 
@@ -66,8 +66,9 @@ Someone with a question about chess wants an answer, not an interview. What help
 Sandboxes such as Claude's code execution only reach domains the user has allowed, so a feature can fail just because its domain isn't on the list.
 
 - When a tool fails with a network error or a "blocked" message (they mention `check_network.py`), run `python scripts/setup/check_network.py`. It probes every domain and prints which features are blocked and the exact domains to allow. `--only explorer,tablebase` checks just some features. In a sandboxed environment, running it once at the start of a session avoids surprises.
-- Then tell the user which domains to add and what each one unlocks, and that they're added in their environment's network allowlist (in Claude apps, the code execution settings). Ask them to tell you when it's done, and re-run the check.
-- Don't work around a block: no mirrors, other hosts or proxies. Carry on with what works (e.g. local engine analysis without the explorer) and say what is missing.
+- Then tell the user which domains to add and what each one unlocks, and where they're allowed: the environment usually says so with the error. Ask them to tell you when it's done, and re-run the check.
+- "Refused" is another case: the domain may be allowed already, so don't ask the user to allow it. Don't add repositories to the chat or change its settings to get around it either.
+- Don't work around a block or a refusal: no mirrors, other hosts or proxies, and no engines from a package manager (`apt`, `pip`...), which has whatever version it has. Carry on with what works (e.g. local engine analysis without the explorer, or Lichess's analysis without an engine), and tell the user what failed and what is missing when it happens, not only if they ask.
 
 ## How to study a game
 

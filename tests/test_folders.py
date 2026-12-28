@@ -212,6 +212,21 @@ class Folders(TempDirTest):
         self.assertFalse(Path(".cache/secrets/lichess_token").exists() or Path("data/knowledge/machine.json").exists())
         self.assertEqual(self.found("__import__('network').lichess_token()"), "secret")
 
+    def test_never_inside_the_skill(self):
+        """An agent may run the tools from there, and it has a data/ of its own (seen in Claude Chat)."""
+        skill = self.dir / "chess-study"
+        shutil.copytree(SCRIPTS, skill / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+        (skill / "data").mkdir()
+        os.chdir(skill)
+        for args in (["--here"], ["--save", "--data", "data", "--cache", self.dir / "big"],
+                     ["--save", "--data", self.dir / "mine", "--cache", ".cache"]):
+            with self.subTest(args):
+                code, _, err = self.python(skill / "scripts/setup/folders.py", *args)
+                self.assertEqual(code, 1)
+                self.assertIn("the skill's own folder", err)
+        self.assertEqual(list((skill / "data").iterdir()), [])
+        self.assertFalse(self.settings.exists() or (skill / ".cache").exists() or (self.dir / "mine").exists())
+
     def test_one_folder_inside_the_other(self):
         for data, cache in (("a", "a"), ("a", "a/b"), ("a/b", "a")):
             with self.subTest(data=data, cache=cache):
@@ -240,7 +255,7 @@ class Folders(TempDirTest):
             self.assertIn("can't write there", folders.about(self.home))
 
     def test_signs_of_a_temporary_machine(self):
-        self.assertIn("Claude Code running in the cloud", folders.temporary_signs({"CLAUDE_CODE_REMOTE": "true"}))
+        self.assertIn("$CLAUDE_CODE_REMOTE, for Claude running in the cloud", folders.temporary_signs({"CLAUDE_CODE_REMOTE": "true"}))
         self.assertIn("a container", folders.temporary_signs({"container": "podman"}))
 
 

@@ -171,8 +171,8 @@ def temporary_signs(env=os.environ) -> list[str]:
     signs = []
     if Path("/mnt/user-data").is_dir():
         signs.append("/mnt/user-data, which Claude's chats have")
-    if env.get("CLAUDE_CODE_REMOTE") == "true":
-        signs.append("Claude Code running in the cloud")
+    if env.get("CLAUDE_CODE_REMOTE") == "true":  # Claude's chats have it too (seen on 2026-12-28)
+        signs.append("$CLAUDE_CODE_REMOTE, for Claude running in the cloud")
     if env.get("CODESPACES") == "true":
         signs.append("GitHub Codespaces")
     if Path("/.dockerenv").exists() or Path("/run/.containerenv").exists() or env.get("container"):
@@ -209,6 +209,11 @@ def report() -> None:
 # --------------------------------------------------------------------------- settling it
 
 def make(data: Path, cache: Path) -> None:
+    skill = Path(SCRIPTS).resolve().parent
+    for folder in (data, cache):
+        if skill in folder.resolve().parents:
+            raise ValueError(f"{folder.resolve()} is in the skill's own folder, which an update replaces. "
+                             "Run this from another folder, or give another one")
     for folder in (data, cache):
         folder.mkdir(parents=True, exist_ok=True)
         if not can_write(folder):
