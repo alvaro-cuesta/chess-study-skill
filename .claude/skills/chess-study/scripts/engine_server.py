@@ -22,6 +22,7 @@ Examples:
   engine_server.py start game1 --engine stockfish   # threads and hash chosen for this computer
   engine_server.py start game1 --engine stockfish --hash 512 --idle 1200
   eval_position.py games/<id>/source.pgn --at 16w --server game1
+  engine_server.py start leela --engine lc0 --build nvidia
   engine_server.py list
   engine_server.py clear game1                  # empty its hash
   engine_server.py stop game1                   # or: stop --all
@@ -114,7 +115,7 @@ def ping(name: str) -> str:
 # --------------------------------------------------------------------------- the server
 
 class Server:
-    def __init__(self, name: str, kind: str, threads: int, hash_mb: int, idle: int):
+    def __init__(self, name: str, kind: str, threads: int | None, hash_mb: int | None, idle: int):
         from chesskit import engine_options
         from install_engine import engine_command, missing
         command = engine_command(kind)
@@ -125,7 +126,8 @@ class Server:
         # window of its own: CREATE_NO_WINDOW prevents that.
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         self.proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     stderr=subprocess.STDOUT, text=True, bufsize=1, creationflags=flags)
+                                     stderr=None,  # to the log: lc0 writes there what isn't for the tools
+                                     text=True, bufsize=1, creationflags=flags)
         self.client: socket.socket | None = None
         self.client_lock = threading.Lock()
         self.ready = threading.Event()
@@ -309,11 +311,11 @@ def start(name: str, kind: str, threads: int | None, hash_mb: int | None, idle: 
             raise SystemExit(f"engine {name!r} (process {st['pid']}) isn't answering; use another name")
         state_file(name).unlink(missing_ok=True)  # left over from a crash
     from chesskit import engine_settings, hash_size
-    from install_engine import engine_command, missing
+    from install_engine import base, engine_command, missing, parts
     if not engine_command(kind):
         raise SystemExit(missing(kind))
     threads = threads or engine_settings(kind)["single_threads"]
-    hash_mb = hash_mb or hash_size(kind, threads, 5)
+    hash_mb = hash_mb or (hash_size(kind, threads, 5) if base(kind) == "stockfish" else None)
     SERVERS.mkdir(parents=True, exist_ok=True)
     log = open(SERVERS / f"{name}.log", "a", encoding="utf-8")
     kwargs: dict = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": log, "close_fds": True}
@@ -322,8 +324,11 @@ def start(name: str, kind: str, threads: int | None, hash_mb: int | None, idle: 
                                    | subprocess.CREATE_NO_WINDOW)
     else:
         kwargs["start_new_session"] = True
-    subprocess.Popen([sys.executable, os.path.abspath(__file__), "serve", name, "--threads",
-                      str(threads), "--hash", str(hash_mb), "--idle", str(idle), "--engine", kind],
+    engine, build, net = parts(kind)
+    subprocess.Popen([sys.executable, os.path.abspath(__file__), "serve", name, "--idle", str(idle),
+                      *(["--threads", str(threads)] if threads else []), *(["--hash", str(hash_mb)] if hash_mb else []),
+                      "--engine", engine,
+                      *(["--build", build] if build else []), *(["--net", net] if net else [])],
                      cwd=os.getcwd(), **kwargs)
     deadline = time.time() + 60
     while time.time() < deadline:
@@ -341,7 +346,7 @@ def sizes(st: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from install_engine import ENGINES
+    from chesskit import ChessError, add_engine_choice, configured, label
     ap = argparse.ArgumentParser(
         description="Keep a named engine running between tool calls.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -352,7 +357,7 @@ def main(argv: list[str] | None = None) -> int:
     for cmd in ("start", "serve"):
         p = sub.add_parser(cmd, **({"help": "start an engine"} if cmd == "start" else {}))
         p.add_argument("name")
-        p.add_argument("--engine", choices=ENGINES, required=True, help="which engine")
+        add_engine_choice(p, required=True, help="which engine")
         p.add_argument("--threads", type=int, help="engine threads (default: chosen for this computer)")
         p.add_argument("--hash", type=int, metavar="MB",
                        help="hash (default: enough for 5 s searches, if the memory is free)")
@@ -365,12 +370,17 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("list", help="list running engines")
     opts = ap.parse_args(argv)
 
+    if opts.cmd in ("start", "serve"):
+        try:
+            kind = configured(opts.engine, opts.build, opts.net)
+        except ChessError as e:
+            raise SystemExit(f"error: {e}") from None
     if opts.cmd == "serve":
-        Server(opts.name, opts.engine, opts.threads, opts.hash, opts.idle).serve()
+        Server(opts.name, kind, opts.threads, opts.hash, opts.idle).serve()
         return 0
     if opts.cmd == "start":
-        st = start(opts.name, opts.engine, opts.threads, opts.hash, opts.idle)
-        print(f"started {st['name']}: {st['engine']}{sizes(st)}"
+        st = start(opts.name, kind, opts.threads, opts.hash, opts.idle)
+        print(f"started {st['name']}: {st['engine']}{label(st['kind'])}{sizes(st)}"
               f"{', endgame tables' if st.get('syzygy') else ''}; stops after {st['idle']} s idle")
         return 0
     if opts.cmd == "list":
@@ -383,7 +393,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{n}: not answering (process {st['pid'] if st else '?'})")
             elif st and state == "running":
                 running += 1
-                print(f"{n}: {st['engine']}{sizes(st)}, idle limit {st['idle']} s, "
+                print(f"{n}: {st['engine']}{label(st['kind'])}{sizes(st)}, idle limit {st['idle']} s, "
                       f"started {st['started']}")
             else:
                 state_file(n).unlink(missing_ok=True)

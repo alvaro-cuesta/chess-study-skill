@@ -73,7 +73,7 @@ class Docs(unittest.TestCase):
                 with self.subTest(name, example=line):
                     if re.match(r"(eval_position|analyze_game|benchmark_engine)\.py|engine_server\.py start", line):
                         self.assertRegex(line, r"--(engine|server|show)\b")
-                    if "--engine maia3" in line:
+                    if "eval_position.py" in line and "--engine maia3" in line:
                         self.assertIn("--elo", line)
                     if line.startswith("install_engine.py"):
                         self.assertRegex(line, rf"--list|\b({'|'.join(ENGINES)})\b")

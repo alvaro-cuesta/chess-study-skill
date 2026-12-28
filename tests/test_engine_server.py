@@ -125,11 +125,26 @@ class EngineServer(TempDirTest):
 
     def test_tools_take_the_engine_from_the_server(self):
         self.start()
-        opts = mock.Mock(server="e", engine=None)
+        opts = mock.Mock(server="e", engine=None, build=None, net=None)
         self.assertEqual(chesskit.chosen_engine(opts), "stockfish")
         opts.engine = "lc0"
         with self.assertRaisesRegex(chesskit.ChessError, "'e' is stockfish, not lc0"):
             chesskit.chosen_engine(opts)
+        opts.engine, opts.build = "stockfish", "nvidia"
+        with self.assertRaisesRegex(chesskit.ChessError, "'e' is stockfish, not nvidia"):
+            chesskit.chosen_engine(opts)
+
+    def test_starts_the_configuration_asked_for(self):
+        class Started(Exception):
+            pass
+        with mock.patch("install_engine.resolve", side_effect=lambda kind, dest=None: kind), \
+                mock.patch("install_engine.engine_command", return_value=["fake"]), \
+                mock.patch("engine_server.subprocess.Popen", side_effect=Started) as popen, self.assertRaises(Started):
+            engine_server.main(["start", "x", "--engine", "lc0", "--build", "cpu", "--net", "medium"])
+        popen.call_args.kwargs["stdout"].close()
+        self.assertEqual(popen.call_args.args[0][-6:], ["--engine", "lc0", "--build", "cpu", "--net", "medium"])
+        code, _, err = run(engine_server.main, "start", "x", "--engine", "stockfish", "--net", "medium")
+        self.assertIn("stockfish has no --net medium", str(code))
 
     def test_starting_one_needs_an_engine(self):
         code, _, err = run(engine_server.main, "start", "e")

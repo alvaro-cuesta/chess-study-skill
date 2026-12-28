@@ -11,27 +11,46 @@ something we measured (small trials of our own are noted):
   stockfish     the strongest, and the one Lichess analyzes with, so the evals can be compared.
                 For the best moves and lines, and for checking a move or a claim
   maia3         predicts what people of a given rating play, with the chance of each move. One
-                model for all ratings (Lichess's; its authors use 600 to 2600). No search and no
-                evals: it also predicts the mistakes. The largest: it brings its own Python
-                packages
+                model for all ratings (Lichess's; its authors use 600 to 2600). It also predicts
+                the mistakes, and doesn't look ahead, so it isn't for judging moves. The
+                largest: it brings its own Python packages
   lc0           Leela Chess Zero. It learned by playing itself, and looks at far fewer positions
                 but judges each better: known for positional play and long-term plans, and weaker
                 than Stockfish at short tactics. In a trial on 37 balanced, quiet positions, its
-                move was Stockfish's first choice in 21 and among its top five in the rest. With
-                an NVIDIA card (GTX 1060) it saw 11 times more, and did no better by that measure
+                move was Stockfish's first choice in 21 and among its top five in the rest, both
+                on a CPU and with an NVIDIA card
 
 Examples:
   install_engine.py stockfish               # the latest release
   install_engine.py stockfish --tag sf_18   # a specific one
-  install_engine.py --list                  # the engines, their size, and which are installed
+  install_engine.py --list                  # the engines, their configurations and sizes, and
+                                            # which are installed
   install_engine.py maia3
-  install_engine.py lc0 --net medium
-  install_engine.py lc0 --remove
+  install_engine.py lc0 --build nvidia      # for an NVIDIA graphics card, on Windows
+  install_engine.py lc0 --net medium        # one more network
+  install_engine.py lc0 --remove            # all of it, or only one --build or --net
   install_engine.py stockfish --which       # print the installed engine's path
   install_engine.py stockfish --check       # see if a newer release exists
 
+Builds and networks (--build, --net):
+- They are kept side by side, and each one you install is added to the rest. The engine tools
+  take the same options to choose one: eval_position.py ... --engine lc0 --build cpu --net medium.
+  Without them, they use the nvidia build if it's installed, and the first network of --list.
+- lc0 has a build for the CPU and one for an NVIDIA graphics card (`nvidia-smi` says if there is
+  one). On a GTX 1060, nvidia saw 11 times more than a 6-core CPU, or 5 times once both had
+  their best threads (see benchmark_engine.py). It can also search at the same time as
+  stockfish: they kept 84% and 89% of their speed, while lc0 on the CPU kept only 41%.
+- Its networks: small (the default), medium, large, and elite (taught by the games of strong
+  Lichess players instead of its own). The larger ones judge better but see less in the same
+  time: on a GTX 1060, medium and large found no better moves than small. Try them on a faster
+  card, or with more time. maia3's, 5m (the default), 23m and
+  79m, are each more accurate and slower.
+- --build also takes a part of the name of any other file of the release, and that is then its
+  name for the engine tools too.
+
 Notes:
 - **Ask the user before installing one, with its size**, which --list shows.
+- Without --build or --net, it updates the builds that are installed, and keeps the networks.
 - Nothing is installed outside .engines/, which is gitignored, and --remove deletes it. Old
   versions are removed once the new one works. They run with the user's permissions, like any
   program: they come from their authors' own pages, and are checked against a checksum where
@@ -39,13 +58,8 @@ Notes:
 - Stockfish is also found in $STOCKFISH and on PATH. Its "universal" build picks the best CPU
   code path itself. No benchmark is needed afterward (see benchmark_engine.py).
 - lc0 has no download for Linux or macOS. If the user installs it themselves (Homebrew has it),
-  `install_engine.py lc0` finds it on PATH and only gets a network.
+  `install_engine.py lc0` finds it on PATH and only gets a network. That build is called system.
 - maia3 doesn't work on Macs with an Intel processor.
-- lc0 has several networks (--net): small (37 MB, the default), medium (153 MB), large (191 MB,
-  for a graphics card), and elite (9 MB, taught by the games of strong Lichess players instead
-  of its own). maia3 has several sizes: 5m (the default), 23m and 79m, more accurate and slower.
-- --build picks another file of the release, by a part of its name: `install_engine.py lc0
-  --build gpu-nvidia-cuda12.zip` for an NVIDIA graphics card (582 MB).
 - maia3 uses this computer's Python, so its folder can't be moved: install it again instead.
 """
 
@@ -77,6 +91,7 @@ from fetch_game import (DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint,
                         http_get_json)
 
 ROOT = Path(".engines")
+NETWORKS = "networks"  # the folder for them, inside the engine's
 
 _LC0_NETS = "https://storage.lczero.org/files/networks-contrib"
 # Not releases, so pinned to a commit.
@@ -90,65 +105,155 @@ def _stockfish(key: str) -> list[str]:
             *([] if "x86" in key else [rf"-{key}"])]
 
 
-# Per engine: `about`, one line for --list; `mb`, roughly what is downloaded; `repo` and `builds`,
-# a GitHub release and, for each system, its files to try, best first (maia3 has an installer of
-# its own).
-# `nets` are the networks to choose from, for engines that come without one; the first is the
-# default. `path` is the program to look for on PATH.
+# Per engine: `about`, one line for --list; `mb`, roughly what is downloaded by default, and `disk`,
+# what it takes there if it's much more; `path`, the program to look for on PATH; `repo`, for
+# those that come from a GitHub release.
+# `builds` (--build): the first is the default. `files` are the files of the release to try on
+# each system, best first (maia3 has an installer of its own).
+# `nets` (--net): the networks, for engines that come without one, with their size in MB; the
+# first is the default.
 ENGINES: dict[str, dict] = {
     "stockfish": {"about": "the strongest: best moves and lines, and checking moves", "mb": 110,
                   "repo": "official-stockfish/Stockfish", "path": "stockfish",
-                  "builds": {**{k: _stockfish(k) for k in ("windows-x86-64", "windows-arm64", "linux-x86-64",
-                                                           "linux-arm64", "linux-riscv64")},
-                             "macos-x86-64": _stockfish("macos"), "macos-arm64": _stockfish("macos")}},
+                  "builds": {"default": {"mb": 110, "files": {
+                      **{k: _stockfish(k) for k in ("windows-x86-64", "windows-arm64", "linux-x86-64",
+                                                    "linux-arm64", "linux-riscv64")},
+                      "macos-x86-64": _stockfish("macos"), "macos-arm64": _stockfish("macos")}}}},
     "maia3": {"about": "what people of a rating would play, with chances", "mb": 200, "disk": 850,
-              "nets": {"5m": ("Maia3-5M", "b6559de2398d7140b985f28fd2c19fb5e47ddabe",
+              "builds": {"cpu": {"mb": 180}},
+              "nets": {"5m": (21, "Maia3-5M", "b6559de2398d7140b985f28fd2c19fb5e47ddabe",
                               "ba14208b2992d85502f5fb501934abf6aaaeb355e9f3fdf90e326911f562524f"),
-                       "23m": ("Maia3-23M", "51a0145a8178046f7de23119160b136672deeb2b",
+                       "23m": (92, "Maia3-23M", "51a0145a8178046f7de23119160b136672deeb2b",
                                "bce6cd1af5f0399ac7eed33fabb7a6a2ef6193662c2740f262bf93af7bfb3569"),
-                       "79m": ("Maia3-79M", "a107d6ceb7b298cb04ae1da4edffe2939858b894",
+                       "79m": (316, "Maia3-79M", "a107d6ceb7b298cb04ae1da4edffe2939858b894",
                                "3fc6181d5db789b45a15305732148757ae74efa3e0028e81ba335b462dac45c2")}},
     "lc0": {"about": "Leela: learned by itself; another view of quiet positions", "mb": 61,
             "repo": "LeelaChessZero/lc0", "path": "lc0",
-            "builds": {"windows-x86-64": [r"windows-cpu-dnnl\.zip$", r"windows-cpu-openblas\.zip$"]},
-            "nets": {"small": f"{_LC0_NETS}/t1-256x10-distilled-swa-2432500.pb.gz",
-                     "medium": f"{_LC0_NETS}/t3-512x15x16h-distill-swa-2767500.pb.gz",
-                     "large": f"{_LC0_NETS}/BT3-768x15x24h-swa-2790000.pb.gz",
-                     "elite": f"{_ELITE}/Elite-Leela-v2-128x10x8h-1704000.pb.gz"}},
+            "builds": {"cpu": {"mb": 24, "files": {
+                           "windows-x86-64": [r"windows-cpu-dnnl\.zip$", r"windows-cpu-openblas\.zip$"]}},
+                       "nvidia": {"mb": 582, "disk": 800, "files": {
+                           "windows-x86-64": [r"windows-gpu-nvidia-cuda12\.zip$"]}}},
+            "nets": {"small": (37, f"{_LC0_NETS}/t1-256x10-distilled-swa-2432500.pb.gz"),
+                     "medium": (153, f"{_LC0_NETS}/t3-512x15x16h-distill-swa-2767500.pb.gz"),
+                     "large": (191, f"{_LC0_NETS}/BT3-768x15x24h-swa-2790000.pb.gz"),
+                     "elite": (9, f"{_ELITE}/Elite-Leela-v2-128x10x8h-1704000.pb.gz")}},
 }
+SYSTEM = "system"  # the name of a build that was found on PATH
 
 
 # --------------------------------------------------------------------------- locating
 
-def installed_info(name: str, dest: Path | None = None) -> dict | None:
+# An engine with its configuration is written "lc0:nvidia:small" (engine:build:network) inside
+# the tools, which call it `kind`. What is left out ("lc0", "lc0::small") is chosen here.
+
+def base(kind: str) -> str:
+    """The engine, without its configuration."""
+    return kind.split(":")[0]
+
+
+def joined(name: str, build: str | None = None, net: str | None = None) -> str:
+    return ":".join((name, build or "", net or "")).rstrip(":")
+
+
+def parts(kind: str) -> tuple[str, str | None, str | None]:
+    name, build, net = (kind.split(":") + ["", ""])[:3]
+    return name, build or None, net or None
+
+
+def installed(name: str, dest: Path | None = None) -> dict:
+    """{"builds": {name: info}, "nets": {name: info}}: what engine.json says."""
     try:
-        return json.loads(((dest or ROOT / name) / "engine.json").read_text(encoding="utf-8"))
+        data = json.loads(((dest or ROOT / name) / "engine.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
+        return {"builds": {}, "nets": {}}
+    if "builds" in data:
+        return data
+    # Before 2026-12-28 there was only one build and one network, in the same record.
+    asset = data.get("asset")
+    build = next(iter(ENGINES[name]["builds"]))
+    if name == "lc0":
+        build = SYSTEM if not asset else "nvidia" if "nvidia" in asset else "cpu"
+    info = {k: data[k] for k in ("name", "tag", "asset", "path", "installed") if k in data}
+    return {"builds": {build: info},
+            "nets": {data["net"]: {"file": data["file"], "tag": data["tag"]}} if data.get("net") else {}}
+
+
+def resolve(kind: str, dest: Path | None = None) -> str | None:
+    """The whole configuration, with what was left out filled in, or None if it isn't installed.
+
+    Left out, the build is one asked for by the name of its file, else nvidia, which is faster
+    and leaves the CPU free, else the usual one. The network is the first in ENGINES."""
+    name, build, net = parts(kind)
+    have, nets = installed(name, dest), ENGINES[name].get("nets", {})
+    if not build:
+        usual = ["nvidia", *(b for b in ENGINES[name]["builds"] if b != "nvidia"), SYSTEM]
+        order = [b for b in reversed(have["builds"]) if b not in usual] + usual
+        build = next((b for b in order if b in have["builds"]), None)
+    if not net:
+        net = next((n for n in nets if n in have["nets"]), None)
+    if build not in have["builds"] or (nets and net not in have["nets"]):
         return None
+    return joined(name, build, net)
 
 
-def engine_command(name: str, dest: Path | None = None) -> list[str] | None:
-    """How to start an engine, or None if it isn't installed."""
-    if name == "stockfish":
+def installed_info(kind: str, dest: Path | None = None) -> dict | None:
+    """What is known of an installed engine, in one configuration: name, tag, path, build..."""
+    full = resolve(kind, dest)
+    if not full:
+        return None
+    name, build, net = parts(full)
+    have = installed(name, dest)
+    info = {**have["builds"][build], "build": build}
+    if net:
+        info.update(net=net, file=have["nets"][net]["file"])
+        if name == "maia3":  # its networks are what has versions
+            info.update(tag=have["nets"][net]["tag"])
+    return info
+
+
+def engine_command(kind: str, dest: Path | None = None) -> list[str] | None:
+    """How to start an engine, or None if it isn't installed in that configuration."""
+    name, build, _ = parts(kind)
+    if name == "stockfish" and build in (None, "default"):
         env = os.environ.get("STOCKFISH")
         if env and Path(env).exists():
             return [env]
     folder = dest or ROOT / name
-    info = installed_info(name, folder)
+    info = installed_info(kind, folder)
     if info and (folder / info["path"]).exists():  # a path on PATH is absolute, and stays as it is
-        program = str((folder / info["path"]).resolve())
-        if name == "maia3":
-            return maia3_command(folder / info["path"], folder / info["file"], info["net"])
-        return [program] + ([f"--weights={(folder / info['file']).resolve()}"] if "file" in info else [])
-    found = name == "stockfish" and shutil.which(name)
+        return start_command(name, folder / info["path"], folder / info["file"] if "file" in info else None,
+                             info.get("net"))
+    found = name == "stockfish" and build in (None, "default") and shutil.which(name)
     return [found] if found else None
 
 
-def missing(name: str) -> str:
-    """What to say when an engine isn't installed."""
-    e = ENGINES[name]
-    size = f"{e['mb']} MB to download" + (f", {e['disk']} MB on disk" if "disk" in e else "")
-    return f"{name} isn't installed. Ask the user first ({size}), then run scripts/install_engine.py {name}"
+def start_command(name: str, program: Path, weights: Path | None, net: str | None) -> list[str]:
+    if name == "maia3":
+        return maia3_command(program, weights, net)
+    return [str(program.resolve())] + ([f"--weights={weights.resolve()}"] if weights else [])
+
+
+def label(kind: str) -> str:
+    """How to say the configuration, for the engines that have several: " (nvidia, small)"."""
+    name, build, net = parts(kind)
+    said = [build] if build and (len(ENGINES[name]["builds"]) > 1 or build not in ENGINES[name]["builds"]) else []
+    said += [net] if net else []
+    return f" ({', '.join(said)})" if said else ""
+
+
+def missing(kind: str) -> str:
+    """What to say when an engine isn't installed, or not in that configuration."""
+    name, build, net = parts(kind)
+    e, have = ENGINES[name], installed(name)
+    options = (f" --build {build}" if build else "") + (f" --net {net}" if net else "")
+    if not have["builds"]:
+        size = f"{e['mb']} MB to download" + (f", {e['disk']} MB on disk" if "disk" in e else "")
+        if options:
+            size = f"by default {size}; --list has the size of each build and network"
+        return f"{name} isn't installed. Ask the user first ({size}), then run scripts/install_engine.py {name}{options}"
+    here = "; ".join(f"{what}: {', '.join(have[k])}" for what, k in (("builds", "builds"), ("networks", "nets")) if have[k])
+    return (f"{name} isn't installed as asked ({here}). Ask the user first (--list has the sizes), then run "
+            f"scripts/install_engine.py {name}{options}")
 
 
 # --------------------------------------------------------------------------- choosing a file
@@ -164,7 +269,12 @@ def available(name: str) -> bool:
     e = ENGINES[name]
     if name == "maia3":
         return system() != "macos-x86-64"  # PyTorch no longer supports it
-    return system() in e["builds"] or bool(shutil.which(e["path"]))
+    return bool(builds_here(name)) or bool(shutil.which(e["path"]))
+
+
+def builds_here(name: str) -> dict:
+    """The builds that this system has."""
+    return {b: v for b, v in ENGINES[name]["builds"].items() if system() in v.get("files", {system(): 1})}
 
 
 def get_release(repo: str, tag: str | None = None) -> dict:
@@ -174,7 +284,13 @@ def get_release(repo: str, tag: str | None = None) -> dict:
 def candidates(name: str, tag: str | None = None, build: str | None = None) -> tuple[str, list]:
     """(tag, files to try with the best first), as (address, SHA-256 or None)."""
     e, here = ENGINES[name], system()
-    patterns = [re.escape(build)] if build else e["builds"].get(here, [])
+    build = build or next(iter(e["builds"]))
+    if build in e["builds"]:
+        patterns = e["builds"][build]["files"].get(here, [])
+        if not patterns and build != next(iter(e["builds"])):
+            raise FetchError(f"{name} has no {build} build for {here}")
+    else:
+        patterns = [re.escape(build)]
     if not patterns:
         return "", []
     release = get_release(e["repo"], tag)
@@ -186,7 +302,7 @@ def candidates(name: str, tag: str | None = None, build: str | None = None) -> t
         if first and first not in found:
             found.append(first)
     if not found:
-        raise FetchError(f"{name} {release['tag_name']} has no file for {build or here}: "
+        raise FetchError(f"{name} {release['tag_name']} has no file for {here if build in e['builds'] else build}: "
                          + ", ".join(n for n, _ in assets))
     return release["tag_name"], found
 
@@ -296,46 +412,106 @@ def check(command: list[str], seconds: float = 120) -> str:
     raise FetchError(f"{Path(command[0]).name} didn't answer as an engine: {' / '.join(said[-3:]) or 'no output'}")
 
 
-def _write_info(dest: Path, info: dict) -> dict:
-    info["installed"] = dt.date.today().isoformat()
-    (dest / "engine.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8", newline="\n")
-    return info
+def _write(dest: Path, have: dict) -> None:
+    (dest / "engine.json").write_text(json.dumps(have, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def _gather_nets(dest: Path, have: dict) -> None:
+    """The networks in their own folder, so that a build can be replaced."""
+    for info in have["nets"].values():
+        file = Path(info["file"])
+        if len(file.parts) > 1 and file.parts[0] != NETWORKS:  # before 2026-12-28, inside the build's
+            (dest / NETWORKS).mkdir(exist_ok=True)
+            try:
+                (dest / file).replace(dest / NETWORKS / file.name)
+            except OSError:  # in use
+                continue
+            info["file"] = f"{NETWORKS}/{file.name}"
+    _write(dest, have)
+
+
+def _tidy(dest: Path, have: dict) -> None:
+    """Delete the folders that nothing uses any more."""
+    _gather_nets(dest, have)
+    used = {Path(p).parts[0] for p in [*(b["path"] for b in have["builds"].values()),
+                                      *(n["file"] for n in have["nets"].values())]}
+    for old in dest.iterdir():
+        if old.is_dir() and old.name not in used:
+            shutil.rmtree(old, ignore_errors=True)
 
 
 def install(name: str, dest: Path | None = None, tag: str | None = None, net: str | None = None,
             build: str | None = None, force: bool = False) -> dict:
+    """Add a build, a network or both to what there is, or update the builds there are."""
     e, dest = ENGINES[name], dest or ROOT / name
     nets = e.get("nets", {})
     if net and net not in nets:
         raise FetchError(f"{name} has no --net {net}" + (f": {', '.join(nets)}" if nets else ""))
-    net = net or next(iter(nets), None)
+    have = installed(name, dest)
+    want_net = net or (None if have["nets"] else next(iter(nets), None))
     if name == "maia3":
-        if build or tag:
-            raise FetchError("maia3 has only one version here: --tag and --build don't apply")
-        return install_maia3(dest, net, force)
+        if tag or build not in (None, "cpu"):
+            raise FetchError("maia3 has only one version here, for the CPU: --tag and --build don't apply")
+        return install_maia3(dest, have, [want_net] if want_net else list(have["nets"]), force)
+    if build == SYSTEM:
+        build = None
+    builds = [build] if build else [] if net and have["builds"] else list(have["builds"]) or [None]
 
-    tag, options = candidates(name, tag, build)
+    done = []
+    for b in builds:
+        b, new = _install_build(name, dest, have, b, tag, want_net, force)
+        done.append(b)
+        want_net = None if new else want_net
+    if want_net and (force or want_net not in have["nets"]):  # a network for a build that was there
+        with tempfile.TemporaryDirectory(dir=dest, ignore_cleanup_errors=True) as tmp:
+            weights = _fetch_net(name, want_net, Path(tmp))
+            check(start_command(name, dest / have["builds"][done[0] if done else next(iter(have["builds"]))]["path"],
+                                weights, want_net))
+            _keep_net(dest, have, want_net, weights)
+    elif want_net:
+        print(f"{name}'s {want_net} network is already installed", file=sys.stderr)
+    _tidy(dest, have)
+    return installed_info(joined(name, done[0] if done else None, net), dest)
+
+
+def _fetch_net(name: str, net: str, tmp: Path) -> Path:
+    url = ENGINES[name]["nets"][net][1]
+    fetch(url, tmp / url.rsplit("/", 1)[1])
+    return tmp / url.rsplit("/", 1)[1]
+
+
+def _keep_net(dest: Path, have: dict, net: str, weights: Path) -> None:
+    (dest / NETWORKS).mkdir(exist_ok=True)
+    weights.replace(dest / NETWORKS / weights.name)
+    have["nets"][net] = {"file": f"{NETWORKS}/{weights.name}"}
+
+
+def _install_build(name: str, dest: Path, have: dict, build: str | None, tag: str | None, net: str | None,
+                   force: bool) -> tuple[str, bool]:
+    """Install one build, with a network if one is needed. Returns its name, and whether it's new."""
+    e = ENGINES[name]
+    tag, options = candidates(name, tag, None if build == SYSTEM else build)
     on_path = None
     if not options:
         on_path = shutil.which(e["path"])
         if not on_path:
             raise FetchError(f"{name} has no download for {system()}; install it another way (Homebrew has it) "
                              "so that it is on PATH, and run this again")
-        tag = "on PATH"
-    current = installed_info(name, dest)
-    if current and current.get("tag") == tag and current.get("net") == net and not (force or build) \
-            and (dest / current["path"]).exists():
-        print(f"{name} {tag} is already installed", file=sys.stderr)
-        return current
+        tag, build = "on PATH", SYSTEM
+    build = build or next(iter(e["builds"]))
+    current = have["builds"].get(build)
+    if current and current.get("tag") == tag and not force and (dest / current["path"]).exists():
+        print(f"{name} {tag}{label(joined(name, build))} is already installed", file=sys.stderr)
+        return build, False
 
     dest.mkdir(parents=True, exist_ok=True)
-    folder = re.sub(r"[^\w.-]", "_", f"{tag}-{net}" if net else tag)
+    folder = re.sub(r"[^\w.-]", "_", tag if build == "default" else f"{tag}-{build}")
     with tempfile.TemporaryDirectory(dir=dest, ignore_cleanup_errors=True) as tmp:
-        staging, weights, args = Path(tmp, "unpacked"), None, []
-        if net:
-            weights = Path(tmp, nets[net].rsplit("/", 1)[1])
-            fetch(nets[net], weights)
-            args = [f"--weights={weights.resolve()}"]
+        staging, weights = Path(tmp, "unpacked"), None
+        if net and (force or net not in have["nets"]):
+            weights = _fetch_net(name, net, Path(tmp))
+        known = resolve(joined(name, next(iter(have["builds"]), None)), dest)
+        play_with = weights or (dest / installed_info(known, dest)["file"] if known and have["nets"] else None)
         problem = None
         for url, sha in options:
             shutil.rmtree(staging, ignore_errors=True)
@@ -353,7 +529,7 @@ def install(name: str, dest: Path | None = None, tag: str | None = None, net: st
             if os.name != "nt":
                 exe.chmod(exe.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
             try:
-                title = check([str(exe.resolve()), *args])
+                title = check(start_command(name, exe, play_with, net))
                 break
             except FetchError as err:  # e.g. a build that needs a newer processor
                 print(f"  {err}", file=sys.stderr)
@@ -362,29 +538,27 @@ def install(name: str, dest: Path | None = None, tag: str | None = None, net: st
             if not on_path:
                 raise FetchError(f"no build of {name} runs here: {problem}")
             staging.mkdir()
-            exe, asset, title = None, None, check([on_path, *args])
+            exe, asset, title = None, None, check(start_command(name, Path(on_path), play_with, net))
         # Only now that the new one works is the old one touched.
+        path = on_path
+        if not on_path:
+            target = dest / folder
+            if target.exists():
+                _gather_nets(dest, have)  # one could still be in there
+                shutil.rmtree(target)
+            path = (target / exe.relative_to(staging)).relative_to(dest).as_posix()
+            shutil.move(str(staging), str(target))
         if weights:
-            weights.replace(staging / weights.name)
-        target = dest / folder
-        if target.exists():
-            shutil.rmtree(target)
-        path = on_path or (target / exe.relative_to(staging)).relative_to(dest).as_posix()
-        shutil.move(str(staging), str(target))
-    info = {"name": title, "tag": tag, "asset": asset, "path": path}
-    if net:
-        info.update(net=net, file=f"{folder}/{weights.name}")
-    _write_info(dest, info)
-    for old in dest.iterdir():
-        if old.is_dir() and old.name != folder:
-            shutil.rmtree(old, ignore_errors=True)
-    return info
+            _keep_net(dest, have, net, weights)
+    have["builds"][build] = {"name": title, "tag": tag, "asset": asset, "path": path,
+                             "installed": dt.date.today().isoformat()}
+    _write(dest, have)
+    return build, True
 
 
-def install_maia3(dest: Path, net: str, force: bool) -> dict:
+def install_maia3(dest: Path, have: dict, nets: list[str], force: bool) -> dict:
     if not available("maia3"):
         raise FetchError(f"maia3 doesn't work on {system()}")
-    repo, revision, sha = ENGINES["maia3"]["nets"][net]
     venv = dest / "python"  # a Python environment can't be moved, so it is made in place
     python = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
@@ -393,13 +567,8 @@ def install_maia3(dest: Path, net: str, force: bool) -> dict:
         if r.returncode:
             raise FetchError(f"{' '.join(args[-4:])} failed: {(r.stderr or r.stdout).strip()[-400:]}")
 
-    file, tag = f"maia3-{net}.pt", revision[:7]
     works = not force and python.exists() and not subprocess.run(
         [str(python), "-c", "import maia3, torch"], capture_output=True).returncode
-    current = installed_info("maia3", dest) or {}
-    if works and (current.get("net"), current.get("tag")) == (net, tag) and (dest / file).exists():
-        print(f"maia3 {net} is already installed", file=sys.stderr)
-        return current
     dest.mkdir(parents=True, exist_ok=True)
     if not works:
         print(f"installing its Python packages into {dest} (a few minutes)", file=sys.stderr)
@@ -410,15 +579,43 @@ def install_maia3(dest: Path, net: str, force: bool) -> dict:
         # From PyPI, Linux would get the build for graphics cards, which is several GB.
         run(*pip, "torch", *([] if system().startswith("macos") else ["--index-url", _TORCH_CPU]))
         run(*pip, _MAIA3_CODE)
-    with tempfile.TemporaryDirectory(dir=dest, ignore_cleanup_errors=True) as tmp:
-        new = Path(tmp, file)
-        fetch(f"https://huggingface.co/UofTCSSLab/{repo}/resolve/{revision}/{file}", new, sha)
-        check(maia3_command(python, new, net))
-        for old in dest.glob("maia3-*.pt"):
-            old.unlink()
-        new.replace(dest / file)
-    return _write_info(dest, {"name": f"Maia-3 {net.upper()}", "tag": tag, "net": net, "file": file,
-                              "path": python.relative_to(dest).as_posix()})
+    for net in nets:
+        _, repo, revision, sha = ENGINES["maia3"]["nets"][net]
+        file, tag = f"maia3-{net}.pt", revision[:7]
+        if works and have["nets"].get(net, {}).get("tag") == tag and (dest / file).exists():
+            print(f"maia3 {net} is already installed", file=sys.stderr)
+            continue
+        with tempfile.TemporaryDirectory(dir=dest, ignore_cleanup_errors=True) as tmp:
+            new = Path(tmp, file)
+            fetch(f"https://huggingface.co/UofTCSSLab/{repo}/resolve/{revision}/{file}", new, sha)
+            check(maia3_command(python, new, net))
+            new.replace(dest / file)
+        have["nets"][net] = {"file": file, "tag": tag}
+    have["builds"] = {"cpu": {"name": "Maia-3", "path": python.relative_to(dest).as_posix(),
+                              "installed": dt.date.today().isoformat()}}
+    _write(dest, have)
+    return installed_info(joined("maia3", "cpu", nets[0]), dest)
+
+
+def remove(name: str, dest: Path, build: str | None = None, net: str | None = None) -> str:
+    """Delete an engine, or only one of its builds or networks. Returns what it was."""
+    if not (build or net):
+        shutil.rmtree(dest)
+        return name
+    have = installed(name, dest)
+    for what, kind, key in (("build", "builds", build), ("network", "nets", net)):
+        if key and key not in have[kind]:
+            raise FetchError(f"{name} has no {key} {what} installed" + (f": {', '.join(have[kind])}" if have[kind] else ""))
+        if key and len(have[kind]) == 1:
+            raise FetchError(f"{key} is the only {what} of {name}, which wouldn't work without it: "
+                             "remove the whole engine, or install another first")
+    if build:
+        del have["builds"][build]
+    file = have["nets"].pop(net)["file"] if net else None
+    _tidy(dest, have)
+    if file:
+        (dest / file).unlink(missing_ok=True)
+    return f"{name}{label(joined(name, build, net))}"
 
 
 def maia3_command(python: Path, model: Path, net: str) -> list[str]:
@@ -432,9 +629,10 @@ def maia3_command(python: Path, model: Path, net: str) -> list[str]:
 
 def print_list() -> None:
     for name, e in ENGINES.items():
-        info = installed_info(name)
-        if info:
-            state = f"installed ({info['tag']}{', ' + info['net'] if info.get('net') else ''})"
+        have = installed(name)
+        if have["builds"]:
+            info = installed_info(name) or {}
+            state = f"installed ({info.get('tag')})"
         elif engine_command(name):
             state = "installed (outside .engines/)"
         elif available(name):
@@ -442,7 +640,22 @@ def print_list() -> None:
         else:  # one with a `path` can still be installed another way
             state = "no download, see --help" if e.get("path") else f"not for {system()}"
         print(f"{name:10} {state:30} {e['about']}")
-    print("\nMB: about what is downloaded, with the default network. What each is good at: --help")
+        if not available(name):
+            continue
+        # The ones to choose from, for the engines that have several.
+        builds = {**builds_here(name), **have["builds"]}
+        for option, there, sizes in (
+                ("--build", have["builds"], {b: _size(e["builds"].get(b, {})) for b in builds}),
+                ("--net", have["nets"], {n: f"{v[0]} MB" for n, v in e.get("nets", {}).items()})):
+            if len(sizes) > 1:
+                print(f"  {option:8} " + ", ".join(f"{x} ({'installed' if x in there else size})"
+                                                   for x, size in sizes.items()))
+    print("\nMB: about what is downloaded, on the first line with the default build and network. "
+          "What each is good at: --help")
+
+
+def _size(build: dict) -> str:
+    return f"{build.get('mb')} MB" + (f", {build['disk']} MB on disk" if "disk" in build else "")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -455,12 +668,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dest", type=Path, help="install in this folder instead, of its own (default: .engines/<engine>, where the tools look)")
     ap.add_argument("--tag", help="release tag, e.g. sf_19 (default: latest)")
     ap.add_argument("--net", help="which network: small, medium, large or elite for lc0; 5m, 23m or 79m for maia3")
-    ap.add_argument("--build", metavar="TEXT", help="another file of the release: a part of its name")
+    ap.add_argument("--build", metavar="BUILD",
+                    help="which build: cpu or nvidia for lc0, or a part of the name of another file of the release")
     ap.add_argument("--force", action="store_true", help="reinstall even if up to date")
     ap.add_argument("--list", action="store_true", help="show the engines, their size, and which are installed")
     ap.add_argument("--which", action="store_true", help="print the engine path and exit")
     ap.add_argument("--check", action="store_true", help="compare installed and latest release")
-    ap.add_argument("--remove", action="store_true", help="delete an installed engine")
+    ap.add_argument("--remove", action="store_true", help="delete an installed engine, or only its --build or --net")
     opts = ap.parse_args(argv)
     if opts.list:
         print_list()
@@ -471,24 +685,25 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if opts.which:
-            command = engine_command(name, dest)
+            kind = joined(name, opts.build, opts.net)
+            command = engine_command(kind, dest)
             if not command:
-                raise FetchError(missing(name))
+                raise FetchError(missing(kind))
             print(command[0])
             return 0
         if opts.check:
             if "repo" not in ENGINES[name]:
                 raise FetchError(f"{name} has only one version here, so there is nothing to compare")
             latest = get_release(ENGINES[name]["repo"])["tag_name"]
-            current = (installed_info(name, dest) or {}).get("tag")
-            print(json.dumps({"installed": current, "latest": latest, "up_to_date": current == latest}))
+            tags = sorted({b["tag"] for b in installed(name, dest)["builds"].values()})
+            print(json.dumps({"installed": tags[0] if len(tags) == 1 else tags or None, "latest": latest,
+                              "up_to_date": tags == [latest]}))
             return 0
         if opts.remove:
             # A failed install can leave a folder without engine.json. In a --dest it might not be ours.
             if not (installed_info(name, dest) or (not opts.dest and dest.exists())):
                 raise FetchError(f"{name} isn't installed in {dest}")
-            shutil.rmtree(dest)
-            print(f"removed {name}")
+            print(f"removed {remove(name, dest, opts.build, opts.net)}")
             return 0
         # Installing and removing delete what is in the folder, so it must be this engine's own.
         if opts.dest and dest.exists() and any(dest.iterdir()) and not installed_info(name, dest):

@@ -82,6 +82,13 @@ class Builds(TempDirTest):
         with self.assertRaisesRegex(FetchError, "no file for vulkan"):
             self.pick("lc0", "windows-x86-64", files, build="vulkan")
 
+    def test_the_build_for_a_graphics_card_has_a_short_name(self):
+        files = ["lc0-windows-cpu-dnnl.zip", "lc0-windows-gpu-nvidia-cuda12-nodll.zip",
+                 "lc0-windows-gpu-nvidia-cuda12.zip"]
+        self.assertEqual(self.pick("lc0", "windows-x86-64", files, build="nvidia"), [files[2]])
+        with self.assertRaisesRegex(FetchError, "lc0 has no nvidia build for linux-x86-64"):
+            self.pick("lc0", "linux-x86-64", files, build="nvidia")
+
     def test_a_changed_file_is_refused(self):
         with mock.patch("install_engine.download", side_effect=lambda url, to: Path(to).write_bytes(b"other")):
             install_engine.fetch("https://x/a", self.dir / "a")
@@ -112,7 +119,8 @@ class Install(TempDirTest):
                 raise FetchError("illegal instruction")
             return "Checked 1"
 
-        files = {"LeelaChessZero/lc0": ["lc0-v1-windows-cpu-openblas.zip", "lc0-v1-windows-cpu-dnnl.zip"],
+        files = {"LeelaChessZero/lc0": ["lc0-v1-windows-cpu-openblas.zip", "lc0-v1-windows-cpu-dnnl.zip",
+                                        "lc0-v1-windows-gpu-nvidia-cuda12.zip"],
                  "official-stockfish/Stockfish": ["stockfish-windows-x86-64-universal.zip"]}
         with mock.patch("install_engine.system", return_value=system), \
                 mock.patch("install_engine.http_get_json", side_effect=lambda url: {
@@ -153,8 +161,8 @@ class Install(TempDirTest):
         program, weights = install_engine.engine_command("lc0")
         self.assertTrue(Path(program).exists() and Path(weights.removeprefix("--weights=")).exists())
         self.install("lc0", "--net", "elite")
-        self.assertIn("Elite", install_engine.engine_command("lc0")[1])
-        self.assertEqual(sorted(p.name for p in Path(".engines/lc0").iterdir()), ["engine.json", "v1-elite"])
+        self.assertIn("Elite", install_engine.engine_command("lc0::elite")[1])
+        self.assertEqual(sorted(p.name for p in Path(".engines/lc0").iterdir()), ["engine.json", "networks", "v1-cpu"])
         self.assertEqual(run(install_engine.main, "lc0", "--remove")[0], 0)
         self.assertFalse(Path(".engines/lc0").exists())
         self.assertIsNone(install_engine.engine_command("lc0"))
@@ -193,6 +201,8 @@ class Install(TempDirTest):
         self.assertIn("already installed", err)
         _, _, installs = self.install_maia3("--net", "23m")  # another model, with the same packages
         self.assertEqual((installs, self.fetched.call_count), ([], 1))
+        for kind, file in (("maia3", "maia3-5m.pt"), ("maia3::23m", "maia3-23m.pt")):  # and both are kept
+            self.assertIn(file, " ".join(install_engine.engine_command(kind)))
         _, _, installs = self.install_maia3("--net", "23m", "--force")
         self.assertEqual((len(installs), self.fetched.call_count), (2, 1))
 
@@ -211,6 +221,99 @@ class Install(TempDirTest):
             self.assertTrue(command[0].startswith(str(Path(".engines/maia3"))))
         self.assertEqual(sorted(p.name for p in Path(".engines/maia3").iterdir()),
                          ["engine.json", "maia3-5m.pt", "python"])
+
+
+    def test_builds_and_networks_side_by_side(self):
+        def programs(*kinds):
+            return [install_engine.engine_command(k) for k in kinds]
+        self.install("lc0")
+        cpu = install_engine.engine_command("lc0")
+        code, out, err = self.install("lc0", "--build", "nvidia")
+        self.assertEqual((code, json.loads(out)["build"], json.loads(out)["net"]), (0, "nvidia", "small"), err)
+        self.assertEqual(self.fetched.call_count, 1)  # the network was there
+        self.install("lc0", "--net", "medium")
+        self.assertEqual(self.fetched.call_count, 1)  # and so were the builds
+        nvidia, again, medium, both = programs("lc0", "lc0:cpu", "lc0::medium", "lc0:cpu:medium")
+        self.assertIn("v1-nvidia", nvidia[0])  # the one used if none is asked for
+        self.assertEqual(again, cpu)
+        self.assertEqual((medium[0], both[0]), (nvidia[0], cpu[0]))
+        self.assertEqual(medium[1], both[1])
+        self.assertIn("t3-", medium[1])
+        for command in (nvidia, again, medium):
+            self.assertTrue(Path(command[0]).exists() and Path(command[1].removeprefix("--weights=")).exists())
+        self.assertEqual(install_engine.resolve("lc0"), "lc0:nvidia:small")
+        self.assertIsNone(install_engine.engine_command("lc0:cpu:large"))
+        self.assertIn("isn't installed as asked (builds: cpu, nvidia; networks: small, medium)",
+                      install_engine.missing("lc0:cpu:large"))
+
+    def test_an_update_keeps_every_build_and_network(self):
+        """It went back to the CPU build and the small network, without a word."""
+        self.install("lc0", "--build", "nvidia", "--net", "medium")
+        self.install("lc0", "--build", "cpu")
+        self.assertIn("already installed", self.install("lc0")[2])
+        self.assertFalse(self.fetched.called)
+        self.assertEqual(self.install("lc0", tag="v2")[0], 0)
+        have = install_engine.installed("lc0")
+        self.assertEqual({b: i["tag"] for b, i in have["builds"].items()}, {"nvidia": "v2", "cpu": "v2"})
+        self.assertEqual(list(have["nets"]), ["medium"])
+        self.assertEqual(sorted(p.name for p in Path(".engines/lc0").iterdir()),
+                         ["engine.json", "networks", "v2-cpu", "v2-nvidia"])
+
+    def test_a_network_that_does_not_work_is_not_kept(self):
+        self.install("lc0")
+        before = install_engine.installed("lc0")
+        self.assertEqual(self.install("lc0", "--net", "medium", runs=lambda exe: False)[0], 1)
+        self.assertEqual(install_engine.installed("lc0"), before)
+        self.assertEqual(len(list(Path(".engines/lc0/networks").iterdir())), 1)
+
+    def test_removes_one_build_or_network(self):
+        self.install("lc0")
+        self.assertIn("only build", self.install("lc0", "--remove", "--build", "cpu")[2])
+        self.assertIn("no nvidia build", self.install("lc0", "--remove", "--build", "nvidia")[2])
+        self.install("lc0", "--build", "nvidia", "--net", "medium")
+        self.assertIn("removed lc0 (nvidia)", self.install("lc0", "--remove", "--build", "nvidia")[1])
+        self.assertIn("removed lc0 (small)", self.install("lc0", "--remove", "--net", "small")[1])
+        self.assertEqual(install_engine.resolve("lc0"), "lc0:cpu:medium")
+        self.assertTrue(Path(install_engine.engine_command("lc0")[0]).exists())
+        self.assertEqual(sorted(p.name for p in Path(".engines/lc0").iterdir()), ["engine.json", "networks", "v1-cpu"])
+        self.assertEqual(len(list(Path(".engines/lc0/networks").iterdir())), 1)
+
+    def test_an_engine_from_before_there_were_several(self):
+        """engine.json had one build and one network, inside the build's folder."""
+        old = Path(".engines/lc0/v0-small")
+        old.mkdir(parents=True)
+        (old / "lc0.exe").write_text("x")
+        (old / "net.pb.gz").write_text("x")
+        Path(".engines/lc0/engine.json").write_text(json.dumps(
+            {"name": "Lc0", "tag": "v0", "asset": "lc0-v0-windows-cpu-dnnl.zip", "path": "v0-small/lc0.exe",
+             "net": "small", "file": "v0-small/net.pb.gz", "installed": "2026-12-27"}))
+        self.assertEqual(install_engine.resolve("lc0"), "lc0:cpu:small")
+        self.assertTrue(Path(install_engine.engine_command("lc0")[0]).exists())
+        self.assertEqual(self.install("lc0", "--build", "nvidia")[0], 0)
+        self.assertEqual(self.install("lc0", "--build", "cpu")[0], 0)
+        self.assertEqual(sorted(p.name for p in Path(".engines/lc0").iterdir()),
+                         ["engine.json", "networks", "v1-cpu", "v1-nvidia"])
+        self.assertTrue(Path(".engines/lc0/networks/net.pb.gz").exists())
+        self.assertEqual(self.install("lc0", "--which", "--build", "cpu")[0], 0)
+
+    def test_another_file_of_the_release_keeps_its_name(self):
+        self.install("lc0")
+        self.assertEqual(self.install("lc0", "--build", "openblas")[0], 0)
+        self.assertEqual(install_engine.resolve("lc0"), "lc0:openblas:small")  # asked for on purpose
+        self.assertIn("v1-openblas", install_engine.engine_command("lc0:openblas")[0])
+        self.assertIn("v1-cpu", install_engine.engine_command("lc0:cpu")[0])
+
+    def test_the_list_shows_the_configurations(self):
+        def listed(system="windows-x86-64"):
+            with mock.patch("install_engine.system", return_value=system):
+                return run(install_engine.main, "--list")[1]
+        self.assertIn("--build  cpu (24 MB), nvidia (582 MB, 800 MB on disk)", listed())
+        self.assertNotIn("nvidia", listed("linux-x86-64"))
+        self.assertNotRegex(listed(), r"stockfish.*\n  --")  # nothing to choose
+        self.install("lc0", "--build", "nvidia")
+        self.assertRegex(listed(), r"lc0 +installed \(v1\)")
+        self.assertIn("--build  cpu (24 MB), nvidia (installed)", listed())
+        self.assertIn("--net    small (installed), medium (153 MB)", listed())
 
     def test_there_is_no_default_engine(self):
         for args in ((), ("--which",), ("--check",), ("--remove",), ("--force",)):

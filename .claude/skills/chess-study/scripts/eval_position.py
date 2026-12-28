@@ -15,6 +15,7 @@ Examples:
   eval_position.py game.pgn --at 11b --engine stockfish --compare "O-O,O-O-O" --then "c6 f4"  # like with like
 
   eval_position.py game.pgn --at 23w --engine lc0                    # how does it judge this one?
+  eval_position.py game.pgn --at 23w --engine lc0 --build cpu --net medium   # in one configuration
   eval_position.py game.pgn --at 14b --engine maia3 --elo 700,1500   # what would people play?
   eval_position.py game.pgn --at 14b --engine maia3 --elo 1500 --moves Nf6   # how likely is this move?
   eval_position.py --fen "<FEN>" --engine maia3 --elo 1500           # a reply in a game with the user
@@ -28,6 +29,9 @@ points, so candidates are compared like with like rather than each by its own be
 --engine says which engine; there is no default. Choose by the question: install_engine.py --help
 says what each is good at.
 - Each has its own scale for evals: between engines, compare the moves, not the numbers.
+- lc0 and maia3 have several configurations (--build, --net): install_engine.py --list shows the
+  installed ones, and the answer says which one it came from.
+- lc0's nvidia build uses the graphics card, so it can run at the same time as another engine.
 - Before you teach a move or a claim, check it with the strongest, stockfish.
 
 --elo asks what a player of that rating would play, or several: 1100,1500,1900.
@@ -68,8 +72,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chesskit import (ChessError, add_engine_args, add_position_args, chosen_engine,  # noqa: E402
-                      cloud_eval, engine_limit, engine_name, fmt_pov, limit_desc, limit_strength, line_san, open_engine,
-                      opening_name, parse_move, resolve_position, win_percent)
+                      cloud_eval, engine_limit, engine_name, fmt_pov, label, limit_desc, limit_strength, line_san,
+                      open_engine, opening_name, parse_move, resolve_position, win_percent)
+from install_engine import base  # noqa: E402
 
 import chess  # noqa: E402
 import chess.engine  # noqa: E402
@@ -136,23 +141,23 @@ def play_like(opts, kind: str) -> int:
     answers = []
     engine = open_engine(kind, opts.threads, opts.hash, opts.server, limit.time)
     try:
-        name = "Maia-3" if kind == "maia3" else engine_name(engine)
+        name = f"Maia-3{label(kind)}" if base(kind) == "maia3" else engine_name(engine, kind)
         for elo in opts.elo:
             how = limit_strength(engine, kind, elo)
             answers.append({"elo": elo, "strength": how,
-                            **(_people(engine, board, only, opts.multipv) if kind == "maia3"
+                            **(_people(engine, board, only, opts.multipv) if base(kind) == "maia3"
                                else _limited(engine, board, limit, only, opts))})
     finally:
         engine.quit()
 
     sys.stdout.reconfigure(encoding="utf-8")
-    searched = "" if kind == "maia3" else f", {limit_desc(limit)}"
+    searched = "" if base(kind) == "maia3" else f", {limit_desc(limit)}"
     if opts.json:
         print(json.dumps({"fen": board.fen(), "engine": name + searched, "answers": answers},
                          indent=2, ensure_ascii=False))
         return 0
     print(f"FEN: {board.fen()}\n{'White' if board.turn else 'Black'} to move. {name}{searched}."
-          + ("" if kind == "maia3" else " Evals from White's point of view."))
+          + ("" if base(kind) == "maia3" else " Evals from White's point of view."))
     for a in answers:
         print(f"\n{a['strength'].capitalize()}:")
         for m in a.get("moves", []):
@@ -162,7 +167,7 @@ def play_like(opts, kind: str) -> int:
             print(f"  {a['others']:6.1%}  other moves")
         for i, l in enumerate(a.get("lines", []), 1):
             print(f"{i}. {l['move']:8} {l['eval']:>6}  (d{l['depth']})  {l['line']}")
-        print(f"  would play: {a['plays']}" + (" (drawn at random with these chances)" if kind == "maia3" else ""))
+        print(f"  would play: {a['plays']}" + (" (drawn at random with these chances)" if base(kind) == "maia3" else ""))
     return 0
 
 
@@ -177,7 +182,7 @@ def compare(opts, kind: str) -> int:
         engine = open_engine(kind, opts.threads, opts.hash, opts.server, limit.time)
         rows = []
         try:
-            name = engine_name(engine)
+            name = engine_name(engine, kind)
             for c in cands:
                 row = {"move": board.san(c)}
                 b = board.copy()
@@ -259,12 +264,12 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--then needs --compare")
     try:
         kind = chosen_engine(opts)
-        if opts.compare and (opts.elo or kind == "maia3"):
+        if opts.compare and (opts.elo or base(kind) == "maia3"):
             raise ChessError("--compare is for evals: it doesn't go with --elo or maia3")
-        if kind == "maia3" and not opts.elo:
+        if base(kind) == "maia3" and not opts.elo:
             raise ChessError("maia3 needs --elo: whose moves do you want to know? Give a Lichess rating, "
                              "or several: 1100,1500,1900")
-        if kind == "maia3" and not MAIA3_RATINGS[0] <= min(opts.elo) <= max(opts.elo) <= MAIA3_RATINGS[1]:
+        if base(kind) == "maia3" and not MAIA3_RATINGS[0] <= min(opts.elo) <= max(opts.elo) <= MAIA3_RATINGS[1]:
             raise ChessError("maia3 is made for Lichess ratings from {} to {}".format(*MAIA3_RATINGS))
         if opts.elo:
             return play_like(opts, kind)
@@ -286,7 +291,7 @@ def main(argv: list[str] | None = None) -> int:
         engine = open_engine(kind, opts.threads, opts.hash, opts.server, limit.time)
         try:
             infos = engine.analyse(board, limit, multipv=multipv, root_moves=root_moves)
-            name = engine_name(engine)
+            name = engine_name(engine, kind)
         finally:
             engine.quit()
     except (ChessError, chess.engine.EngineError) as e:
@@ -309,7 +314,7 @@ def main(argv: list[str] | None = None) -> int:
         })
 
     # Lichess's cached deep evaluation (popular positions only), next to the local search.
-    cloud = None if (opts.no_cloud or root_moves or kind != "stockfish") else cloud_eval(board, min(opts.multipv, 5))
+    cloud = None if (opts.no_cloud or root_moves or base(kind) != "stockfish") else cloud_eval(board, min(opts.multipv, 5))
     cloud_lines = [{"move": board.san(c["pv"][0]), "uci": c["pv"][0].uci(), "eval": fmt_pov(c["score"]),
                     "win_side_to_move": round(win_percent(c["score"].pov(board.turn)), 1),
                     "depth": c["depth"], "line": line_san(board, c["pv"], opts.pv_length)}

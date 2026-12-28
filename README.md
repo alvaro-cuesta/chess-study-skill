@@ -140,7 +140,7 @@ The agent chooses the engine for each question, and asks you before it downloads
 
 - **Stockfish** (110 MB): the strongest, and the one Lichess uses. For the best moves, and to check what the agent tells you.
 - **Maia** (200 MB, 850 MB on disk): plays like people of a given rating. Which mistakes are normal at your level, or an opponent like the ones you meet. Not for Macs with an Intel processor.
-- **Leela** (61 MB): known for positional play. It works without a graphics card, only slower. On Linux and macOS you install it yourself.
+- **Leela** (61 MB): known for positional play. It works without a graphics card, only slower. If you have an NVIDIA one, on Windows, there is a much faster version that uses it (582 MB, 800 MB on disk) and leaves the processor free for Stockfish. On Linux and macOS you install it yourself.
 
 ### Optional extras
 
