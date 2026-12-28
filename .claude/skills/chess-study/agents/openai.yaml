@@ -1,0 +1,6 @@
+# How ChatGPT shows the skill. Claude's equivalent is .claude-plugin/plugin.json.
+interface:
+  display_name: "Chess Study Skill"
+  short_description: "Learn from your chess games: reviews, positions, statistics and a live board"
+  icon_small: "./web/icon.svg"
+  icon_large: "./web/icon.png"

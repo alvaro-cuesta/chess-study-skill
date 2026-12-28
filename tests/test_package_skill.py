@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 import unittest
 import zipfile
@@ -19,7 +20,8 @@ class Package(TempDirTest):
             skill_md = z.read("chess-study/SKILL.md").decode()
         self.assertTrue(all(n.startswith("chess-study/") for n in names))
         self.assertIn("chess-study/data/openings.tsv", names)
-        self.assertFalse([n for n in names if "__pycache__" in n or "test" in n])
+        self.assertFalse([n for n in names if "__pycache__" in n or "test" in n or ".claude-plugin" in n])
+        self.assertIn("chess-study/agents/openai.yaml", names)
         front = skill_md.split("\n---\n")[0]
         self.assertRegex(front, r'\nmetadata:\n  version: "\d+\.\d+\.\d+\+\w+(-dirty)?"$')
         self.assertIn(front.split('"')[-2], archive.name)
@@ -48,10 +50,22 @@ class Package(TempDirTest):
         self.assertEqual((root / plugin["source"]).resolve(), SCRIPTS.parent.resolve())
         self.assertEqual(package_skill.validate(root / plugin["source"]), plugin["name"])
         self.assertRegex(plugin["version"], r"^\d+\.\d+\.\d+$")  # changing it publishes a release
-        self.assertFalse(list(SCRIPTS.parent.glob(".claude-plugin/*")))  # a plugin.json would win over it
+        manifest = json.loads((SCRIPTS.parent / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["name"], plugin["name"])
+        self.assertNotIn("version", manifest)  # it would win over the one that publishes
+        self.assertEqual(set(plugin), {"name", "source", "version"})  # the rest is only in plugin.json
         readme = (root / "README.md").read_text(encoding="utf-8")
         self.assertIn(f"claude plugin install {plugin['name']} --marketplace alvaro-cuesta/", readme)
         self.assertIn(f"claude plugin update {plugin['name']}@{catalog['name']}", readme)
+
+    def test_the_icons_are_there(self):
+        skill = SCRIPTS.parent
+        manifest = json.loads((skill / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        chatgpt = (skill / "agents" / "openai.yaml").read_text(encoding="utf-8")
+        icons = [manifest["icon"], *re.findall(r'icon_\w+: "(.+)"', chatgpt)]
+        self.assertEqual(len(icons), 3)
+        for icon in icons:
+            self.assertTrue((skill / icon).is_file(), icon)
 
     def skill(self, front):
         folder = self.dir / "my-skill"
