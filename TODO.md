@@ -25,7 +25,6 @@
 - Remind the coach in `SKILL.md` that it can search my games for any position or pattern with a few lines of Python, e.g. for other games where a lesson came up, or "have I been here before?", by any move order. It should say what it searched for: a pattern only finds what it describes
   - Maybe CQLi (cql64.com, a search language for chess games, free), if Python is too slow. That's more likely with the local databases (see "Local game databases") than with my own games
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
-- Lichess's signs in links: links to its analysis board can't carry them, because it only reads the moves (checked 2026-12-26). Maybe through a Lichess study, which keeps signs and comments, but needs a token that can write studies
 - Render themes: let the player customize the colors etc. of the diagrams, and maybe of the live board
 - Setup helper for initializing the skill and its dependencies. There are separate pieces (the install prompt in the README, the installers, the network check, the Lichess login), but nothing that takes a new player through them. It could also set up the folder for their chess (see "Online persistence")
 - README: a picture of the live board
