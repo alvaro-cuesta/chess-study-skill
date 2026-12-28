@@ -70,7 +70,8 @@ import random
 import re
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from chesskit import (ChessError, add_engine_args, add_position_args, chosen_engine,  # noqa: E402
                       cloud_eval, engine_limit, engine_name, fmt_pov, label, limit_desc, limit_strength, line_san,
                       open_engine, opening_name, parse_move, resolve_position, win_percent)

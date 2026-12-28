@@ -92,7 +92,8 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 # chesskit exits if python-chess is missing
 from chesskit import ChessError, find_node, load_game, play_line, win_percent  # noqa: E402
 from links import analysis_link, game_link, game_meta  # noqa: E402
@@ -139,7 +140,7 @@ SYMBOLS = {"only": "□", "zugzwang": "⨀", "equal": "=", "unclear": "∞", "wh
 ICONS = {"pin": "pin", "undefended": "undefended", "checkable": "checkable", "trapped": "trapped",
          "correct": "✓", "wrong": "✗"}
 # The drawings of all of them come with Chessground.
-GLYPHS = Path(__file__).resolve().parent.parent / "web" / "chessground" / "glyph.js"
+GLYPHS = Path(__file__).resolve().parents[2] / "web" / "chessground" / "glyph.js"
 
 SHOW = ("players", "moves", "eval")
 

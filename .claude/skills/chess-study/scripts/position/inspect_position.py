@@ -52,7 +52,8 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from chesskit import (PIECE_NAMES, PIECE_VALUES, ChessError, add_position_args, opening_name,  # noqa: E402
                       resolve_position)
 

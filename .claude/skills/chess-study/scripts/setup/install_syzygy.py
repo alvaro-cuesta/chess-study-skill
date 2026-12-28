@@ -48,7 +48,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from fetch_game import DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint, dropped  # noqa: E402
 from paths import ENGINES  # noqa: E402
 

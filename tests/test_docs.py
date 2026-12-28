@@ -5,12 +5,12 @@ import re
 import sys
 import unittest
 
-from helpers import SCRIPTS, run
+from helpers import SCRIPTS, SUPPORT, run
 from install_engine import ENGINES
 
 SKILL = SCRIPTS.parent
-MODULES = {"chesskit", "machine", "engine_relay", "maia3_uci", "maia3_many", "paths"}  # not run by hand
-TOOLS = sorted(p.stem for p in SCRIPTS.glob("*.py") if p.stem not in MODULES)
+FOLDERS = {p.stem: p.parent.name for p in SCRIPTS.glob("*/*.py")}
+TOOLS = sorted(t for t, folder in FOLDERS.items() if folder != SUPPORT.name)
 SUBCOMMANDS = {"player_games": ["sync", "stats", "moves", "list", "extract"], "lessons": ["list", "add", "new", "recount"],
                "engine_server": ["start", "stop", "clear", "list"],
                "live_board": ["open", "show", "go", "play", "setup", "back", "point", "note", "pause", "confirm", "watch",
@@ -46,15 +46,26 @@ class Docs(unittest.TestCase):
                     self.assertEqual(code, 0, err)
 
     def test_skill_md_lists_every_tool(self):
-        listed = set(re.findall(r"^- \*\*`(\w+)\.py`\*\*", DOCS["SKILL.md"], re.M))
-        self.assertEqual(listed, set(TOOLS))
+        listed = re.findall(r"^- \*\*`(\w+)/(\w+)\.py`\*\*", DOCS["SKILL.md"], re.M)
+        self.assertEqual({name: folder for folder, name in listed}, {t: FOLDERS[t] for t in TOOLS})
+
+    def test_every_script_is_in_a_folder_with_a_name_of_its_own(self):
+        """They import each other by name, across folders."""
+        self.assertEqual(list(SCRIPTS.glob("*.py")), [])
+        self.assertEqual(len(FOLDERS), len(list(SCRIPTS.glob("*/*.py"))))
+
+    def test_paths_to_scripts_exist(self):
+        for p in [*SKILL.rglob("*.md"), *SCRIPTS.glob("*/*.py")]:
+            for path in re.findall(r"\bscripts/[\w/]+\.py", p.read_text(encoding="utf-8")):
+                with self.subTest(p.name, path=path):
+                    self.assertTrue((SKILL / path).is_file())
 
     def test_scripts_named_in_the_docs_exist(self):
         texts = {**DOCS, **{t: sys.modules[t].__doc__ for t in TOOLS}}
         for name, text in texts.items():
             for script in re.findall(r"(?<!\$)\b(\w+)\.py\b", text):
                 with self.subTest(name, script=script):
-                    self.assertTrue((SCRIPTS / f"{script}.py").exists())
+                    self.assertIn(script, FOLDERS)
 
     def test_options_in_a_commands_example_belong_to_that_tool(self):
         """`tool.py ... --option`, up to the end of the line, code span or clause."""

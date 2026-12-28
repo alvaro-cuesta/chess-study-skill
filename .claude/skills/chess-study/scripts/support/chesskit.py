@@ -26,7 +26,8 @@ try:
 except ImportError:
     sys.exit("error: python-chess is required: python -m pip install --user chess")
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from fetch_game import lichess_token  # noqa: E402,F401  (re-exported)
 from machine import available_cpus, free_memory_mb  # noqa: E402
 from paths import KNOWLEDGE, PROFILE  # noqa: E402
@@ -378,7 +379,7 @@ def open_engine(kind: str, threads: int | None = None, hash_mb: int | None = Non
     between tools; its threads and hash were fixed when it was started."""
     if server:
         check_server(server)
-        relay = os.path.join(os.path.dirname(os.path.abspath(__file__)), "engine_relay.py")
+        relay = os.path.join(SCRIPTS, "support", "engine_relay.py")
         # No time limit until it answers: another tool may be using it.
         engine = chess.engine.SimpleEngine.popen_uci([sys.executable, relay, server], timeout=None)
         engine.timeout = 10.0  # python-chess's default
@@ -433,7 +434,7 @@ def syzygy_path() -> str | None:
     path = find_syzygy()
     if not path and not _syzygy_noted and status() == "missing":
         print("note: the engine has no endgame tablebases; ask the user whether to download them "
-              "(scripts/install_syzygy.py, about 400 MB) or record a no (--decline)", file=sys.stderr)
+              "(scripts/setup/install_syzygy.py, about 400 MB) or record a no (--decline)", file=sys.stderr)
         _syzygy_noted = True
     return path
 
@@ -622,7 +623,7 @@ def parse_side(side: str | None, game: chess.pgn.Game | None) -> chess.Color | N
 
 # --------------------------------------------------------------------------- openings
 
-OPENINGS_FILE = Path(__file__).resolve().parent.parent / "data" / "openings.tsv"
+OPENINGS_FILE = Path(__file__).resolve().parents[2] / "data" / "openings.tsv"
 _openings: dict[str, tuple[str, str]] | None = None
 
 

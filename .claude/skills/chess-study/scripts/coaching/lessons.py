@@ -41,7 +41,8 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from chesskit import ChessError, find_node, load_game, move_label, opening_name, user_color  # noqa: E402
 from links import analysis_link, game_link, game_meta  # noqa: E402
 from paths import GAMES, KNOWLEDGE  # noqa: E402
