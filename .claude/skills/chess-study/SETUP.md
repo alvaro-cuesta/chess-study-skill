@@ -2,7 +2,7 @@
 
 For a computer the user will come back to, where what you install and save stays. **You do the work: look, install, configure, check. The user only says what they want, and yes or no to each download.** So don't hand them commands to run or steps to follow. "What only they can do" below has the exceptions.
 
-These are goals and things worth knowing, not a script. The order, the words and how much to ask depend on the person: some want to choose everything, and some want to play chess in five minutes.
+This is a playbook, not a script: goals and things worth knowing. When something here depends on the person, ask them instead of choosing for them. How much to ask depends on them too: some want to decide everything, and some want to play chess in five minutes.
 
 ## Look first
 
@@ -28,13 +28,14 @@ Make one proposal, in terms of their chess rather than of programs: what you wou
 - **Endgame tables:** the engines judge the simplest endgames exactly with them. Useful, not necessary, and larger than Stockfish.
 - **Their past games:** with their history here, you can look for what they keep getting wrong, not only at one game. Propose all of it unless it is huge: a first download that starts from a date can't add the older games later.
 - **Access to Lichess with their account:** what players at their level play in an opening, and faster downloads of their games. Propose logging in, unless they'd rather give you a token of their own. Ask about private studies only if they use them.
+- **When to start:** with everything ready first, large downloads included, or as soon as the least is there, with the rest downloading in the background while you go over a game or talk.
 - **Measuring the engines on this computer:** optional, and it takes some minutes in which the computer should do nothing else. With it they get more done in the same time; without it they work fine.
 
 Record a no, so that nobody asks again: the endgame tables and the measuring have a `--decline` for it, and the rest goes in `data/knowledge/preferences.md`. "Later" isn't a no.
 
 ## Doing it
 
-- Start with what lets them begin: python-chess, Stockfish and their accounts. Then go over a game or talk while the rest downloads in the background.
+- The least to begin with is python-chess, Stockfish and their accounts.
 - Log in to Lichess before downloading their history, and measure the engines last, with nothing else running.
 - Try each thing on something of theirs, such as a position from their last game. That an installer ended without errors isn't enough.
 - If something fails, say what they can't do without it and carry on with the rest.
