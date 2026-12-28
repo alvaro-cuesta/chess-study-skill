@@ -5,7 +5,7 @@ from helpers import run
 import chess
 import chess.syzygy
 import tablebase
-from fetch_game import FetchError
+from network import FetchError
 
 FEN = "4k3/8/8/8/8/8/1p6/R3K3 w - - 0 1"
 
@@ -34,7 +34,7 @@ class FakeTables:
 
 class Lookup(unittest.TestCase):
     def look(self, *args, dtz=True, online=None):
-        with mock.patch("install_syzygy.find_syzygy", return_value="tables"), \
+        with mock.patch("engines.find_syzygy", return_value="tables"), \
                 mock.patch("chess.syzygy.open_tablebase", return_value=FakeTables(dtz)), \
                 mock.patch("tablebase.http_get_json", side_effect=online) as asked:
             code, out, err = run(tablebase.main, "--fen", FEN, *args)

@@ -58,6 +58,8 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
   *Why:* `data/` can then be backed up, zipped or put in git whole, without several GB of engines or the Lichess token. It used to be six folders, among the skill's own.
 - Scripts go in a folder by what they are used for: `setup/`, `platforms/` (Lichess and Chess.com), `engine/`, `position/`, `coaching/` (what the user sees, and the lessons), and `support/` for what isn't run by hand. None directly in `scripts/`, and no two with the same name (the user's choice, 2026-12-28).
   *Why:* 26 files in one folder didn't show what each is for, nor which ones aren't tools. They import each other across folders, by name, so each one puts all the folders in `sys.path`.
+- What tools in several folders need goes in `support/`, not in one of them: connecting to sites is in `network.py`, and which engines there are and how to start them in `engines.py`. An installer or a downloader has only its own steps. The exceptions are `engine_server.py`, whose state `chesskit.py` and `engine_relay.py` read, and `eval_many.py`, which `benchmark_engine.py` measures.
+  *Why:* both used to be in `fetch_game.py` and `install_engine.py`, so asking about a position loaded the installer, which loaded the game downloader.
 - Only the list in `SKILL.md` gives a tool's folder. Everywhere else, its name is enough, except in a command to copy.
   *Why:* the folder would be repeated in hundreds of places, and would be wrong in all of them after a move.
 - `support/maia3_uci.py` and `support/maia3_many.py` stay, although the tools are for any engine.

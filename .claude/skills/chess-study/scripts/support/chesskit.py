@@ -28,7 +28,8 @@ except ImportError:
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
-from fetch_game import lichess_token  # noqa: E402,F401  (re-exported)
+import engines  # noqa: E402
+import network  # noqa: E402
 from machine import available_cpus, free_memory_mb  # noqa: E402
 from paths import KNOWLEDGE, PROFILE  # noqa: E402
 
@@ -186,10 +187,9 @@ MACHINE_FILE = KNOWLEDGE / "machine.json"
 
 def installed_engine(kind: str) -> dict:
     """{'name', 'tag', ...} of an installed engine (from .cache/engines/<kind>/engine.json)."""
-    from install_engine import engine_command, installed_info, missing
-    if not engine_command(kind):
-        raise ChessError(missing(kind))
-    return installed_info(kind) or {"name": kind, "tag": None}
+    if not engines.engine_command(kind):
+        raise ChessError(engines.missing(kind))
+    return engines.installed_info(kind) or {"name": kind, "tag": None}
 
 
 # Defaults that need no benchmark. Sources: Stockfish's FAQ ("Optimal settings"), its
@@ -237,16 +237,15 @@ def engine_settings(kind: str) -> dict:
     "many" is for eval_many.py: {"workers", "threads", "batch", "ms_per_position"}, the last one
     None unless it was measured.
     """
-    from install_engine import base, parts
     cpus = available_cpus()
-    ours = base(kind) == "stockfish"
+    ours = engines.base(kind) == "stockfish"
     n = cpus - 1 if cpus > 2 else cpus  # Stockfish's FAQ: all threads, minus 1 or 2 for the rest
     settings = {"analysis_workers": n if ours else 1, "analysis_threads": 1 if ours else None,
                 "single_threads": n if ours else None, "fill_per_second": n * FILL_PER_THREAD, "benchmarked": False}
     many, speed = {}, None
     try:
         data = benchmarks()
-        found = data["engines"].get(kind) or data["engines"].get(base(kind))
+        found = data["engines"].get(kind) or data["engines"].get(engines.base(kind))
         if not found:
             pass
         elif found["engine_tag"] == installed_engine(kind).get("tag") and data["logical_cpus"] == cpus:
@@ -262,7 +261,7 @@ def engine_settings(kind: str) -> dict:
                 speed = 1 / max(0.001, found["start_seconds"] + found["answer_seconds"])
         else:
             _note(f"ignoring {MACHINE_FILE}: it was made for a different version or CPU "
-                  f"(benchmark_engine.py --engine {base(kind)} replaces it; the tools work without it)")
+                  f"(benchmark_engine.py --engine {engines.base(kind)} replaces it; the tools work without it)")
     except FileNotFoundError:
         pass  # the benchmark is optional
     except (OSError, ValueError, KeyError, TypeError, AttributeError, ChessError):
@@ -271,7 +270,7 @@ def engine_settings(kind: str) -> dict:
     if not ours:
         # On the CPU, one lc0 per core gets through more than one with them all. A graphics card is
         # shared well by one, and may be what a build we don't know uses.
-        per_core = parts(kind)[:2] == ("lc0", "cpu")
+        per_core = engines.parts(kind)[:2] == ("lc0", "cpu")
         settings["many"] = {"workers": max(1, cpus // 2) if per_core else 1,
                             "threads": 1 if per_core else settings["single_threads"],
                             "batch": 256, "ms_per_position": None, **many}
@@ -324,19 +323,18 @@ def check_server(name: str) -> None:
 
 def chosen_engine(opts) -> str:
     """Which engine --engine, --build and --net ask for, or the one of --server, as in
-    install_engine: "stockfish", "lc0:nvidia:small"."""
-    from install_engine import ENGINES, base, parts
+    engines.py: "stockfish", "lc0:nvidia:small"."""
     if not (opts.server or opts.engine):
-        raise ChessError(f"which engine? Give --engine {', '.join(ENGINES)} (install_engine.py --help says what "
+        raise ChessError(f"which engine? Give --engine {', '.join(engines.ENGINES)} (install_engine.py --help says what "
                          "each is good at), or --server NAME for one that is running")
     if not opts.server:
         return configured(opts.engine, opts.build, opts.net)
     check_server(opts.server)
     from engine_server import read_state
     running = read_state(opts.server)["kind"]
-    for asked, there in zip((opts.engine, opts.build, opts.net), parts(running)):
+    for asked, there in zip((opts.engine, opts.build, opts.net), engines.parts(running)):
         if asked and asked != there:
-            raise ChessError(f"the engine running as {opts.server!r} is {base(running)}{label(running)}, not {asked}")
+            raise ChessError(f"the engine running as {opts.server!r} is {engines.base(running)}{label(running)}, not {asked}")
     return running
 
 
@@ -346,28 +344,26 @@ def configured(name: str, build: str | None = None, net: str | None = None, many
 
     With no build, the one that benchmark_engine.py found faster here, if it measured them all:
     for `many` positions, or for one."""
-    from install_engine import ENGINES, installed, joined, parts, resolve
-    nets = ENGINES[name].get("nets", {})
+    nets = engines.ENGINES[name].get("nets", {})
     if net and net not in nets:
         raise ChessError(f"{name} has no --net {net}" + (f": {', '.join(nets)}" if nets else ""))
-    builds = list(dict.fromkeys([*ENGINES[name]["builds"], *installed(name)["builds"]]))
+    builds = list(dict.fromkeys([*engines.ENGINES[name]["builds"], *engines.installed(name)["builds"]]))
     if build and build not in builds:
         raise ChessError(f"{name} has no --build {build}: {', '.join(builds)}")
-    kind = joined(name, build, net)
-    kind = resolve(kind) or kind
-    there = installed(name)["builds"]
+    kind = engines.joined(name, build, net)
+    kind = engines.resolve(kind) or kind
+    there = engines.installed(name)["builds"]
     if build or len(there) < 2:
         return kind
     speed = {}
-    for k in (joined(name, b, parts(kind)[2]) for b in there):
+    for k in (engines.joined(name, b, engines.parts(kind)[2]) for b in there):
         s = engine_settings(k)
         speed[k] = 1 / (s["many"]["ms_per_position"] or math.inf) if many else s["speed"]
     return max(speed, key=speed.get) if all(speed.values()) else kind
 
 
 def label(kind: str) -> str:
-    from install_engine import label
-    return label(kind)
+    return engines.label(kind)
 
 
 def open_engine(kind: str, threads: int | None = None, hash_mb: int | None = None, server: str | None = None,
@@ -384,10 +380,9 @@ def open_engine(kind: str, threads: int | None = None, hash_mb: int | None = Non
         engine = chess.engine.SimpleEngine.popen_uci([sys.executable, relay, server], timeout=None)
         engine.timeout = 10.0  # python-chess's default
         return engine
-    from install_engine import engine_command, missing
-    command = engine_command(kind)
+    command = engines.engine_command(kind)
     if not command:
-        raise ChessError(missing(kind))
+        raise ChessError(engines.missing(kind))
     # Some take long to start, and lc0 prints a banner.
     engine = chess.engine.SimpleEngine.popen_uci(command, timeout=60, stderr=subprocess.DEVNULL)
     engine.timeout = 10.0  # python-chess's default
@@ -397,12 +392,11 @@ def open_engine(kind: str, threads: int | None = None, hash_mb: int | None = Non
 
 def engine_options(kind: str, has, threads: int | None, hash_mb: int | None, seconds: float | None) -> dict:
     """The options to start an engine with, of those that it has (`has`)."""
-    from install_engine import base
     threads = threads or engine_settings(kind)["single_threads"]
     options: dict = {}
     if "Threads" in has and threads:  # without a benchmark, lc0 chooses its own
         options["Threads"] = threads
-    if "Hash" in has and base(kind) == "stockfish":
+    if "Hash" in has and engines.base(kind) == "stockfish":
         options["Hash"] = hash_mb or hash_size(kind, threads, seconds or 5)
     if "SyzygyPath" in has and (tables := syzygy_path()):
         options["SyzygyPath"] = tables
@@ -412,15 +406,14 @@ def engine_options(kind: str, has, threads: int | None, hash_mb: int | None, sec
 def limit_strength(engine: chess.engine.SimpleEngine, kind: str, elo: int) -> str:
     """Make an engine play like this rating, or as near as it can. Returns how to say it."""
     has = engine.options
-    from install_engine import base
-    if base(kind) == "maia3":
+    if engines.base(kind) == "maia3":
         engine.configure({"Elo": elo})
         return f"rated {elo}"
     if "UCI_Elo" in has:
         value = max(has["UCI_Elo"].min, min(has["UCI_Elo"].max, elo))
         engine.configure({"UCI_LimitStrength": True, "UCI_Elo": value})
         return f"limited to {value}"
-    raise ChessError(f"{base(kind)} only plays at full strength: --elo doesn't apply")
+    raise ChessError(f"{engines.base(kind)} only plays at full strength: --elo doesn't apply")
 
 
 _syzygy_noted = False
@@ -430,9 +423,8 @@ def syzygy_path() -> str | None:
     """The local Syzygy tables, if installed (install_syzygy.py). When they
     are missing and the user hasn't declined them on this machine, say so once."""
     global _syzygy_noted
-    from install_syzygy import find_syzygy, status
-    path = find_syzygy()
-    if not path and not _syzygy_noted and status() == "missing":
+    path = engines.find_syzygy()
+    if not path and not _syzygy_noted and engines.syzygy_status() == "missing":
         print("note: the engine has no endgame tablebases; ask the user whether to download them "
               "(scripts/setup/install_syzygy.py, about 400 MB) or record a no (--decline)", file=sys.stderr)
         _syzygy_noted = True
@@ -469,8 +461,7 @@ def add_engine_args(ap: argparse.ArgumentParser, depth: int | None = None,
 
 def add_engine_choice(ap: argparse.ArgumentParser, **kw) -> None:
     """--engine and its configuration."""
-    from install_engine import ENGINES
-    ap.add_argument("--engine", choices=ENGINES, **kw)
+    ap.add_argument("--engine", choices=engines.ENGINES, **kw)
     ap.add_argument("--build", help="which of its installed builds: cpu or nvidia for lc0 and maia3 (default: the "
                                     "faster one here, if benchmark_engine.py measured both; else, nvidia for lc0 and "
                                     "cpu for maia3). install_engine.py --list shows them")
@@ -679,10 +670,9 @@ def cloud_eval(board: chess.Board, multipv: int = 1) -> list[dict] | None:
     import urllib.error
     import urllib.parse
     import urllib.request
-    from fetch_game import DROPPED, USER_AGENT, _urlopen
     url = f"{CLOUD_URL}?{urllib.parse.urlencode({'fen': board.fen(), 'multiPv': multipv})}"
     try:
-        with _urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT})) as r:
+        with network.urlopen(urllib.request.Request(url, headers={"User-Agent": network.USER_AGENT})) as r:
             data = json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         if e.code != 404:  # 404 = no cloud eval for this position
@@ -690,7 +680,7 @@ def cloud_eval(board: chess.Board, multipv: int = 1) -> list[dict] | None:
             print(f"note: Lichess cloud eval unavailable (HTTP {e.code}); using the local engine only",
                   file=sys.stderr)
         return None
-    except (*DROPPED, ValueError) as e:
+    except (*network.DROPPED, ValueError) as e:
         _cloud_off = True
         print(f"note: Lichess cloud eval unreachable ({getattr(e, 'reason', e)}); using the local engine only",
               file=sys.stderr)

@@ -3,38 +3,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from helpers import RawServer, TempDirTest, run
+from helpers import TempDirTest, run
 import fetch_game
-
-HEAD = b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n"
-
-
-class Network(unittest.TestCase):
-    def failure(self, answer, hold=False):
-        with RawServer(answer, hold) as s, mock.patch("fetch_game.TIMEOUT", 0.3):
-            with self.assertRaises(fetch_game.FetchError) as e:
-                fetch_game.http_get_json(s.url)
-        return str(e.exception)
-
-    def test_lost_connections_are_reported_and_not_blamed_on_a_blocked_domain(self):
-        for name, answer, hold in (("dropped before answering", b"", False),
-                                   ("cut short", HEAD + b'{"a":', False),
-                                   ("stalled before answering", b"", True),
-                                   ("stalled halfway", HEAD + b'{"a":', True)):
-            with self.subTest(name):
-                message = self.failure(answer, hold)
-                self.assertIn("connection lost", message)
-                self.assertNotIn("allowlist", message)
-
-    def test_an_answer_that_is_not_json(self):
-        self.assertIn("JSON", self.failure(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\n<html>"))
-
-
-    def test_the_reason_for_a_bad_request_is_shown(self):
-        body = b"bad request: speeds: Invalid speed"
-        self.assertIn("Invalid speed", self.failure(
-            b"HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s" % (len(body), body)))
-
+from network import FetchError
 
 class Study(TempDirTest):
     def fetch(self, *answers):
@@ -49,12 +20,12 @@ class Study(TempDirTest):
         self.assertEqual((code, tokens), (0, [None]))
 
     def test_the_token_is_tried_when_a_study_is_not_public(self):
-        (code, _, _), tokens = self.fetch(fetch_game.FetchError("HTTP 403 for x"), PGN)
+        (code, _, _), tokens = self.fetch(FetchError("HTTP 403 for x"), PGN)
         self.assertEqual((code, tokens), (0, [None, "secret"]))
 
     def test_a_failure_says_which_scope_the_token_needs(self):
-        missing = fetch_game.FetchError("not found (404): x")
-        (code, _, err), _ = self.fetch(missing, fetch_game.FetchError("HTTP 403 for x"))
+        missing = FetchError("not found (404): x")
+        (code, _, err), _ = self.fetch(missing, FetchError("HTTP 403 for x"))
         self.assertEqual(code, 1)
         self.assertIn("not found (404)", err)
         self.assertIn("study:read", err)
@@ -62,7 +33,7 @@ class Study(TempDirTest):
     def test_other_failures_do_not_blame_the_token(self):
         for why in ("blocked (HTTP 403 from a proxy) for x", "network error for x"):
             with self.subTest(why):
-                (code, _, err), tokens = self.fetch(fetch_game.FetchError(why))
+                (code, _, err), tokens = self.fetch(FetchError(why))
                 self.assertEqual((code, tokens), (1, [None]))
                 self.assertNotIn("study:read", err)
 
@@ -95,12 +66,12 @@ class ParseRef(unittest.TestCase):
                     "https://lichess.org/@/someone", "https://lichess.org", "https://example.com/abcd1234",
                     "https://www.chess.com/member/someone", "https://www.chess.com/games/view/123",
                     "not a game", "lichess:123"):
-            with self.subTest(raw), self.assertRaises(fetch_game.FetchError):
+            with self.subTest(raw), self.assertRaises(FetchError):
                 fetch_game.parse_ref(raw)
 
     def test_chesscom_event_links_point_to_the_lichess_broadcast(self):
         # The round number was taken for a game id: "04" was looked up as live game 4.
-        with self.assertRaisesRegex(fetch_game.FetchError, "lichess.org/api/broadcast/search"):
+        with self.assertRaisesRegex(FetchError, "lichess.org/api/broadcast/search"):
             fetch_game.parse_ref("https://www.chess.com/events/2026-some-open/04/Doe_Zoe-Roe_Abe")
 
 
@@ -146,7 +117,7 @@ class ChessCom(unittest.TestCase):
         def api(url, token=None):
             asked.append(url)
             if "/callback/live/" in url:
-                raise fetch_game.FetchError("not found")
+                raise FetchError("not found")
             if "/callback/daily/" in url:
                 return {"game": {"endTime": 1772600000, "pgnHeaders": {"White": "Zoe", "Black": "Abe",
                                                                       "Date": "2026.01.20"}}}

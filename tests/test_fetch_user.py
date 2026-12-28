@@ -1,7 +1,7 @@
 import unittest
 
 import helpers  # noqa: F401
-from fetch_game import FetchError
+from network import FetchError
 from fetch_user import parse_user
 
 

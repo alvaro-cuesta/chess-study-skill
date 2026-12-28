@@ -61,6 +61,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+import engines  # noqa: E402
 from paths import ENGINES  # noqa: E402
 
 SERVERS = ENGINES / "servers"
@@ -119,10 +120,9 @@ def ping(name: str) -> str:
 class Server:
     def __init__(self, name: str, kind: str, threads: int | None, hash_mb: int | None, idle: int):
         from chesskit import engine_options
-        from install_engine import engine_command, missing
-        command = engine_command(kind)
+        command = engines.engine_command(kind)
         if not command:
-            raise SystemExit(missing(kind))
+            raise SystemExit(engines.missing(kind))
         self.name, self.idle = name, idle
         # The server has no console, so on Windows a console program it starts would get a
         # window of its own: CREATE_NO_WINDOW prevents that.
@@ -313,11 +313,10 @@ def start(name: str, kind: str, threads: int | None, hash_mb: int | None, idle: 
             raise SystemExit(f"engine {name!r} (process {st['pid']}) isn't answering; use another name")
         state_file(name).unlink(missing_ok=True)  # left over from a crash
     from chesskit import engine_settings, hash_size
-    from install_engine import base, engine_command, missing, parts
-    if not engine_command(kind):
-        raise SystemExit(missing(kind))
+    if not engines.engine_command(kind):
+        raise SystemExit(engines.missing(kind))
     threads = threads or engine_settings(kind)["single_threads"]
-    hash_mb = hash_mb or (hash_size(kind, threads, 5) if base(kind) == "stockfish" else None)
+    hash_mb = hash_mb or (hash_size(kind, threads, 5) if engines.base(kind) == "stockfish" else None)
     SERVERS.mkdir(parents=True, exist_ok=True)
     log = open(SERVERS / f"{name}.log", "a", encoding="utf-8")
     kwargs: dict = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": log, "close_fds": True}
@@ -326,7 +325,7 @@ def start(name: str, kind: str, threads: int | None, hash_mb: int | None, idle: 
                                    | subprocess.CREATE_NO_WINDOW)
     else:
         kwargs["start_new_session"] = True
-    engine, build, net = parts(kind)
+    engine, build, net = engines.parts(kind)
     subprocess.Popen([sys.executable, os.path.abspath(__file__), "serve", name, "--idle", str(idle),
                       *(["--threads", str(threads)] if threads else []), *(["--hash", str(hash_mb)] if hash_mb else []),
                       "--engine", engine,

@@ -75,7 +75,7 @@ sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other a
 from chesskit import (ChessError, add_engine_args, add_position_args, chosen_engine,  # noqa: E402
                       cloud_eval, engine_limit, engine_name, fmt_pov, label, limit_desc, limit_strength, line_san,
                       open_engine, opening_name, parse_move, resolve_position, win_percent)
-from install_engine import base  # noqa: E402
+from engines import base  # noqa: E402
 
 import chess  # noqa: E402
 import chess.engine  # noqa: E402

@@ -35,8 +35,8 @@ import webbrowser
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
-from fetch_game import (FetchError, fetch, lichess_export, my_side,  # noqa: E402
-                        parse_ref, save_into)
+from fetch_game import fetch, lichess_export, my_side, parse_ref, save_into  # noqa: E402
+from network import FetchError  # noqa: E402
 
 
 def status(game_id: str) -> dict:

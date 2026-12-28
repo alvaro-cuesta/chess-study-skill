@@ -38,7 +38,8 @@ import urllib.parse
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from chesskit import ChessError, add_position_args, resolve_position  # noqa: E402
-from fetch_game import FetchError, http_get_json  # noqa: E402
+import engines  # noqa: E402
+from network import FetchError, http_get_json  # noqa: E402
 
 import chess  # noqa: E402
 import chess.syzygy  # noqa: E402
@@ -83,8 +84,7 @@ def _probe(tb: chess.syzygy.Tablebase, board: chess.Board) -> dict:
 def local_lookup(board: chess.Board) -> dict | None:
     """The answer from the local tables, or None when they can't give it (not installed,
     more than 5 pieces, castling rights, a missing table)."""
-    from install_syzygy import find_syzygy
-    path = find_syzygy()
+    path = engines.find_syzygy()
     if not path or chess.popcount(board.occupied) > 5 or board.castling_rights:
         return None
     try:

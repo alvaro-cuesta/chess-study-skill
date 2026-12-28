@@ -70,7 +70,7 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from chesskit import (ChessError, add_engine_choice, configured, engine_settings, fmt_pov, hash_size,  # noqa: E402
                       label, open_engines, win_percent)
-from install_engine import base, engine_command, missing  # noqa: E402
+from engines import base, engine_command, missing  # noqa: E402
 
 import chess  # noqa: E402
 import chess.engine  # noqa: E402

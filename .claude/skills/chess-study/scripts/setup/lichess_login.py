@@ -53,8 +53,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
-from fetch_game import (DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint, dropped,  # noqa: E402
-                        proxy_denied)
+from network import DROPPED, USER_AGENT, FetchError, blocked_hint, dropped, proxy_denied, urlopen  # noqa: E402
 from paths import SECRETS, TOKEN  # noqa: E402
 
 LICHESS = "https://lichess.org"
@@ -114,7 +113,7 @@ def get_token(code: str, login: dict) -> dict:
     req = urllib.request.Request(url, data=body.encode(),
                                  headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     try:
-        with _urlopen(req) as resp:
+        with urlopen(req) as resp:
             answer = json.loads(resp.read())
     except urllib.error.HTTPError as e:
         if proxy_denied(e):

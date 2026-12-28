@@ -125,9 +125,10 @@ from collections import Counter, defaultdict, deque
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
-from fetch_game import (DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint, dropped,  # noqa: E402
-                        http_get_json, lichess_token, proxy_denied, save_into, say_abandoned)
+from fetch_game import save_into, say_abandoned  # noqa: E402
 from fetch_user import PLAYERS_DIR, load_json, my_accounts, parse_user, player_dir, write_json  # noqa: E402
+from network import (DROPPED, USER_AGENT, FetchError, blocked_hint, dropped, http_get_json,  # noqa: E402
+                     lichess_token, proxy_denied, urlopen)
 from paths import GAMES  # noqa: E402
 
 DRAW_CODES = {"agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"}
@@ -340,7 +341,7 @@ def stream_ndjson(url: str, token: str | None, body: str | None = None):
         headers["Authorization"] = f"Bearer {token}"
     for attempt in range(3):
         try:
-            with _urlopen(urllib.request.Request(url, data=data, headers=headers)) as resp:
+            with urlopen(urllib.request.Request(url, data=data, headers=headers)) as resp:
                 for line in resp:
                     if line.strip():
                         yield json.loads(line)

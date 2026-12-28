@@ -23,7 +23,7 @@ class EngineServer(TempDirTest):
     def start(self, name="e", idle=60):
         with mock.patch("engine_server.subprocess.Popen",
                         side_effect=lambda cmd, **kw: real_popen([sys.executable, str(FAKE_ENGINE)], **kw)), \
-                mock.patch("install_engine.engine_command", return_value=["fake"]), \
+                mock.patch("engines.engine_command", return_value=["fake"]), \
                 mock.patch("chesskit.syzygy_path", return_value=None):
             server = engine_server.Server(name, "stockfish", 1, 16, idle)
         thread = threading.Thread(target=server.serve, daemon=True)
@@ -137,8 +137,8 @@ class EngineServer(TempDirTest):
     def test_starts_the_configuration_asked_for(self):
         class Started(Exception):
             pass
-        with mock.patch("install_engine.resolve", side_effect=lambda kind, dest=None: kind), \
-                mock.patch("install_engine.engine_command", return_value=["fake"]), \
+        with mock.patch("engines.resolve", side_effect=lambda kind, dest=None: kind), \
+                mock.patch("engines.engine_command", return_value=["fake"]), \
                 mock.patch("engine_server.subprocess.Popen", side_effect=Started) as popen, self.assertRaises(Started):
             engine_server.main(["start", "x", "--engine", "lc0", "--build", "cpu", "--net", "medium"])
         popen.call_args.kwargs["stdout"].close()

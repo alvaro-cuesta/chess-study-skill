@@ -49,7 +49,7 @@ def fake_engines():
     """The tools start fake_engine.py instead of any engine, and never ask Lichess's cloud."""
     import chess.engine
     real = chess.engine.SimpleEngine.popen_uci
-    with mock.patch("install_engine.engine_command", side_effect=lambda name: [name]), \
+    with mock.patch("engines.engine_command", side_effect=lambda name: [name]), \
             mock.patch("chess.engine.SimpleEngine.popen_uci",
                        lambda command, **kw: real([sys.executable, str(FAKE_ENGINE)], **kw)), \
             mock.patch("chesskit.syzygy_path", return_value=None), \

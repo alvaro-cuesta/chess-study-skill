@@ -51,7 +51,7 @@ class Benchmark(TempDirTest):
         installed = {"name": "Fake", "tag": "v1"}
         with mock.patch("benchmark_engine.installed_engine", return_value=installed), \
                 mock.patch("chesskit.installed_engine", return_value=installed), \
-                mock.patch("install_engine.resolve", side_effect=lambda kind, dest=None: kind), \
+                mock.patch("engines.resolve", side_effect=lambda kind, dest=None: kind), \
                 mock.patch("benchmark_engine.available_cpus", return_value=4), \
                 mock.patch("chesskit.available_cpus", return_value=4), \
                 mock.patch("chesskit.syzygy_path", return_value=None), \
@@ -96,7 +96,7 @@ class Benchmark(TempDirTest):
                 "many": {"workers": 6, "threads": 1, "nodes": 200, "ms_per_position": 468.0}}
         measure = mock.Mock(return_value=done)
         with mock.patch("benchmark_engine.installed", side_effect=lambda n: have.get(n, {"builds": {}, "nets": {}})), \
-                mock.patch("install_engine.resolve", side_effect=lambda kind, dest=None: kind), \
+                mock.patch("engines.resolve", side_effect=lambda kind, dest=None: kind), \
                 mock.patch("benchmark_engine.installed_engine", return_value=engine), \
                 mock.patch("benchmark_engine.physical_cores", return_value=2), \
                 mock.patch("benchmark_engine.cpu_name", return_value="CPU"), \

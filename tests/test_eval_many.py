@@ -11,7 +11,7 @@ from unittest import mock
 import chess
 from helpers import TempDirTest, fake_engines, run
 import eval_many
-import install_engine
+import engines
 import player_games
 
 START = chess.STARTING_FEN
@@ -43,7 +43,7 @@ class EvalMany(TempDirTest):
         def popen(command, **kw):
             self.assertTrue(Path(command[1]).is_file(), command[1])
             return real_popen([sys.executable, Path(command[1]).name], **kw)
-        command = install_engine.maia3_command(Path("python"), Path("x"), "5m")
+        command = engines.maia3_command(Path("python"), Path("x"), "5m")
         with mock.patch("eval_many.engine_command", return_value=command), \
                 mock.patch("eval_many.subprocess.Popen", popen):
             Path("rows.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
@@ -91,8 +91,8 @@ class EvalMany(TempDirTest):
         for ms, build, said in (({"cpu": 4.0, "nvidia": 1.5}, "nvidia", "about 0.0 min"), ({"cpu": 1.0, "nvidia": 2.0}, "cpu", "about"),
                                 ({"nvidia": 1.5}, "cpu", "")):  # the usual one, unless both are measured
             saved(**ms)
-            with self.subTest(ms), mock.patch("install_engine.installed", return_value=have), \
-                    mock.patch("install_engine.engine_command", return_value=["x"]), \
+            with self.subTest(ms), mock.patch("engines.installed", return_value=have), \
+                    mock.patch("engines.engine_command", return_value=["x"]), \
                     mock.patch("chesskit.installed_engine", return_value={"tag": "v1"}), \
                     mock.patch("chesskit.available_cpus", return_value=8), \
                     mock.patch("eval_many.ask_maia", return_value=iter([{}])) as asked:

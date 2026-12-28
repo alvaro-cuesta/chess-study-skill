@@ -25,7 +25,7 @@ class Scores(unittest.TestCase):
 class CloudEval(unittest.TestCase):
     def ask(self, board, moves):
         answer = io.BytesIO(json.dumps({"depth": 50, "knodes": 1, "pvs": [{"cp": 20, "moves": moves}]}).encode())
-        with mock.patch("fetch_game._urlopen", return_value=contextlib.closing(answer)):
+        with mock.patch("network.urlopen", return_value=contextlib.closing(answer)):
             return chesskit.cloud_eval(board)[0]["pv"]
 
     def test_castling_is_the_same_move_as_in_a_game(self):
