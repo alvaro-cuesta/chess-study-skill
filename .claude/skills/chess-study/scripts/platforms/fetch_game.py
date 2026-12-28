@@ -33,6 +33,11 @@ Notes:
   one multi-game PGN.
 - Lichess games include clocks ([%clk]), evals ([%eval], when the game was analyzed) and an
   Opening tag. A study export includes every chapter, with comments and variations.
+- For an analyzed Lichess game, --into also writes engine/lichess.json: the moves that Lichess
+  marked as inaccuracies, mistakes and blunders, each with its evals, Lichess's best move and a
+  line. They answer "what should I have played?" there without a local engine. Only one move per
+  mistake, from a short search: check with an engine whether others hold, before you build on it.
+  They aren't in source.pgn, so that the live board doesn't show the user the answers.
 - Unlisted and private studies need a Lichess token with the study:read scope: either
   lichess_login.py --private-studies, or one that the user creates, in $LICHESS_TOKEN or
   .cache/secrets/lichess_token. Public ones don't need any.
@@ -168,10 +173,35 @@ def lichess_export(game_id: str, accept: str, **params: str) -> str:
     return http_get(f"https://lichess.org/game/export/{game_id}?{q}", accept=accept)
 
 
-def fetch_lichess_game(game_id: str, opts) -> str:
+def fetch_lichess_game(game_id: str, opts) -> tuple[str, list[dict]]:
+    """The PGN, and the moves that Lichess marked in its analysis."""
     game = json.loads(lichess_export(game_id, "application/json", pgnInJson="true", clocks=str(opts.clocks).lower(),
                                      evals=str(opts.evals).lower(), opening="true", literate="false"))
-    return say_abandoned(game["pgn"]) if game.get("status") == "timeout" else game["pgn"]
+    pgn = say_abandoned(game["pgn"]) if game.get("status") == "timeout" else game["pgn"]
+    return pgn, lichess_marks(game)
+
+
+def lichess_marks(game: dict) -> list[dict]:
+    """Lichess's judgments, with its best moves. The PGN has them only as text and side lines."""
+    fen = (game.get("initialFen") or "").split()
+    first = 2 * (int(fen[5]) - 1) + (fen[1] == "b") if len(fen) == 6 else 0
+    sans = (game.get("moves") or "").split()
+
+    def shown(a: dict | None) -> str | None:  # from White's side
+        if a is None:
+            return None
+        return f"#{a['mate']}" if "mate" in a else f"{a['eval'] / 100:+.2f}" if "eval" in a else None
+
+    marks, before = [], None
+    for i, (a, san) in enumerate(zip(game.get("analysis") or [], sans)):
+        if a.get("judgment"):
+            n = first + i
+            marks.append({"at": f"{n // 2 + 1}{'b' if n % 2 else 'w'}", "move": san,
+                          "judgment": a["judgment"]["name"].lower(), "eval_before": shown(before),
+                          "eval_after": shown(a), "best": (a.get("variation") or "").split(" ")[0] or a.get("best"),
+                          "line": a.get("variation")})
+        before = a
+    return marks
 
 
 def say_abandoned(pgn: str) -> str:
@@ -285,22 +315,23 @@ def fetch_chesscom_game(kind: str, game_id: str, opts) -> tuple[str, str]:
 
 # --------------------------------------------------------------------------- main
 
-def fetch(ref: tuple, opts) -> tuple[str, str, str]:
-    """Returns (canonical id, pgn, canonical url)."""
+def fetch(ref: tuple, opts) -> tuple[str, str, str, list[dict]]:
+    """Returns (canonical id, pgn, canonical url, the moves that Lichess marked)."""
     site, kind = ref[0], ref[1]
     if site == "lichess" and kind == "game":
         gid = ref[2]
-        return f"lichess-game-{gid}", fetch_lichess_game(gid, opts), f"https://lichess.org/{gid}"
+        pgn, marks = fetch_lichess_game(gid, opts)
+        return f"lichess-game-{gid}", pgn, f"https://lichess.org/{gid}", marks
     if site == "lichess" and kind in ("study", "broadcast"):
         sid, chapter = ref[2], ref[3]
         cid = f"lichess-{kind}-{sid}" + (f"-{chapter}" if chapter else "")
         base = "https://lichess.org/" + ("study/" if kind == "study" else "broadcast/-/-/")
         url = base + sid + (f"/{chapter}" if chapter else "")
-        return cid, fetch_lichess_study(sid, chapter, opts), url
+        return cid, fetch_lichess_study(sid, chapter, opts), url, []
     if site == "chesscom":
         real_kind, pgn = fetch_chesscom_game(kind, ref[2], opts)
         return (f"chesscom-{real_kind}-{ref[2]}", pgn,
-                f"https://www.chess.com/game/{real_kind}/{ref[2]}")
+                f"https://www.chess.com/game/{real_kind}/{ref[2]}", [])
     raise FetchError(f"unsupported reference {ref}")
 
 
@@ -327,8 +358,8 @@ def my_side(pgn: str) -> str | None:
 
 
 def save_into(root: str, cid: str, pgn: str, raw: str, url: str,
-              orientation: str | None = None) -> str:
-    """Write <root>/<cid>/source.pgn and meta.json.
+              orientation: str | None = None, marks: list[dict] | None = None) -> str:
+    """Write <root>/<cid>/source.pgn and meta.json, and engine/lichess.json if there are `marks`.
 
     Board orientation, in order: the caller's, a /black link, the user's side in the
     game (from data/knowledge/profile.json). render_board.py uses it.
@@ -337,6 +368,10 @@ def save_into(root: str, cid: str, pgn: str, raw: str, url: str,
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "source.pgn"), "w", encoding="utf-8", newline="\n") as f:
         f.write(pgn + "\n")
+    if marks:
+        os.makedirs(os.path.join(folder, "engine"), exist_ok=True)
+        with open(os.path.join(folder, "engine", "lichess.json"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("[\n" + ",\n".join(json.dumps(m, ensure_ascii=False) for m in marks) + "\n]\n")
     meta_path = os.path.join(folder, "meta.json")
     meta = {}
     if os.path.exists(meta_path):
@@ -384,11 +419,11 @@ def main(argv: list[str] | None = None) -> int:
     for raw in opts.games:
         try:
             ref = parse_ref(raw)
-            cid, pgn, url = fetch(ref, opts)
+            cid, pgn, url, marks = fetch(ref, opts)
             pgn = pgn.strip()
             pgns.append(pgn)
             if opts.into:
-                print(save_into(opts.into, cid, pgn, raw.strip(), url))
+                print(save_into(opts.into, cid, pgn, raw.strip(), url, marks=marks))
         except FetchError as e:
             failures += 1
             print(f"error: {raw}: {e}", file=sys.stderr)

@@ -94,6 +94,27 @@ class SaveInto(TempDirTest):
                           ["abcd1234", "https://lichess.org/abcd1234"]))
         self.assertNotIn("orientation", meta)
 
+    def test_the_best_moves_of_lichess_are_kept_apart_from_the_game(self):
+        analysis = [{"eval": 20}, {"eval": 30},
+                    {"eval": -120, "best": "g1f3", "variation": "Nf3 Nc6",
+                     "judgment": {"name": "Mistake", "comment": "Mistake. Nf3 was best."}},
+                    {"mate": 3, "best": "b8c6", "variation": "Nc6", "judgment": {"name": "Blunder"}}]
+        game = {"pgn": PGN, "status": "resign", "moves": "e4 e5 Ke2 Ke7", "analysis": analysis}
+        with mock.patch("fetch_game.http_get", return_value=json.dumps(game)):
+            run(fetch_game.main, "abcd1234", "--into", "data/games")
+        folder = Path("data/games/lichess-game-abcd1234")
+        self.assertEqual(json.loads((folder / "engine/lichess.json").read_text()), [
+            {"at": "2w", "move": "Ke2", "judgment": "mistake", "eval_before": "+0.30", "eval_after": "-1.20",
+             "best": "Nf3", "line": "Nf3 Nc6"},
+            {"at": "2b", "move": "Ke7", "judgment": "blunder", "eval_before": "-1.20", "eval_after": "#3",
+             "best": "Nc6", "line": "Nc6"}])
+        self.assertNotIn("Nf3", (folder / "source.pgn").read_text())
+
+    def test_marks_are_numbered_from_the_position_the_game_starts_in(self):
+        marks = fetch_game.lichess_marks({"initialFen": "4k3/8/8/8/8/8/8/4K2R b - - 0 30", "moves": "Kd7 Rh8",
+                                          "analysis": [{"eval": 500, "judgment": {"name": "Blunder"}}, {"eval": 510}]})
+        self.assertEqual([(m["at"], m["eval_before"]) for m in marks], [("30b", None)])
+
     def test_a_player_who_left_did_not_run_out_of_time(self):
         # Lichess's PGN says "Time forfeit" for both; only its JSON tells them apart.
         for status, how in (("timeout", "Abandoned"), ("outoftime", "Time forfeit")):
@@ -126,7 +147,7 @@ class ChessCom(unittest.TestCase):
 
         with mock.patch("fetch_game.http_get_json", api):
             self.assertEqual(fetch_game.fetch(("chesscom", "any", "12"), None),
-                             ("chesscom-daily-12", PGN, "https://www.chess.com/game/daily/12"))
+                             ("chesscom-daily-12", PGN, "https://www.chess.com/game/daily/12", []))
         self.assertEqual(len(asked), 3)
 
 
