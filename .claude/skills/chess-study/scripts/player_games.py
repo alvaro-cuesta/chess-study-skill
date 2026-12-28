@@ -9,8 +9,8 @@ Everything lives in players/<site>-<username>/ (shared with fetch_user.py):
   games/YYYY-MM.pgn    the games themselves, one file per month
   notes.md             your own notes about this player (style, openings, weaknesses)
 
-Standard library only, except that stats needs python-chess to look inside the games (winning
-chances and endgames); without it, it leaves those out and says so.
+Standard library only, except that moves needs python-chess, and stats uses it to look inside the
+games (winning chances and endgames); without it, stats leaves those out and says so.
 
 Subcommands (each has its own --help):
   sync     download new games: everything the first time (--since to limit), then only
@@ -23,6 +23,9 @@ Subcommands (each has its own --help):
            player's or the opponent's clock was low at the end and the score in those games,
            score against stronger / similar / weaker opponents, median length, the sites'
            average accuracy. It replays every game: about 10 s for 5,500
+  moves    every move of the matching games, the player's and the opponent's, as data for a script:
+           one JSON object per line. For questions that stats doesn't answer ("do I spend my time
+           on the moves that matter?"). About 40 s for 6,300 games
   list     matching games, newest first, with links and study ids
   extract  copy games from the history into games/<id>/, without a download, oriented to
            that player's side (the user's, if they played it). To study a game, extract it, then analyze it there.
@@ -35,11 +38,13 @@ Examples:
   player_games.py sync lichess:DrNykterstein --since 2026-01-01
   player_games.py stats --me --speed blitz,rapid --since 2026-06-01
   player_games.py stats chesscom:hikaru --last 200
+  player_games.py moves --me --last 1                                 # see what the rows look like
+  player_games.py moves --me --time-control 5+3 | python YOUR_SCRIPT  # ask them something
   player_games.py list --me --result loss --how outoftime --limit 10
   player_games.py list lichess:MyName --opening "Sicilian" --color black
   player_games.py extract lichess-game-abcd1234 chesscom-live-123456789012 --into games
 
-Filters (stats, list): --since/--until YYYY-MM-DD, --speed, --time-control (minutes+increment,
+Filters (stats, moves, list): --since/--until YYYY-MM-DD, --speed, --time-control (minutes+increment,
 e.g. 3+2,5+3), --color, --result win|loss|draw, --how (mate, resign, outoftime, abandoned, agreed, repetition,
 stalemate, insufficient, 50move, timevsinsufficient, draw), --opening (substring),
 --opponent, --rated-only, --last N, --variant (default standard; 'all' for every
@@ -70,12 +75,39 @@ Reading the openings and endgames in stats:
 - Ahead, level and behind are in points (pawn 1, knight and bishop 3, rook 5, queen 9) on
   entering. The score when behind is what the opponents let slip when they are ahead: compare
   it with what the player lets slip.
+
+The rows that moves prints (null: not known):
+- game (study id), date, speed, time_control, opening; color, result, rating: the player's, also
+  in the opponent's moves; opponent_rating.
+- mine: true for the player's moves, false for the opponent's. The rest is about whoever moved.
+- at (24w, as --at takes it in the other tools), san, piece, capture, recapture (takes back where
+  the move before captured), check (gives check), legal: how many legal moves there were (1: forced).
+- left: seconds on the clock before the move. spent: seconds the move took, give or take one. Both
+  are null for each side's first move.
+- pieces: on the board before the move, both sides together, without kings and pawns (6 or fewer
+  is an endgame in stats). balance: material before the move, in points, for whoever moved.
+- before, after: Lichess's win% (0-100) before and after the move, for whoever moved. Lichess calls
+  a drop of 5 an inaccuracy, 10 a mistake and 15 a blunder.
+
+Asking the rows a question:
+- Pipe them into a script (for l in sys.stdin: json.loads(l)) and print only the answer: there are
+  about 60 rows per game. They aren't kept anywhere, so they always match the games. For several
+  questions in a row, a temporary file is fine, but don't keep it.
+- Compare with the opponents (mine: false), who have about the same rating: most of what stands out
+  is how everybody plays.
+- before and after come from the games with evals, which aren't a random sample (see above).
+- What goes together isn't a cause. Quick moves have fewer mistakes because easy moves are played
+  quickly. Leave out what can't go wrong or doesn't matter: forced moves, recaptures, the first
+  moves, positions already won or lost.
+- The moves of a game aren't independent, so count games too, and get the margin from whole games.
+- Give the user a few of the games behind the answer, and say what you left out.
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import importlib.util
 import io
 import json
 import os
@@ -457,13 +489,26 @@ ENDGAMES = {(False, False, False): "pawns only", (False, True, False): "rooks",
             (True, False, True): "queens and other pieces", (True, True, True): "queens and other pieces"}
 
 
+def eval_chances(comment: str, turn: bool) -> float | None:
+    """White's winning chances (0-100) from a comment's [%eval], with `turn` to move. None without one."""
+    import chess.engine
+    from chesskit import win_percent
+
+    m = re.search(r"\[%eval (#?)([^\],]+)", comment)
+    if not m:
+        return None
+    if m[1] and int(m[2]) == 0:  # mate on the board: whoever has just moved won
+        return 0.0 if turn == chess.WHITE else 100.0
+    return win_percent(chess.engine.Mate(int(m[2])) if m[1] else chess.engine.Cp(round(100 * float(m[2]))))
+
+
 def look_inside(pgn: str, rec: dict) -> dict | None:
     """Replay a game, from the player's side:
       chance    winning chances (0-100) after move 10, or at the end if it came before
       endgames  {type: (material balance, winning chances) on entering it}
     Chances are None without evals. None if the game can't be replayed."""
     import chess.pgn
-    from chesskit import PIECE_VALUES, win_percent
+    from chesskit import PIECE_VALUES
 
     if rec.get("variant") not in ("standard", "chess960", "fromPosition"):
         return None
@@ -487,14 +532,9 @@ def look_inside(pgn: str, rec: dict) -> dict | None:
             seen.append([kind, board.occupied.bit_count(), balance, None])
 
         def visit_comment(self, comment):
-            m = re.search(r"\[%eval (#?)([^\],]+)", comment)
-            if not m:
-                return
-            if m[1] and int(m[2]) == 0:  # mate on the board: whoever has just moved won
-                seen[-1][3] = 0.0 if self.turn == mine else 100.0
-                return
-            white = win_percent(chess.engine.Mate(int(m[2])) if m[1] else chess.engine.Cp(round(100 * float(m[2]))))
-            seen[-1][3] = white if mine == chess.WHITE else 100 - white
+            white = eval_chances(comment, self.turn)
+            if white is not None:
+                seen[-1][3] = white if mine == chess.WHITE else 100 - white
 
         def result(self):
             return None
@@ -530,6 +570,96 @@ def look_inside_all(folder: str, rows: list[dict]) -> dict[str, dict] | None:
     by_id = {r["id"]: r for r in rows}
     seen = {gid: look_inside(pgn, by_id[gid]) for gid, pgn in find_pgns(folder, rows).items()}
     return {gid: s for gid, s in seen.items() if s}
+
+
+# --------------------------------------------------------------------------- moves
+
+def move_rows(pgn: str, rec: dict) -> list[dict] | None:
+    """One row per move of the game, as --help describes. None if the game can't be replayed."""
+    import chess.pgn
+    from chesskit import PIECE_NAMES, PIECE_VALUES
+
+    if rec.get("variant") not in ("standard", "chess960", "fromPosition"):
+        return None
+    mine = chess.WHITE if rec["color"] == "white" else chess.BLACK
+    control = rec.get("time_control")
+    increment = None if base_seconds(control) is None else float(control.partition("+")[2] or 0)
+    game = {"game": rec["game_id"], "date": rec["date"][:10], "speed": rec.get("speed"),
+            "time_control": time_control(control), "opening": rec.get("opening"), "color": rec["color"],
+            "result": rec["result"], "rating": rec.get("rating"), "opponent_rating": rec.get("opponent_rating")}
+    rows = []
+
+    class Reader(chess.pgn.BaseVisitor):
+        clocks = {chess.WHITE: None, chess.BLACK: None}
+        white = None       # White's winning chances in the position on the board
+        captured = None    # where the last move captured
+
+        def begin_variation(self):
+            return chess.pgn.SKIP
+
+        def visit_move(self, board, move):
+            self.side, capture = board.turn, board.is_capture(move)
+            rows.append({
+                **game, "mine": self.side == mine, "at": f"{board.fullmove_number}{'w' if self.side else 'b'}",
+                "san": board.san(move), "piece": PIECE_NAMES[board.piece_type_at(move.from_square)],
+                "capture": capture, "recapture": capture and move.to_square == self.captured,
+                "check": False, "legal": board.legal_moves.count(), "spent": None, "left": self.clocks[self.side],
+                "pieces": (board.queens | board.rooks | board.knights | board.bishops).bit_count(),
+                "balance": sum(v * (len(board.pieces(p, self.side)) - len(board.pieces(p, not self.side)))
+                               for p, v in PIECE_VALUES.items() if p != chess.KING),
+                "before": self.chances(), "after": None})
+            self.captured = move.to_square if capture else None
+            self.white = None
+
+        def visit_board(self, board):
+            if rows and board.is_check():
+                rows[-1]["check"] = True
+                if rows[-1]["before"] is not None and board.is_checkmate():  # Lichess gives mate no eval
+                    rows[-1]["after"] = 100.0
+
+        def visit_comment(self, comment):
+            if not rows:
+                return
+            white, clock = eval_chances(comment, not self.side), clock_ends(comment)[0]
+            if white is not None:
+                self.white = white
+                rows[-1]["after"] = self.chances()
+            if clock is not None:
+                left, self.clocks[self.side] = self.clocks[self.side], clock
+                if left is not None and increment is not None and left + increment - clock >= -1:  # or they were given time
+                    rows[-1]["spent"] = max(0.0, round(left + increment - clock, 1))
+
+        def chances(self):
+            return None if self.white is None else round(self.white if self.side else 100 - self.white, 1)
+
+        def result(self):
+            return None
+
+    try:
+        chess.pgn.read_game(io.StringIO(pgn), Visitor=Reader)
+    except ValueError:  # a move or a position that isn't legal
+        return None
+    return rows
+
+
+def print_moves(folder: str, games: list[dict], who: str) -> None:
+    pgns = find_pgns(folder, games)
+    used = moves = clocks = evals = 0
+    for g in games:
+        rows = move_rows(pgns[g["id"]], g) if g["id"] in pgns else None
+        if rows is None:
+            continue
+        try:
+            print("\n".join(map(json.dumps, rows)), end="\n" if rows else "", flush=True)
+        except OSError:  # whatever was reading them has stopped, such as head
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+            sys.exit(0)
+        used, moves = used + 1, moves + len(rows)
+        clocks += any(r["spent"] is not None for r in rows)
+        evals += any(r["after"] is not None for r in rows)
+    print(f"{who}: {moves} moves from {used} games ({clocks} with clocks, {evals} with evals)"
+          + (f"; left out {len(games) - used} that have no PGN or can't be replayed" if used < len(games) else ""),
+          file=sys.stderr)
 
 
 # --------------------------------------------------------------------------- filters and stats
@@ -789,6 +919,9 @@ def main(argv: list[str] | None = None) -> int:
     players_args(p)
     add_filters(p)
     p.add_argument("--top", type=int, default=6, help="openings to list per color (default 6)")
+    p = sub.add_parser("moves", help="print every move of the matching games as data, for a script")
+    players_args(p)
+    add_filters(p)
     p = sub.add_parser("list", help="list matching games, newest first")
     players_args(p)
     add_filters(p)
@@ -803,6 +936,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if o.cmd == "extract":
             return extract(o.ids, "players", o.into)
+        if o.cmd == "moves" and not importlib.util.find_spec("chess"):
+            raise FetchError("moves needs python-chess: python -m pip install --user chess")
         targets = resolve_players(o)
         since = (dt.datetime.fromisoformat(o.since).replace(tzinfo=dt.timezone.utc)
                  if o.cmd == "sync" and o.since else None)
@@ -824,6 +959,8 @@ def main(argv: list[str] | None = None) -> int:
             if o.cmd == "stats":
                 stats(rows, who, o.top, look_inside_all(h.dir, rows))
                 print()
+            elif o.cmd == "moves":
+                print_moves(h.dir, rows, who)
             elif o.cmd == "list":
                 if o.json:
                     print(json.dumps(rows[::-1][:o.limit], indent=2, ensure_ascii=False))

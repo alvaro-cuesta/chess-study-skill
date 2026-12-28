@@ -52,6 +52,8 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
   *Why:* a struggle is something to learn, not a preference about how to be taught. The user rejected those words because they struggle in several ways: they were a guess written down as a fact.
 - Game history: the PGN files are the source, and statistics are calculated from them each time. No database.
   *Why:* a copy can get out of step with the files, and it would save only seconds: replaying all 5,509 games takes about 5 s (2026-12-23). If that gets too slow, add a cache that can be deleted and rebuilds itself when the PGNs change. Engine analysis is the exception: at half a minute per game, its results are saved in the game's folder.
+- `player_games.py moves` prints its rows and saves nothing, and only gives the facts: no "blunder" or "endgame" labels, and no ready-made questions (2026-12-28).
+  *Why:* a file or a database (SQLite) would be one more copy that can get out of step, and all 6,319 games take 39 s; the user would accept SQLite if it became very slow. Where to draw a line depends on the question. The command exists because getting the rows right is the fiddly part (increments, whose side the evals are on, forced moves), and a mistake there wouldn't show.
 - One place per fact, and no file too small to stand alone.
   *Why:* copies drift apart, and a tiny file is one more thing to remember to open. That is how `themes.md` ended up inside `COACH.md`.
 

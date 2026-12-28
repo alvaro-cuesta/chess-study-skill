@@ -7,7 +7,7 @@ compatibility: Needs Python 3.10+ and python-chess. Engine analysis needs a ches
 
 # Chess study toolkit
 
-A set of small, composable command-line tools for working with chess games. All scripts live in `scripts/` next to this file and need Python 3.10+. `fetch_game.py`, `fetch_user.py`, `player_games.py`, `lichess_login.py`, `install_engine.py` and `check_network.py` use only the standard library (`player_games.py stats` leaves out the endgames and winning chances without python-chess). The rest need python-chess (`python -m pip install --user chess`), and the engine tools need a chess engine (`install_engine.py`). `chesskit.py` is a shared module, not a tool.
+A set of small, composable command-line tools for working with chess games. All scripts live in `scripts/` next to this file and need Python 3.10+. `fetch_game.py`, `fetch_user.py`, `player_games.py`, `lichess_login.py`, `install_engine.py` and `check_network.py` use only the standard library (`player_games.py moves` needs python-chess, and `stats` leaves out the endgames and winning chances without it). The rest need python-chess (`python -m pip install --user chess`), and the engine tools need a chess engine (`install_engine.py`). `chesskit.py` is a shared module, not a tool.
 
 Position-based tools (`eval_position`, `inspect_position`, `links`, `tablebase`, `explorer`, `render_board`) share the same way of choosing a position: `--fen FEN`, or a PGN file plus `--at` (`start`, `end`, `12w` / `12.` = after White's 12th move, `12b` / `12...` = after Black's 12th, or a ply number). `--line "Qh5 g6"` plays moves from there first, to look at a hypothetical position; `pass` in a line passes the turn, which shows what the opponent threatens (`eval_position.py --at 21w --line pass`).
 
@@ -105,7 +105,7 @@ Everything produced while working on a game goes in `games/<id>/` under the curr
 Getting games and players:
 - **`fetch_game.py`**: download a Lichess or Chess.com game, study or broadcast as PGN, from a link or id. When the user gives a game to study, fetch it first and work from the PGN rather than from memory.
 - **`fetch_user.py`**: a player's ratings, game counts and account details.
-- **`player_games.py`**: a player's whole history: download it, statistics (openings, types of endgame, how games end, time trouble), list games by filter, copy one into `games/`.
+- **`player_games.py`**: a player's whole history: download it, statistics (openings, types of endgame, how games end, time trouble), list games by filter, copy one into `games/`. `moves` gives every move as data (time spent, clock, piece, winning chances before and after), for a question about how someone plays that `stats` doesn't answer: write a short script that asks it.
 - **`lichess_analysis.py`**: Lichess's own analysis of a Lichess game. Only the user can request it, with one click on the game page.
 
 Engine:
