@@ -6,6 +6,12 @@
 - Maybe CQLi (cql64.com, a search language for chess games, free), only if `toolkit.py` is too slow. Not for my own games (about 20 s for all of them), but maybe for the local databases (see "Local game databases"): at that speed, 1.5 million games would take over an hour
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
 - Render themes: let the player customize the colors etc. of the diagrams, and maybe of the live board
+- Setup of user data and cache folders
+  - User data is cheap but we want it somewhere permanent probably (depends on where we're running! Claude Code and Claude Chat have different needs)
+  - Cache can become huge but it doesn't matter if it's permanent
+  - Consider defaults (UserData/Roaming/Local or Documents folder, etc.)
+  - But consider hard drive free space (e.g. maybe C: is super full and they have another drive, this could guide your decision to stop and not use the defaults and ask the user instead)
+  - And always tell the user when choosing one, except if in a CLEARLY ephemeral environment like a Claude Chat VM
 
 ## Pending tests
 
@@ -88,3 +94,6 @@ My games, notes and preferences should follow me to other computers and to Claud
 
 - Claude has apparently installed a /chess-study skill and a /chess-study:chess-study skill -- maybe I did something wrong? Or is it a side-effect on me being on the skill folder itself?
 - Alternately: maybe I just need to split the skill into actuall subskills instead? Wondering how this interacts with Chats.
+- @AGENTS.md instead
+- llm-docs/ folder and split project-specific LLM-focused instructions there (e.g. DEVELOPING, INSTALLING) so we can point LLMs to them and link to them for users to install for example
+- Maybe do cleanup of the plugin metadata (adding a version, trimming the description which is getting huge, etc. etc.) Best practice for Agent Skills and plugins.
