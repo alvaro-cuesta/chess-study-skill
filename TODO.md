@@ -12,7 +12,7 @@
     - The evaluation after move 10 helps to tell whether the opening itself goes wrong or what comes after it
     - The most useful part was the list of better moves: check with Stockfish every opening move that I play often and still play, instead of only my bad openings. Some were in openings where I score well (6.e5 in the Scotch), so the scores alone don't show them
     - It ended in two sections of `lessons.md`, weak openings and moves to learn. Next would be practicing those moves on the live board (see "Practice openings")
-    - `player_games.py stats` can't do any of this. Should it get the expected scores, and should there be a tool for the better moves? Or are a few lines of Python each time enough?
+    - `player_games.py stats` can't do any of this. Should it get the expected scores, or are a few lines of Python each time enough? (For the better moves there is `eval_many.py --played` since 2026-12-28)
   - Practice blindfold chess (not tried yet). Some ways: play a game or a few moves only by writing them in the chat, follow a line in my head and say where the pieces end up, or start from a position that I see for a moment
     - The coach has to keep the real position with a tool, not in its head, and not show it by accident: no diagrams, and links to the board only at the end
     - The live board can hide the next moves, but not the pieces. Would that help, or is the chat enough?
@@ -21,12 +21,11 @@
   - Lumbra's Gigabase (10 million games, free for non-commercial use): only if Lichess's masters database isn't enough
 - Remind the coach in `SKILL.md` that it can search my games for any position or pattern with a few lines of Python, e.g. for other games where a lesson came up, or "have I been here before?", by any move order. It should say what it searched for: a pattern only finds what it describes
   - Maybe CQLi (cql64.com, a search language for chess games, free), if Python is too slow. That's more likely with the local databases (see "Local game databases") than with my own games
-- A tool that asks Maia-3 about thousands of positions at once, such as my whole history. Even with Maia kept loaded, as `engine_server.py` does, one position at a time would take about 15 minutes for 10,000 on my CPU, against 41 seconds in batches, or 11 on my graphics card (measured on 2026-12-28 with the 5m network, see `DEVELOPING.md`). The server can't do batches: UCI takes one position per request
-  - What for, to decide first: for example, which mistakes I keep making that most players at my rating avoid (slips), and which ones they make too (things to learn)
-  - It would only give the chance of each move, not who is winning, which is part of why it's faster
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
 - Render themes: let the player customize the colors etc. of the diagrams, and maybe of the live board
-- Setup helper for initializing the skill and its dependencies. There are separate pieces (the install prompt in the README, the installers, the network check, the Lichess login), but nothing that takes a new player through them. It could also set up the folder for their chess (see "Online persistence")
+- Setup helper for initializing the skill and its dependencies the first time. There are separate pieces (the install prompt in the README, the installers, the network check, the Lichess login, the benchmark), but nothing that takes a new player through them
+  - On a persistent environment: offer to download the engines and the recent game history, to run the benchmark, etc., with an estimate of how long each takes. It could also set up the folder for their chess (see "Online persistence")
+  - On an ephemeral one, prefer the bare minimum. It has to know which one it's on (see "Help the skill understand which environment it's running on")
 - README: a picture of the live board
 
 ## Multi-environment support

@@ -9,9 +9,9 @@ from helpers import SCRIPTS, run
 from install_engine import ENGINES
 
 SKILL = SCRIPTS.parent
-MODULES = {"chesskit", "machine", "engine_relay", "maia3_uci"}  # not run by hand
+MODULES = {"chesskit", "machine", "engine_relay", "maia3_uci", "maia3_many"}  # not run by hand
 TOOLS = sorted(p.stem for p in SCRIPTS.glob("*.py") if p.stem not in MODULES)
-SUBCOMMANDS = {"player_games": ["sync", "stats", "list", "extract"], "lessons": ["list", "add", "new", "recount"],
+SUBCOMMANDS = {"player_games": ["sync", "stats", "moves", "list", "extract"], "lessons": ["list", "add", "new", "recount"],
                "engine_server": ["start", "stop", "clear", "list"],
                "live_board": ["open", "show", "go", "play", "setup", "back", "point", "note", "pause", "confirm", "watch",
                               "close"]}
@@ -72,7 +72,7 @@ class Docs(unittest.TestCase):
             for line in re.findall(r"^  (\w+\.py .*)$", sys.modules[name].__doc__.replace("\\\n", " "), re.M):
                 with self.subTest(name, example=line):
                     if re.match(r"(eval_position|analyze_game|benchmark_engine)\.py|engine_server\.py start", line):
-                        self.assertRegex(line, r"--(engine|server|show)\b")
+                        self.assertRegex(line, r"--(engine|server|show|missing|decline)\b")
                     if "eval_position.py" in line and "--engine maia3" in line:
                         self.assertIn("--elo", line)
                     if line.startswith("install_engine.py"):
