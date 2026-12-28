@@ -1,6 +1,6 @@
 ---
 name: chess-study
-description: Toolkit for studying chess games and coaching. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, wants to learn from their games or improve, asks about a position, wants to see a chess position or diagram, or wants to go over moves on an interactive board. Provides scripts that fetch games (and get Lichess server analysis for them), player profiles and whole game histories (with stats on results, openings and time trouble), analyze games and positions with local chess engines, list the facts of a position, query the opening explorer and endgame tablebase, render positions as SVG, PNG, or HTML analysis sheets, and share a live board with the user in their browser; plus a coaching guide for level-appropriate game reviews.
+description: Toolkit for studying chess games and coaching. Use when the user shares a Lichess or Chess.com game link, game id or username, wants to download, review, or study a chess game, Lichess study, or broadcast, wants to learn from their games or improve, asks about a position, wants to see a chess position or diagram, or wants to go over moves on an interactive board. Provides scripts that fetch games (and get Lichess server analysis for them), player profiles and whole game histories (with stats on results, openings and time trouble), search games for a position or pattern, analyze games and positions with local chess engines, list the facts of a position, query the opening explorer and endgame tablebase, render positions as SVG, PNG, or HTML analysis sheets, and share a live board with the user in their browser; plus a coaching guide for level-appropriate game reviews.
 license: GPL-3.0-or-later
 compatibility: Needs Python 3.10+ and python-chess. Engine analysis needs a chess engine (an installer script is included). PNG output needs cairosvg or Chrome/Edge. Needs network access to Lichess and Chess.com for games, openings and endgames, and to GitHub, PyPI and a few other sites for installing.
 ---
@@ -146,6 +146,9 @@ Position facts, openings and endgames:
 - **`position/inspect_position.py`**: counts and lists from the rules, no engine: safe to quote, but it doesn't look for tactics or plans, or judge what it lists.
 - **`position/explorer.py`**: what masters or Lichess players play in a position, and where a game left the book. The Lichess database needs a token: if there is none, tell the user how to get one (`lichess_login.py`) instead of skipping it.
 - **`position/tablebase.py`**: exact result and best moves with 7 or fewer pieces, and for many positions with 8.
+
+Your own scripts:
+- **`scripting/toolkit.py`**: runs a short Python script of yours with what it needs ready: every game here with its positions, searches for a position by any order of moves ("have I been here before?") or for a pattern of pieces or moves (other games where a lesson came up), python-chess, and edits to PGNs. Use it for whatever no other tool answers, instead of working out moves in your head or starting a script from nothing. A pattern only finds what it describes, so tell the user what you searched for.
 
 Showing and recording:
 - **`coaching/links.py`**: links to a move in the game, or to a position or line on the analysis board. Use them for every move you mention.

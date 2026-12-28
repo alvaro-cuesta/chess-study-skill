@@ -87,6 +87,9 @@ class Links(TempDirTest):
         self.assertEqual(link(Site="Chess.com", known="https://www.chess.com/game/live/12"),
                          "https://www.chess.com/game/live/12")
         self.assertIsNone(link(Site="Madrid"))
+        # Chess.com's own PGNs name the game by another id, which can start with digits.
+        self.assertIsNone(link(Site="Chess.com", Link="https://www.chess.com/game/live/845dbfe7-ed7c-11f1-a829-a0ebdd01000f"))
+        self.assertIsNone(link(Site="Chess.com", Link="https://www.chess.com/game/live/84512345-ed7c-11f1-a829-a0ebdd01000f"))
 
 
 if __name__ == "__main__":

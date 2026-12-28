@@ -553,11 +553,19 @@ def find_pgns(folder: str, rows: list[dict]) -> dict[str, str]:
             index[header(p, "GameId") or (site and site[1])] = p
             # Chess.com's PGN Link uses a UUID; match by players and start time instead.
             start = f"{header(p, 'UTCDate')}T{header(p, 'UTCTime')}".replace(".", "-")
-            index[header(p, "White"), header(p, "Black"), start] = p
+            white, black = header(p, "White"), header(p, "Black")
+            index[white, black, start] = p
+            for side in ((white, None, start), (None, black, start)):
+                index[side] = None if side in index else p  # None: more than one game
         for r in rs:
-            key = r["id"] if r["site"] == "lichess" else (r["white"], r["black"], r["date"][:19])
-            if key in index:
-                found[r["id"]] = index[key]
+            keys = [r["id"]]
+            if r["site"] != "lichess":
+                # A player who has changed their name has the old one in the PGN: then the other one is enough.
+                white, black, start = r["white"], r["black"], r["date"][:19]
+                keys = [(white, black, start), (white, None, start), (None, black, start)]
+            pgn = next((index[k] for k in keys if index.get(k)), None)
+            if pgn:
+                found[r["id"]] = pgn
     return found
 
 
@@ -664,7 +672,7 @@ def move_rows(pgn: str, rec: dict, positions: bool = False) -> list[dict] | None
 
     if rec.get("variant") not in ("standard", "chess960", "fromPosition"):
         return None
-    mine = chess.WHITE if rec["color"] == "white" else chess.BLACK
+    mine = {"white": chess.WHITE, "black": chess.BLACK}.get(rec["color"])  # None: a game of nobody we know
     control = rec.get("time_control")
     increment = None if base_seconds(control) is None else float(control.partition("+")[2] or 0)
     game = {"game": rec["game_id"], "date": rec["date"][:10], "speed": rec.get("speed"),
@@ -684,7 +692,7 @@ def move_rows(pgn: str, rec: dict, positions: bool = False) -> list[dict] | None
         def visit_move(self, board, move):
             self.side, capture = board.turn, board.is_capture(move)
             rows.append({
-                **game, "mine": self.side == mine, "at": f"{board.fullmove_number}{'w' if self.side else 'b'}",
+                **game, "mine": None if mine is None else self.side == mine, "at": f"{board.fullmove_number}{'w' if self.side else 'b'}",
                 "san": board.san(move), "piece": PIECE_NAMES[board.piece_type_at(move.from_square)],
                 "capture": capture, "recapture": capture and move.to_square == self.captured,
                 "check": False, "legal": board.legal_moves.count(), "spent": None, "left": self.clocks[self.side],

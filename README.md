@@ -47,6 +47,7 @@ Anything you'd ask a coach sitting next to you. There are no commands to learn, 
 - "Find a recent rapid game that I lost because of my plans, not a blunder or the clock, and teach me its lesson."
 - "Castling into the pawn storm was fine in this game, but bad in the last one. What's the difference?"
 - "Which openings and endgames do I do worst in?"
+- "Have I had this position before? How did it go?"
 - "Why do I play worse on Chess.com than on Lichess?"
 - "What do people at my level play in this position?" (needs your [Lichess account](#optional-extras))
 
