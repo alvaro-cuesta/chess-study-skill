@@ -125,7 +125,7 @@ If your agent runs commands in a sandbox, you may have to allow the sites that t
 **The first time you use it,** just ask it something. It tells you where it will keep your files, and only asks to download what your question needs. If you'd rather have everything ready, ask it to set up chess-study: it proposes what to download, with the sizes, and does the work.
 
 **To update it:** your games and notes aren't in the skill's folder, so nothing of yours is lost.
-- **Claude, on the web or in the desktop app:** in Plugins, open `chess-study` and select "Check for updates" in its "..." menu. "Sync automatically" (Plugins > Add > Manage marketplaces, in the menu of `chess-study-skill`) doesn't always notice new versions. If you get the skill in Claude Code through your Claude account, this updates it there too, the next time you start it.
+- **Claude, on the web or in the desktop app:** it updates by itself if "Sync automatically" is on (Plugins > Add > Manage marketplaces, in the menu of `chess-study-skill`). To do it yourself, open `chess-study` in Plugins and select "Check for updates" in its "..." menu. If you get the skill in Claude Code through your Claude account, this updates it there too, the next time you start it.
 - **Claude Code:** run `claude plugin update chess-study@chess-study` in a terminal and start a new session. Or turn on auto-update for `chess-study` in `/plugin` > Marketplaces.
 - **With the skills installer:** `npx skills update chess-study -g`
 - **Copied by hand:** get the repo again and replace the folder.
