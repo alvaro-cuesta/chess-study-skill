@@ -25,7 +25,8 @@ Subcommands (each has its own --help):
            average accuracy. It replays every game: about 10 s for 5,500
   moves    every move of the matching games, the player's and the opponent's, as data for a script:
            one JSON object per line. For questions that stats doesn't answer ("do I spend my time
-           on the moves that matter?"). About 40 s for 6,300 games
+           on the moves that matter?"). About 40 s for 6,300 games. With --positions, each row
+           also has the position, to ask an engine about many of them (eval_many.py)
   list     matching games, newest first, with links and study ids
   extract  copy games from the history into games/<id>/, without a download, oriented to
            that player's side (the user's, if they played it). To study a game, extract it, then analyze it there.
@@ -88,6 +89,8 @@ The rows that moves prints (null: not known):
   is an endgame in stats). balance: material before the move, in points, for whoever moved.
 - before, after: Lichess's win% (0-100) before and after the move, for whoever moved. Lichess calls
   a drop of 5 an inaccuracy, 10 a mistake and 15 a blunder.
+- Only with --positions: uci, the move as engines write it (g1f3); fen, the position before the move;
+  history, the position up to 7 moves earlier and the moves from it to fen, which maia3 looks at.
 
 Asking the rows a question:
 - Pipe them into a script (for l in sys.stdin: json.loads(l)) and print only the answer: there are
@@ -118,7 +121,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fetch_game import (DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint, dropped,  # noqa: E402
@@ -574,7 +577,7 @@ def look_inside_all(folder: str, rows: list[dict]) -> dict[str, dict] | None:
 
 # --------------------------------------------------------------------------- moves
 
-def move_rows(pgn: str, rec: dict) -> list[dict] | None:
+def move_rows(pgn: str, rec: dict, positions: bool = False) -> list[dict] | None:
     """One row per move of the game, as --help describes. None if the game can't be replayed."""
     import chess.pgn
     from chesskit import PIECE_NAMES, PIECE_VALUES
@@ -588,6 +591,7 @@ def move_rows(pgn: str, rec: dict) -> list[dict] | None:
             "time_control": time_control(control), "opening": rec.get("opening"), "color": rec["color"],
             "result": rec["result"], "rating": rec.get("rating"), "opponent_rating": rec.get("opponent_rating")}
     rows = []
+    fens, moves = deque(maxlen=8), deque(maxlen=7)  # what Maia-3 looks at: this position and 7 before
 
     class Reader(chess.pgn.BaseVisitor):
         clocks = {chess.WHITE: None, chess.BLACK: None}
@@ -608,6 +612,10 @@ def move_rows(pgn: str, rec: dict) -> list[dict] | None:
                 "balance": sum(v * (len(board.pieces(p, self.side)) - len(board.pieces(p, not self.side)))
                                for p, v in PIECE_VALUES.items() if p != chess.KING),
                 "before": self.chances(), "after": None})
+            if positions:
+                fens.append(board.fen())
+                rows[-1] |= {"uci": move.uci(), "fen": fens[-1], "history": {"fen": fens[0], "moves": list(moves)}}
+                moves.append(move.uci())
             self.captured = move.to_square if capture else None
             self.white = None
 
@@ -642,11 +650,11 @@ def move_rows(pgn: str, rec: dict) -> list[dict] | None:
     return rows
 
 
-def print_moves(folder: str, games: list[dict], who: str) -> None:
+def print_moves(folder: str, games: list[dict], who: str, positions: bool = False) -> None:
     pgns = find_pgns(folder, games)
     used = moves = clocks = evals = 0
     for g in games:
-        rows = move_rows(pgns[g["id"]], g) if g["id"] in pgns else None
+        rows = move_rows(pgns[g["id"]], g, positions) if g["id"] in pgns else None
         if rows is None:
             continue
         try:
@@ -922,6 +930,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("moves", help="print every move of the matching games as data, for a script")
     players_args(p)
     add_filters(p)
+    p.add_argument("--positions", action="store_true",
+                   help="also the position before each move, for eval_many.py")
     p = sub.add_parser("list", help="list matching games, newest first")
     players_args(p)
     add_filters(p)
@@ -960,7 +970,7 @@ def main(argv: list[str] | None = None) -> int:
                 stats(rows, who, o.top, look_inside_all(h.dir, rows))
                 print()
             elif o.cmd == "moves":
-                print_moves(h.dir, rows, who)
+                print_moves(h.dir, rows, who, o.positions)
             elif o.cmd == "list":
                 if o.json:
                     print(json.dumps(rows[::-1][:o.limit], indent=2, ensure_ascii=False))

@@ -82,6 +82,27 @@ class Settings(TempDirTest):
         self.assertEqual(used, {"stockfish": True, "lc0": False, "maia3": False})
         self.assertFalse(note.called)  # nothing is wrong with the file: it's just another engine's
 
+    def test_the_faster_build_is_the_default(self):
+        """The same for every engine: for one position by its speed, and for many by the time each took."""
+        have = {"builds": {"cpu": {}, "nvidia": {}}, "nets": {"small": {}, "5m": {}}}
+
+        def chosen(name, net, **measured):
+            chesskit.MACHINE_FILE.write_text(json.dumps({"logical_cpus": 8, "engines": {
+                f"{name}:{b}:{net}": {"engine_tag": "1", "analysis": {"workers": 1, "threads": 1}, "many": {"ms_per_position": ms},
+                                      **({"single": {"threads": 1, "results": [{"threads": 1, "nps": one}]}} if name == "lc0" else
+                                         {"single": None, "start_seconds": 2, "answer_seconds": one})}
+                for b, (one, ms) in measured.items()}}))
+            return [chesskit.configured(name, None, net, many).split(":")[1] for many in (False, True)]
+
+        Path("knowledge").mkdir()
+        with mock.patch("install_engine.installed", return_value=have):
+            self.assertEqual(chosen("lc0", "small", cpu=(300, 400), nvidia=(200, 600)), ["cpu", "cpu"])
+            self.assertEqual(chosen("lc0", "small", cpu=(300, 400), nvidia=(900, 600)), ["nvidia", "cpu"])
+            self.assertEqual(chosen("lc0", "small", cpu=(300, 400)), ["nvidia", "nvidia"])  # only one is measured
+            self.assertEqual(chosen("maia3", "5m", cpu=(1, 4), nvidia=(2, 1)), ["cpu", "nvidia"])
+            self.assertEqual(chosen("maia3", "5m", cpu=(2, 4), nvidia=(1, 1)), ["nvidia", "nvidia"])
+            self.assertEqual(chosen("maia3", "5m", nvidia=(1, 1)), ["cpu", "cpu"])
+
     def test_hash_grows_with_the_search_and_shrinks_with_the_memory(self):
         self.assertEqual(chesskit.hash_size("stockfish", 1), chesskit.ANALYSIS_HASH)
         self.assertEqual(chesskit.hash_size("stockfish", 7, 5), 256)

@@ -229,26 +229,35 @@ def engine_settings(kind: str) -> dict:
     The rest choose their own threads (None) and work best one at a time.
 
     Returns {"analysis_workers", "analysis_threads", "single_threads", "fill_per_second",
-    "benchmarked"}; fill_per_second is the hash (MB) a single_threads search fills.
+    "benchmarked", "speed", "many"}; fill_per_second is the hash (MB) a single_threads search
+    fills. speed only compares the builds of one engine, for one position: the nodes it sees per
+    second, or how soon it starts and answers if it doesn't search. None unless measured.
+    "many" is for eval_many.py: {"workers", "threads", "batch", "ms_per_position"}, the last one
+    None unless it was measured.
     """
-    from install_engine import base
+    from install_engine import base, parts
     cpus = available_cpus()
     ours = base(kind) == "stockfish"
     n = cpus - 1 if cpus > 2 else cpus  # Stockfish's FAQ: all threads, minus 1 or 2 for the rest
     settings = {"analysis_workers": n if ours else 1, "analysis_threads": 1 if ours else None,
                 "single_threads": n if ours else None, "fill_per_second": n * FILL_PER_THREAD, "benchmarked": False}
+    many, speed = {}, None
     try:
         data = benchmarks()
         found = data["engines"].get(kind) or data["engines"].get(base(kind))
         if not found:
             pass
         elif found["engine_tag"] == installed_engine(kind).get("tag") and data["logical_cpus"] == cpus:
+            many = found.get("many", {})  # not in the older ones
             if single := found["single"]:  # maia3 has nothing to set
                 threads = single["threads"]
                 settings = {"analysis_workers": found["analysis"]["workers"],
                             "analysis_threads": found["analysis"]["threads"], "single_threads": threads,
                             "fill_per_second": single.get("hash_mb_per_second") or threads * FILL_PER_THREAD,
                             "benchmarked": True}
+                speed = next((r["nps"] for r in single.get("results", []) if r["threads"] == threads), None)
+            else:
+                speed = 1 / max(0.001, found["start_seconds"] + found["answer_seconds"])
         else:
             _note(f"ignoring {MACHINE_FILE}: it was made for a different version or CPU "
                   f"(benchmark_engine.py --engine {base(kind)} replaces it; the tools work without it)")
@@ -256,11 +265,20 @@ def engine_settings(kind: str) -> dict:
         pass  # the benchmark is optional
     except (OSError, ValueError, KeyError, TypeError, AttributeError, ChessError):
         _note(f"ignoring {MACHINE_FILE}: it can't be read")
+    settings["speed"] = speed
     if not ours:
+        # On the CPU, one lc0 per core gets through more than one with them all. A graphics card is
+        # shared well by one, and may be what a build we don't know uses.
+        per_core = parts(kind)[:2] == ("lc0", "cpu")
+        settings["many"] = {"workers": max(1, cpus // 2) if per_core else 1,
+                            "threads": 1 if per_core else settings["single_threads"],
+                            "batch": 256, "ms_per_position": None, **many}
         return settings
     # Each engine needs its thread's memory plus twice the smallest hash (see hash_size).
     fits = (_free_mb() - NETWORK_MB) // (THREAD_MB * settings["analysis_threads"] + 2 * MIN_HASH)
     settings["analysis_workers"] = max(1, min(settings["analysis_workers"], fits))
+    settings["many"] = {"workers": settings["analysis_workers"], "threads": settings["analysis_threads"],
+                        "ms_per_position": many.get("ms_per_position")}
     return settings
 
 
@@ -320,10 +338,13 @@ def chosen_engine(opts) -> str:
     return running
 
 
-def configured(name: str, build: str | None = None, net: str | None = None) -> str:
+def configured(name: str, build: str | None = None, net: str | None = None, many: bool = False) -> str:
     """An engine with its configuration, filled in from what is installed. If it isn't
-    installed, that is for open_engine to say."""
-    from install_engine import ENGINES, installed, joined, resolve
+    installed, that is for open_engine to say.
+
+    With no build, the one that benchmark_engine.py found faster here, if it measured them all:
+    for `many` positions, or for one."""
+    from install_engine import ENGINES, installed, joined, parts, resolve
     nets = ENGINES[name].get("nets", {})
     if net and net not in nets:
         raise ChessError(f"{name} has no --net {net}" + (f": {', '.join(nets)}" if nets else ""))
@@ -331,7 +352,15 @@ def configured(name: str, build: str | None = None, net: str | None = None) -> s
     if build and build not in builds:
         raise ChessError(f"{name} has no --build {build}: {', '.join(builds)}")
     kind = joined(name, build, net)
-    return resolve(kind) or kind
+    kind = resolve(kind) or kind
+    there = installed(name)["builds"]
+    if build or len(there) < 2:
+        return kind
+    speed = {}
+    for k in (joined(name, b, parts(kind)[2]) for b in there):
+        s = engine_settings(k)
+        speed[k] = 1 / (s["many"]["ms_per_position"] or math.inf) if many else s["speed"]
+    return max(speed, key=speed.get) if all(speed.values()) else kind
 
 
 def label(kind: str) -> str:
@@ -440,8 +469,9 @@ def add_engine_choice(ap: argparse.ArgumentParser, **kw) -> None:
     """--engine and its configuration."""
     from install_engine import ENGINES
     ap.add_argument("--engine", choices=ENGINES, **kw)
-    ap.add_argument("--build", help="which of its installed builds: cpu or nvidia for lc0 (default: nvidia if it's "
-                                    "installed) and maia3 (default: cpu). install_engine.py --list shows them")
+    ap.add_argument("--build", help="which of its installed builds: cpu or nvidia for lc0 and maia3 (default: the "
+                                    "faster one here, if benchmark_engine.py measured both; else, nvidia for lc0 and "
+                                    "cpu for maia3). install_engine.py --list shows them")
     ap.add_argument("--net", help="which of its installed networks, for lc0 and maia3 (default: the first that "
                                   "install_engine.py --list shows as installed)")
 

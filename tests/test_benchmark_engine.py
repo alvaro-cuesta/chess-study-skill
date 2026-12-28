@@ -14,6 +14,12 @@ class Benchmark(TempDirTest):
         self.assertIn((1, 1), configs)
         self.assertTrue(all(w * t in (6, 12) for w, t in configs if (w, t) != (1, 1)))
 
+    def test_fewer_copies_unless_more_are_over_5_percent_faster(self):
+        for two, chosen in ((96, 1), (94, 2), (100, 1), (120, 1)):
+            results = [{"workers": w, "threads": 1, "ms": ms} for w, ms in ((2, two), (1, 100))]
+            with self.subTest(two):
+                self.assertEqual(benchmark_engine.fewest(results, "ms", "workers", "threads")["workers"], chosen)
+
     def test_the_positions_are_legal(self):
         self.assertTrue(all(b.is_valid() for b in benchmark_engine.test_positions()))
 
@@ -28,7 +34,7 @@ class Benchmark(TempDirTest):
                 mock.patch("benchmark_engine.cpu_name", return_value="CPU"), \
                 mock.patch("benchmark_engine.run_analysis", side_effect=lambda k, b, w, t, d, h: abs(w - 2) + t), \
                 mock.patch("benchmark_engine.run_single", side_effect=lambda k, b, t, s, h: min(t, 2) * 1000 + t), \
-                mock.patch("benchmark_engine.run_fill", return_value=12.0):
+                mock.patch("benchmark_engine.run_fill", return_value=12.0), fake_engines():
             self.assertEqual(run(benchmark_engine.main)[0], 1)  # which engine?
             self.assertEqual(run(benchmark_engine.main, "--engine", "stockfish")[0], 0)
             s = chesskit.engine_settings("stockfish")
@@ -37,6 +43,8 @@ class Benchmark(TempDirTest):
         # 2 threads are within 5% of the fastest, 4.
         self.assertEqual((s["benchmarked"], s["analysis_workers"], s["analysis_threads"], s["single_threads"]),
                          (True, 2, 1, 2))
+        self.assertEqual((s["many"]["workers"], s["many"]["threads"]), (2, 1))
+        self.assertGreater(s["many"]["ms_per_position"], 0)
 
     def benchmark(self, *args, nps=lambda threads: 1000 * threads):
         """Run it on an engine that is "installed" in any configuration; returns the options it sets."""
@@ -49,11 +57,18 @@ class Benchmark(TempDirTest):
                 mock.patch("chesskit.syzygy_path", return_value=None), \
                 mock.patch("benchmark_engine.physical_cores", return_value=2), \
                 mock.patch("benchmark_engine.cpu_name", return_value="CPU"), \
-                mock.patch("benchmark_engine.run_single", side_effect=lambda k, b, t, s, h: nps(t)):
+                mock.patch("benchmark_engine.ask_maia", side_effect=self.ask_maia), \
+                mock.patch("benchmark_engine.run_single", side_effect=lambda k, b, t, s, h: nps(t)), fake_engines():
             code, _, err = run(benchmark_engine.main, *args)
             self.assertEqual(code, 0, err)
             return {k: (chesskit.engine_settings(k)["analysis_workers"], chesskit.engine_options(k, {"Threads"}, None, None, 5))
                     for k in ("lc0:nvidia:small", "lc0:cpu:small")}
+
+    @staticmethod
+    def ask_maia(kind, asked, elos, batch):
+        if batch == 256:
+            raise chesskit.ChessError("out of memory")
+        yield from ({} for _ in asked)
 
     def test_leelas_threads_are_measured_per_configuration(self):
         got = self.benchmark("--engine", "lc0", "--build", "nvidia", "--net", "small", nps=lambda t: 900 // t)
@@ -62,10 +77,45 @@ class Benchmark(TempDirTest):
         self.assertEqual(got, {"lc0:nvidia:small": (1, {"Threads": 1}), "lc0:cpu:small": (1, {"Threads": 4})})
 
     def test_maia_is_timed(self):
-        with fake_engines():
-            self.benchmark("--engine", "maia3", "--net", "5m")
+        """Also on a card without memory for the larger batch."""
+        self.benchmark("--engine", "maia3", "--net", "5m")
         saved = json.loads(Path("knowledge/machine.json").read_text())["engines"]["maia3::5m"]
         self.assertGreater(saved["answer_seconds"], 0)
+        self.assertEqual((saved["many"]["batch"], len(saved["many"]["results"])), (32, 1))
+
+    def test_the_positions_for_batches_have_their_history(self):
+        asked = benchmark_engine.played_out(300)
+        self.assertEqual(len({a.board().epd() for a in asked}) > 250, True)
+        self.assertTrue(all(len(a.moves) == 7 for a in asked))
+
+    def test_what_is_missing_is_measured_and_shown(self):
+        Path("knowledge").mkdir()
+        have = {"lc0": {"builds": {"cpu": {"tag": "v1"}, "nvidia": {"tag": "v1"}}, "nets": {"small": {}}}}
+        engine = {"name": "Fake", "tag": "v1"}
+        done = {"engine_tag": "v1", "benchmarked": "2026-12-28", "single": {"threads": 6, "results": [{"threads": 6, "nps": 274}]},
+                "many": {"workers": 6, "threads": 1, "nodes": 200, "ms_per_position": 468.0}}
+        measure = mock.Mock(return_value=done)
+        with mock.patch("benchmark_engine.installed", side_effect=lambda n: have.get(n, {"builds": {}, "nets": {}})), \
+                mock.patch("install_engine.resolve", side_effect=lambda kind, dest=None: kind), \
+                mock.patch("benchmark_engine.installed_engine", return_value=engine), \
+                mock.patch("benchmark_engine.physical_cores", return_value=2), \
+                mock.patch("benchmark_engine.cpu_name", return_value="CPU"), \
+                mock.patch("benchmark_engine.label", side_effect=lambda k: k.removeprefix("lc0")), \
+                mock.patch.dict(benchmark_engine.MEASURE, lc0=measure):
+            benchmark_engine.save(chesskit.MACHINE_FILE, {"logical_cpus": chesskit.available_cpus()}, "lc0:cpu:small", done)
+            _, out, _ = run(benchmark_engine.main, "--show")
+            self.assertIn("78.0 min for 10,000 (engines 6, threads 1, 200 nodes each)", out)
+            self.assertIn("in part: lc0:nvidia:small.", out)
+            self.assertIn("offer the user", out)
+            self.assertEqual(run(benchmark_engine.main, "--decline")[0], 0)
+            _, out, _ = run(benchmark_engine.main, "--show")
+            self.assertIn("don't offer it again", out)
+            self.assertIn("78.0 min", out)
+            self.assertEqual(run(benchmark_engine.main, "--missing")[0], 0)
+            self.assertEqual([c[0][0] for c in measure.call_args_list], ["lc0:nvidia:small"])
+            self.assertNotIn("not measured", run(benchmark_engine.main, "--show")[1])
+            engine["tag"] = "v2"  # an update
+            self.assertIn("lc0:cpu:small, lc0:nvidia:small", run(benchmark_engine.main, "--show")[1])
 
     def test_what_was_measured_before_is_kept(self):
         """The file held one engine, so measuring another threw it away."""

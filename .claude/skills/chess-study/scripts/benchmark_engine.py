@@ -9,31 +9,41 @@ Every engine, in any installed configuration (--build, --net). What there is to 
 depends on it:
 
   stockfish  - Many positions at a fixed depth (analyze_game.py). Tries splitting the CPU into
-               W engines x T threads each and keeps the fastest wall time, start-up included.
+               W engines x T threads each and keeps the best wall time, start-up included.
              - One position for a fixed time (eval_position.py). Tries thread counts and keeps
                the one with the highest nodes per second (the smallest count within 5% of the
                best). Then measures how fast such a search fills the hash (MB per second), from
                which the tools size it for each search's length and the memory free then.
+             - Many positions as eval_many.py asks them, with the best split, to know how long
+               they take.
   lc0        - One position for a fixed time, with several thread counts, as above. The best is
-               used for whole games too, always with one engine: two or more in parallel only
-               got in each other's way (on a graphics card, 4 of them saw a seventh of what 1
-               did). Its own choice of threads can be far from the best: on a 6-core CPU with a
-               GTX 1060, the best saw 1.25 times more on the card and 2.9 times on the CPU.
-  maia3      - How long it takes to start and to answer. There is nothing to set: it's to compare
-               its networks and know what they cost.
+               used for whole games too. Its own choice can be far from the best: on a 6-core CPU
+               with a GTX 1060, the best saw 1.25 times more on the card and 2.9 times on the CPU.
+             - Many positions, with one copy and with several. On the CPU several do better; on a
+               graphics card they only share it.
+  maia3      - How long it takes to start and to answer about one position.
+             - Many positions, 32 and 256 at once.
+
+Of the settings within 5% of the fastest it keeps the smallest: fewest engines, threads or
+positions at once.
 
 Results go to knowledge/machine.json, which chesskit.engine_settings() reads: one entry per
 engine and configuration, with its version. Tools ignore an entry (and say so) with another
-version or CPU. Takes about 3 minutes for stockfish (--quick: about 1), and under 1 for the rest.
+version or CPU. Takes about 3 minutes for stockfish (--quick: about 1), and 1 to 3 for each
+configuration of the rest: 16 in all for nine of them on a 6-core CPU with a GTX 1060.
 
 Examples:
   benchmark_engine.py --engine stockfish
   benchmark_engine.py --engine stockfish --quick   # fewer configurations, shallower
   benchmark_engine.py --engine lc0 --build nvidia --net medium
   benchmark_engine.py --engine maia3
-  benchmark_engine.py --show                       # print the saved settings
+  benchmark_engine.py --missing                    # all that is installed and not measured yet
+  benchmark_engine.py --show                       # what is measured, to choose an engine by
+  benchmark_engine.py --decline                    # the user doesn't want it: don't offer it again
 
 Notes:
+- The tools read the results by themselves: threads, hash, engines at the same time, and which of an
+  engine's builds is faster here, when --build doesn't say. Nothing has to be copied anywhere.
 - Not needed. Without it:
     lc0      chooses its own threads.
     stockfish's settings come from the CPUs and free memory this process may use, container
@@ -49,6 +59,7 @@ Notes:
   --threads, --workers, --hash and --verify-hash override all this.
 - Worth it on a computer used again and again: offer it to the user once. Never run it on a
   temporary machine. Run nothing else meanwhile.
+- --show is to know what a larger network or many positions would cost here, not which plays better.
 - Nodes per second compare the settings of one engine, not two engines or two networks: each
   counts differently, and a larger network sees fewer but judges each better.
 - Sources for stockfish's defaults: its FAQ
@@ -64,6 +75,7 @@ import json
 import os
 import platform
 import queue
+import random
 import re
 import subprocess
 import sys
@@ -74,7 +86,8 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chesskit import (ANALYSIS_HASH, MACHINE_FILE, ChessError, add_engine_choice, benchmarks, configured,  # noqa: E402
                       hash_size, installed_engine, label, open_engine, open_engines, play_line)
-from install_engine import base  # noqa: E402
+from eval_many import NODES, Asked, ask_engines, ask_maia, start  # noqa: E402
+from install_engine import ENGINES, base, installed  # noqa: E402
 from machine import available_cpus  # noqa: E402
 
 import chess  # noqa: E402
@@ -204,6 +217,12 @@ def analysis_configs(logical: int, physical: int) -> list[tuple[int, int]]:
     return sorted(configs)
 
 
+def fewest(results: list[dict], time: str, *size: str) -> dict:
+    """The smallest of those within 5% of the fastest: less than that may be chance."""
+    top = min(r[time] for r in results)
+    return min((r for r in results if r[time] <= 1.05 * top), key=lambda r: [r[s] for s in size])
+
+
 def best_threads(kind: str, boards, candidates, seconds: float, hash_mb: int | None) -> tuple[int, list[dict]]:
     """The fewest threads within 5% of the fastest, and all that was measured."""
     print("\nSingle-position workload (nodes per second, fixed time):", file=sys.stderr)
@@ -229,15 +248,34 @@ def measure_stockfish(kind: str, boards, logical: int, physical: int, quick: boo
         secs = run_analysis(kind, boards, w, t, depth, ANALYSIS_HASH)
         analysis.append({"workers": w, "threads": t, "seconds": round(secs, 2)})
         print(f"  {w:>2} engines x {t:>2} threads: {secs:6.1f}s", file=sys.stderr)
-    best = min(analysis, key=lambda r: r["seconds"])
+    best = fewest(analysis, "seconds", "workers", "threads")
 
     sample = boards[2::4][:3]
     threads, single = best_threads(kind, sample, thread_counts(logical, physical), 1.0 if quick else 2.0, 256)
     fill = run_fill(kind, sample, threads, 3.0 if quick else 5.0)
     print(f"  hash filled with {threads} threads: {fill:.0f} MB/s", file=sys.stderr)
-    return {"analysis": {"workers": best["workers"], "threads": best["threads"], "depth": depth,
+    many = measure_copies(kind, boards, [(best["workers"], best["threads"])])
+    return {"many": many, "analysis": {"workers": best["workers"], "threads": best["threads"], "depth": depth,
                          "positions": len(boards), "results": analysis},
             "single": {"threads": threads, "hash_mb_per_second": round(fill, 1), "results": single}}
+
+
+def measure_copies(kind: str, boards, configs: list[tuple[int, int]]) -> dict:
+    """The fastest way to get through many positions: how many engines, with how many threads."""
+    nodes = NODES[base(kind)]
+    print(f"\nMany positions ({len(boards)}, {nodes:,} nodes each):", file=sys.stderr)
+    results = []
+    for workers, threads in configs:
+        engines = start(kind, workers, threads)
+        for e in engines:  # the first search is slower, above all on a graphics card
+            e.analyse(chess.Board(), chess.engine.Limit(nodes=nodes))
+        t0 = time.perf_counter()
+        for _ in ask_engines(engines, [Asked("", b.fen(), [], None) for b in boards], chess.engine.Limit(nodes=nodes)):
+            pass
+        ms = round((time.perf_counter() - t0) / len(boards) * 1000, 1)
+        results.append({"workers": workers, "threads": threads, "ms_per_position": ms})
+        print(f"  {workers:>2} engines x {threads:>2} threads: {ms:.0f} ms per position", file=sys.stderr)
+    return {**fewest(results, "ms_per_position", "workers", "threads"), "nodes": nodes, "results": results}
 
 
 def thread_counts(logical: int, physical: int) -> list[int]:
@@ -247,7 +285,12 @@ def thread_counts(logical: int, physical: int) -> list[int]:
 def measure_lc0(kind: str, boards, logical: int, physical: int, quick: bool) -> dict:
     threads, single = best_threads(kind, boards[2::4][:3], thread_counts(logical, physical), 1.0 if quick else 2.0,
                                    None)
-    return {"analysis": {"workers": 1, "threads": threads}, "single": {"threads": threads, "results": single}}
+    # Copies that share a graphics card don't get more out of it, but two show whether that holds here.
+    copies = [(physical, 1), (max(1, physical // 2), 2)] if kind.startswith("lc0:cpu") else [(2, threads)]
+    nps = max(r["nps"] for r in single)
+    count = max(physical, min(12 if quick else 24, 20 * nps // NODES["lc0"]))  # about 20 s for each
+    return {"analysis": {"workers": 1, "threads": threads}, "single": {"threads": threads, "results": single},
+            "many": measure_copies(kind, boards[:count], sorted({(1, threads), *copies}))}
 
 
 def measure_maia3(kind: str, boards, logical: int, physical: int, quick: bool) -> dict:
@@ -255,7 +298,7 @@ def measure_maia3(kind: str, boards, logical: int, physical: int, quick: bool) -
     e = open_engine(kind)
     try:
         e.analyse(chess.Board(), chess.engine.Limit(nodes=1))
-        start = time.perf_counter() - t0
+        start_time = time.perf_counter() - t0
         boards = boards[::4 if quick else 2]
         t0 = time.perf_counter()
         for b in boards:
@@ -263,8 +306,47 @@ def measure_maia3(kind: str, boards, logical: int, physical: int, quick: bool) -
         answer = (time.perf_counter() - t0) / len(boards)
     finally:
         e.quit()
-    print(f"\n  {start:.1f} s to start, {answer:.2f} s per answer", file=sys.stderr)
-    return {"single": None, "start_seconds": round(start, 1), "answer_seconds": round(answer, 3)}
+    print(f"\n  {start_time:.1f} s to start, {answer:.2f} s per answer", file=sys.stderr)
+    return {"single": None, "start_seconds": round(start_time, 1), "answer_seconds": round(answer, 3),
+            "many": measure_batches(kind, 256 if quick else 512)}
+
+
+def played_out(n: int) -> list[Asked]:
+    """n positions, each with the 7 moves before it: random games that go on from LINES."""
+    rng, asked = random.Random(1), []
+    while len(asked) < n:
+        board = play_line(chess.Board(), rng.choice(LINES))
+        for _ in range(30):
+            if board.is_game_over():
+                break
+            board.push(rng.choice(list(board.legal_moves)))
+            before = board.copy()
+            moves = [before.pop().uci() for _ in range(7)][::-1]
+            asked.append(Asked("", before.fen(), moves, None))
+    return asked[:n]
+
+
+def measure_batches(kind: str, count: int) -> dict:
+    print(f"\nMany positions ({count}, one rating):", file=sys.stderr)
+    results, failed = [], None
+    for batch in (32, 256):
+        answers = ask_maia(kind, played_out(batch + count), [1500], batch)
+        try:
+            for _ in range(batch):  # it starts with the first ones
+                next(answers)
+            t0 = time.perf_counter()
+            for _ in answers:
+                pass
+        except ChessError as e:  # such as a card without memory for so many
+            failed = e
+            print(f"  {batch:>3} at once: {e}", file=sys.stderr)
+            continue
+        ms = round((time.perf_counter() - t0) / count * 1000, 2)
+        results.append({"batch": batch, "ms_per_position": ms})
+        print(f"  {batch:>3} at once: {ms} ms per position", file=sys.stderr)
+    if not results:
+        raise failed
+    return {**fewest(results, "ms_per_position", "batch"), "results": results}
 
 
 MEASURE = {"stockfish": measure_stockfish, "lc0": measure_lc0, "maia3": measure_maia3}
@@ -283,6 +365,49 @@ def save(out: Path, computer: dict, kind: str, entry: dict) -> None:
                    encoding="utf-8", newline="\n")
 
 
+def configurations() -> list[str]:
+    """Every installed engine, with each of its builds and networks."""
+    found = []
+    for name in ENGINES:
+        have = installed(name)
+        found += [configured(name, build, net) for build in have["builds"] for net in list(have["nets"]) or [None]]
+    return found
+
+
+def measured(kind: str, data: dict) -> dict | None:
+    """What was saved of it, if it's still true: the same version, on this computer."""
+    entry = data["engines"].get(kind) or data["engines"].get(base(kind))
+    same = entry and data.get("logical_cpus") == available_cpus() and entry["engine_tag"] == installed_engine(kind).get("tag")
+    return entry if same else None
+
+
+def show(data: dict) -> None:
+    missing = []
+    for kind in configurations():
+        entry = measured(kind, data)
+        if not entry or "many" not in entry:
+            missing.append(base(kind) + label(kind))
+        if not entry:
+            continue
+        said = []
+        if single := entry["single"]:
+            nps = next((r["nps"] for r in single.get("results", []) if r["threads"] == single["threads"]), None)
+            said.append(f"one position: threads {single['threads']}" + (f", {nps:,} nodes per second" if nps else ""))
+        else:
+            said.append(f"one position: {entry['answer_seconds']} s, after {entry['start_seconds']} s to start")
+        if many := entry.get("many"):
+            how = (f"{many['batch']} at once" if "batch" in many
+                   else f"engines {many['workers']}, threads {many['threads']}, {many['nodes']:,} nodes each")
+            said.append(f"many positions (eval_many.py): {many['ms_per_position'] / 6:.1f} min for 10,000 ({how})")
+        print(f"{base(kind)}{label(kind)}, measured {entry['benchmarked']}", *said, sep="\n  ")
+    if missing:
+        print(f"Installed but not measured, or only in part: {', '.join(missing)}. The tools use their defaults.")
+        if data.get("declined"):
+            print(f"The user didn't want to measure them ({data['declined']}): don't offer it again.")
+        else:
+            print("On a computer used again and again, offer the user: benchmark_engine.py --missing")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Benchmark an engine on this computer and save the best settings.",
@@ -291,36 +416,49 @@ def main(argv: list[str] | None = None) -> int:
     )
     add_engine_choice(ap, help="which engine, needed unless you give --show")
     ap.add_argument("--quick", action="store_true", help="fewer configurations, shallower search")
-    ap.add_argument("--show", action="store_true", help="print the saved settings and exit")
+    ap.add_argument("--missing", action="store_true",
+                    help="measure everything that is installed and wasn't measured in its present version")
+    ap.add_argument("--show", action="store_true", help="print what is measured, and what isn't, and exit")
+    ap.add_argument("--decline", action="store_true", help="note that the user doesn't want to measure, and exit")
     ap.add_argument("--out", default=str(MACHINE_FILE), help=f"output file (default {MACHINE_FILE})")
     opts = ap.parse_args(argv)
 
-    if opts.show:
-        p = Path(opts.out)
-        print(p.read_text(encoding="utf-8") if p.exists() else f"no benchmark saved in {p}")
-        return 0
-
+    out = Path(opts.out)
     try:
-        if not opts.engine:
-            raise ChessError(f"which engine? Give --engine {', '.join(MEASURE)}")
-        kind = configured(opts.engine, opts.build, opts.net)
-        engine = installed_engine(kind)
+        saved = benchmarks(out)
+    except (OSError, ValueError, AttributeError):
+        saved = {"engines": {}}
+    try:
+        if opts.show:
+            show(saved)
+            return 0
+        if opts.decline:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps({**saved, "declined": dt.date.today().isoformat()}, indent=2) + "\n",
+                           encoding="utf-8", newline="\n")
+            return 0
+        if opts.missing:
+            kinds = [k for k in configurations() if "many" not in (measured(k, saved) or {})]
+            if not kinds:
+                print("everything installed is measured already", file=sys.stderr)
+        elif opts.engine:
+            kinds = [configured(opts.engine, opts.build, opts.net)]
+        else:
+            raise ChessError(f"which engine? Give --engine {', '.join(MEASURE)}, or --missing for all that isn't measured")
         logical = available_cpus()
         physical = min(logical, physical_cores() or max(1, logical // 2))
         cpu = cpu_name()
-        print(f"{engine['name']}{label(kind)} on {cpu}: {physical} cores / {logical} threads.", file=sys.stderr)
-        found = MEASURE[base(kind)](kind, test_positions(), logical, physical, opts.quick)
+        for kind in kinds:
+            engine = installed_engine(kind)
+            print(f"\n{engine['name']}{label(kind)} on {cpu}: {physical} cores / {logical} threads.", file=sys.stderr)
+            found = MEASURE[base(kind)](kind, test_positions(), logical, physical, opts.quick)
+            save(out, {"cpu": cpu, "logical_cpus": logical, "physical_cores": physical}, kind,
+                 {"engine": engine["name"], "engine_tag": engine.get("tag"),
+                  "benchmarked": dt.date.today().isoformat(), **found})
+            print(f"Saved to {out}.", file=sys.stderr)
     except (ChessError, chess.engine.EngineError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-
-    save(Path(opts.out), {"cpu": cpu, "logical_cpus": logical, "physical_cores": physical}, kind,
-         {"engine": engine["name"], "engine_tag": engine.get("tag"), "benchmarked": dt.date.today().isoformat(), **found})
-    best = ""
-    if a := found.get("analysis"):
-        best = (f"Best for game analysis: {a['workers']} engine{'s' * (a['workers'] > 1)} x {a['threads']} threads. "
-                f"Best for single positions: {found['single']['threads']} threads. ")
-    print(f"\n{best}Saved to {opts.out}.", file=sys.stderr)
     return 0
 
 

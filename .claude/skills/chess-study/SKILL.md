@@ -68,7 +68,7 @@ Correct a note when the discussion changes it. Leave out the answer to an exerci
   {"accounts": {"lichess": "<username>", "chesscom": "<username>"}, "updated": "YYYY-MM-DD"}
   ```
   Everything about those accounts (ratings, game history) lives in `players/`, like any other player's. `fetch_user.py <accounts> --set-me` writes it. Never guess a username; ask for it. Tools use the accounts to tell which side the user played (`--side me`, `--me`) and to show the user's games from their side.
-- **`knowledge/machine.json`** (optional) holds the engines' settings, measured on this computer by `benchmark_engine.py`. The engine tools read it; don't edit it by hand.
+- **`knowledge/machine.json`** (optional) holds what `benchmark_engine.py` measured on this computer. The engine tools read it by themselves; don't edit it by hand.
 - **Markdown files for everything else**, one topic per file: `lessons.md` (rules for the board drawn from reviewed games, each with the games where it was missed or applied; a lesson missed in several games is a weakness; format in `coach/COACH.md`; edit it with `lessons.py`), `strengths.md`, `preferences.md` (how they like to be coached and to work: style, format, language; never what they struggle with or are good at, which goes in `lessons.md` and `strengths.md`).
 - Keep entries short and dated. Correct or remove facts that turn out to be wrong rather than piling up contradictions.
 - Record what the user says about themselves in their own terms. Don't add degree or ranking they didn't give ("the most", "especially", "often").
@@ -111,6 +111,7 @@ Getting games and players:
 Engine:
 - **`analyze_game.py`**: every move of a game, with Lichess's judgments and best lines. Flagged moves are a starting list: no mark means no big drop in win% at this depth, not that nothing happened. `--verify` re-searches the flagged ones deeper.
 - **`eval_position.py`**: the best lines in a position, the eval of particular moves or lines, and two candidates compared with the same follow-up. Its default search is no deeper than `analyze_game.py`'s, so it isn't a second opinion on it. With `--engine maia3 --elo 1500` it says what people of that rating would play.
+- **`eval_many.py`**: any engine's answer about many positions, from hundreds to a whole history, as data. For questions across games: pick moves from `player_games.py moves --positions` with a short script, ask, and count the answers with another. Much faster than one call per position.
 - **`tablebase.py`**: exact result and best moves with 7 or fewer pieces, and for many positions with 8.
 
 The tools that use an engine have no default one: say which with `--engine`. Choose by what you want to know, and use one, several or none as the moment asks. Their strengths are mainly what their authors or users say, with only small trials of our own:
@@ -118,7 +119,7 @@ The tools that use an engine have no default one: say which with `--engine`. Cho
 - `maia3` predicts what players of a given rating would play, with the chance of each move, mistakes included: which mistakes are normal at the user's level, or an opponent for them. It doesn't look ahead, so it isn't for judging moves.
 - `lc0` (Leela) learned by playing itself, and is known for positional play and long-term plans. For the user who prefers it, or as a second opinion, but don't count on it for plans that Stockfish misses: on 37 balanced, quiet positions, its move was always among Stockfish's top five (`--multipv 5`). It works without a graphics card, only slower. With an NVIDIA one, on Windows, offer its `nvidia` build.
 
-An engine can have several builds and networks installed side by side: `install_engine.py --list` shows them, and every engine tool takes `--build` and `--net` to choose. Without them, Leela uses `nvidia` if it's installed, Maia uses `cpu`, and both use the first installed network in that list. The answer says which. Maia's `nvidia` build is a download of several GB, so offer it only for thousands of positions at once: for one, the CPU answers in about a second or less.
+An engine can have several builds and networks installed side by side: `install_engine.py --list` shows them, and every engine tool takes `--build` and `--net` to choose. Without `--build` they use the faster one here, if both were benchmarked, and otherwise `nvidia` for Leela and `cpu` for Maia. Without `--net`, the first installed network in that list. The answer says which. Maia's `nvidia` build is a download of several GB, so offer it only for thousands of positions at once (`eval_many.py`): for one, the CPU answers in about a second or less.
 
 **Leela's `nvidia` build uses the graphics card and `stockfish` the CPU, so ask both at the same time**, with two calls in parallel: they hardly slow each other down. Everything else shares the CPU, `--build cpu` included, and two `nvidia` builds would share the card: run those one after the other, or each sees less in the same time.
 
@@ -136,7 +137,7 @@ Setup, all optional except having an engine:
 - **`install_engine.py`**: installs the engines above. **Never without asking the user, with the size** that `--list` shows. If the one you need isn't there, offer to install it rather than judging a position yourself.
 - **`install_syzygy.py`**: endgame tables for the engines that can read them. **Never download them without asking the user.** Before the first engine use in a session run `--status`; if it says `missing`, ask.
 - **`lichess_login.py`**: gets a Lichess token by logging in from the browser, for the Lichess opening database and private studies. The user chooses: this, or a token they create and give you.
-- **`benchmark_engine.py`**: measures the fastest settings for an engine, in each configuration. The defaults are fine without it, except that Leela can gain a lot on a CPU; offer it once on a computer used again and again, never on a temporary one.
+- **`benchmark_engine.py`**: measures every engine, build and network here. The engine tools then take their defaults from it by themselves: threads, how many positions at once, the faster build. Without it they use sensible ones. On a computer that is used again and again, offer the user `--missing` after installing an engine, with the time it takes; if they don't want it, `--decline`, and `--show` will say so. Never on a temporary machine, where the results are lost.
 - **`engine_server.py`**: keeps one engine running, for a burst of calls on related positions.
 - **`check_network.py`**: which domains are blocked (see "Network access").
 
