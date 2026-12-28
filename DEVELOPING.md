@@ -6,7 +6,7 @@ Add a learning here when a change teaches something that applies to the next one
 
 ## Self-healing
 
-When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
+When to do it is in `AGENTS.md`, because it comes up while using the skill. How:
 - Answer the user first, unless the problem blocks the answer or makes it wrong.
   *Why:* they came to work on chess; the repair shouldn't take over the conversation.
 - Find the root cause, and fix that ("Changing a rule or a tool" below). If a rule already covered it, find out why it wasn't followed instead of adding another.
@@ -46,8 +46,10 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
 - How to coach anyone: `COACH.md`.
 - Setting up, for someone who wants everything ready on a computer where files stay: `SETUP.md`, and only there. Whoever asks a question about chess gets help with that, on any machine, with only what it takes: `SKILL.md`, "What this person needs now". There, the agent weighs how much of a good answer it can give now, whether a download is worth it to this person, and how long they would wait. Keep it as judgment, with reasons and examples: each time it became a rule ("answer first", "ask for the engine first"), it was wrong in some other case. The setup is only offered (the user's choices, 2026-12-28). `SKILL.md` says when to read it, and keeps the index of the setup tools and what holds on any machine ("never without asking"). It is written for the agent: what to find out, what to settle with the user and why, never commands or steps for the user (the user's choice, 2026-12-28).
   *Why:* most sessions don't need it, and when to offer each download was spread over `SKILL.md` and the tools' help. The agent can do all the work, so the user should only have to say what they want.
-- How to change the skill: this file. `CLAUDE.md` only has what is needed while using it.
-  *Why:* `CLAUDE.md` is loaded in every session here, coaching ones included, and an `@DEVELOPING.md` import in it would be too.
+- How to change the skill: this file. `AGENTS.md` only has what is needed while using it.
+  *Why:* `AGENTS.md` is loaded in every session here, coaching ones included, and an `@DEVELOPING.md` import in it would be too.
+- `CLAUDE.md` only imports `AGENTS.md`: write the instructions there.
+  *Why:* other agents read `AGENTS.md`, and two copies would drift apart. Claude Code reads `AGENTS.md` by itself only since 2.1.277, and not in every session, so the import stays.
 - `data/knowledge/preferences.md`: only what this user wants from the coaching, and how they like it.
   *Why:* `data/knowledge/` isn't in git or in the packaged skill, so a general rule put there is lost to everyone else. It happened with "don't link lines with a skipped move" and "coach in the chat".
 - What the user struggles with: `data/knowledge/lessons.md`, in their words, without adding "most" or "especially".

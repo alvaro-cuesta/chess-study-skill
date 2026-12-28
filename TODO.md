@@ -79,7 +79,7 @@ My games, notes and preferences should follow me to other computers and to Claud
   - It can be `data/` itself, right where it is: this repo ignores it, so a `git init` inside makes a second repo and the settings don't change
   - To settle: does the agent commit by itself after each session, or only when I ask? And does it push, or is that up to me?
 - To explore for Claude chat: a small server of my own that Claude connects to (MCP), as blunderbase has. It could hold the data and the live board, but it has to run on the internet
-- For me: should the study data be in the same folder as the skill's development, or not? For now it stays there (2026-12-28), until we get to the rest of this section. Together, the coach can fix the skill while we use it (`CLAUDE.md`). Apart, I'd use it as everyone else does, and my data wouldn't sit inside a public repo's folder. `folders.py --save` changes it
+- For me: should the study data be in the same folder as the skill's development, or not? For now it stays there (2026-12-28), until we get to the rest of this section. Together, the coach can fix the skill while we use it (`AGENTS.md`). Apart, I'd use it as everyone else does, and my data wouldn't sit inside a public repo's folder. `folders.py --save` changes it
 - A folder per tool, for example only Maia on another drive. `--dest` already installs an engine elsewhere, but then the engine tools don't find it. What works today: replacing `engines/<engine>` in the cache with a link to the other folder (a junction on Windows), as I have with Maia on E: since 2026-12-28. Would explaining that be enough?
 - Maybe Git submodules, but also other sync solutions like rsync or cloud storage could be considered for keeping the study data consistent across machines.
 
@@ -87,6 +87,5 @@ My games, notes and preferences should follow me to other computers and to Claud
 
 - Claude has apparently installed a /chess-study skill and a /chess-study:chess-study skill -- maybe I did something wrong? Or is it a side-effect on me being on the skill folder itself?
 - Alternately: maybe I just need to split the skill into actuall subskills instead? Wondering how this interacts with Chats.
-- @AGENTS.md instead
 - llm-docs/ folder and split project-specific LLM-focused instructions there (e.g. DEVELOPING, INSTALLING) so we can point LLMs to them and link to them for users to install for example
 - Maybe do cleanup of the plugin metadata (adding a version, trimming the description which is getting huge, etc. etc.) Best practice for Agent Skills and plugins.
