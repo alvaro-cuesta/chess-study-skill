@@ -116,7 +116,7 @@ Engine:
 The tools that use an engine have no default one: say which with `--engine`. Choose by what you want to know, and use one, several or none as the moment asks. Their strengths are mainly what their authors or users say, with only small trials of our own:
 - `stockfish` is the strongest, and the one Lichess analyzes with, so the evals can be compared. It's usually the one for the best moves and lines, and for checking a move or a claim before you teach it, also when it comes from one of the rest.
 - `maia3` predicts what players of a given rating would play, with the chance of each move, mistakes included: which mistakes are normal at the user's level, or an opponent for them. It gives no evals.
-- `lc0` (Leela) learned by playing itself, and is known for positional play and long-term plans: another view of quiet positions. It works without a graphics card, only slower.
+- `lc0` (Leela) learned by playing itself, and is known for positional play and long-term plans. For the user who prefers it, or as a second opinion, but don't count on it for plans that Stockfish misses: on 37 balanced, quiet positions, its move was always among Stockfish's top five (`--multipv 5`). It works without a graphics card, only slower.
 
 Position facts and openings:
 - **`inspect_position.py`**: counts and lists from the rules, no engine: safe to quote, but it doesn't look for tactics or plans, or judge what it lists.

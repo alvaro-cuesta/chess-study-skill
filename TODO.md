@@ -16,8 +16,6 @@
   - Practice blindfold chess (not tried yet). Some ways: play a game or a few moves only by writing them in the chat, follow a line in my head and say where the pieces end up, or start from a position that I see for a moment
     - The coach has to keep the real position with a tool, not in its head, and not show it by accident: no diagrams, and links to the board only at the end
     - The live board can hide the next moves, but not the pieces. Would that help, or is the chat enough?
-- The engines (`install_engine.py`):
-  - Is Leela worth keeping? In a small trial it often chose another move than Stockfish, almost as good (`DEVELOPING.md`). Does that help to explain a quiet position, or is it only different? Also try its NVIDIA build (`--build`), which may choose differently because it sees more
 - Local game databases, as another tool for the coach where the files stay (not in chat apps). Never shipped with the skill, and ask before downloading
   - Ajedrez Data - Correspondence (ajedrezdata.com, 1.5 million games, also as PGN; its author offers it for free): what holds up in an opening when both sides have days per move
   - Lumbra's Gigabase (10 million games, free for non-commercial use): only if Lichess's masters database isn't enough
