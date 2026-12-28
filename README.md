@@ -127,7 +127,7 @@ To try it without installing it, start Claude Code or Cursor in a clone of the r
 
 If your agent runs commands in a sandbox, you may have to allow the sites that the skill uses. Ask it to check the network access, and it will tell you which ones.
 
-**The first time you use it,** start your agent in the folder where you want to keep your chess, and ask it to set up chess-study. It looks at what you have, proposes what to download, with the sizes, and does the work: you only say what you want.
+**The first time you use it,** start your agent in the folder where you want to keep your chess, and just ask it something: it only asks to download what your question needs. If you'd rather have everything ready, ask it to set up chess-study: it proposes what to download, with the sizes, and does the work.
 
 **To update it:** your games and notes aren't in the skill's folder, so nothing of yours is lost.
 - **Claude Code:** run `claude plugin update chess-study@chess-study` in a terminal and start a new session. Or turn on auto-update for `chess-study` in `/plugin` > Marketplaces.
