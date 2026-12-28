@@ -95,8 +95,20 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
   *Why:* it only covered Stockfish, because Leela "chooses its own threads". It chooses badly: on 6 positions, 2 s each, the benchmarked threads saw 1.25 times more on a GTX 1060 and 2.9 times more on a 6-core CPU. So the card's advantage over the CPU is about 5 times, not the 11 measured with its own choice. Compare two settings side by side, on the same positions: a first estimate of 60% on the card came from two runs on different ones.
 - **Leela's default network is still the small one** (2026-12-28).
   *Why:* given the same time on a GTX 1060, the larger ones did no better. On the 37 balanced positions above (4 s), the mean loss by Stockfish's judgment was 0.28, 0.27 and 0.19 win% points for small, medium and large. On 60 positions where a player had gone wrong (1 s), they found a good move in 57, 57 and 56, small on the CPU in 53, and Stockfish with only 100,000 positions in 57. A faster card or longer searches could change that.
-- **Maia-3 is only installed for the CPU, though it can use a graphics card** (2026-12-28). Look again if we ever ask it about thousands of positions at once.
-  *Why:* it looks at each position once, so there is little to speed up: on a 6-core CPU an answer takes about 0.1 s with the 5m network and 0.8 s with the 79m one, after 2 or 3 s to start. The PyTorch for NVIDIA cards is a download of 2 to 2.8 GB on Windows, against 180 MB.
+- **Maia-3 runs on the CPU unless `--build nvidia` is asked for, even if that is installed** (2026-12-28). The user wants the graphics card as an option, for thousands of positions at once.
+  *Why:* for a single question it saves less than a second, and it is a download of 2.6 GB (4.4 GB on disk) for a GTX 10 card on Windows. For other cards and for Linux, PyTorch comes in many packages, and the total isn't measured.
+- **For thousands of positions, ask Maia-3 about many at once before thinking of the card.** No tool does it yet: ours ask about one at a time, and for a whole history that needs a new one.
+  *Why:* measured on 2,048 positions from 60 of the user's games, with a 6-core CPU and a GTX 1060. Milliseconds per position:
+
+  | Network | One at a time, CPU | One at a time, card | 32 or 256 at once, CPU | 256 at once, card |
+  |---|---|---|---|---|
+  | 5m | 92 | 48 | 3.5 | 0.4 |
+  | 23m | 239 | 60 | 10 | 1.2 |
+  | 79m | 831 | 107 | 39 | 3.7 |
+
+  "One at a time" is what our tools do with 20 candidate moves, whose win chances it also estimates. "At once" only gets the chance of each move, so part of the difference is that it does less. Add 0.6 ms per position to prepare it, on the CPU in both cases. 23m and 79m had untrained weights, which take the same arithmetic. With 5m, the card gave the same chances as the CPU. Mixed precision (`--use-amp`) hardly saved time and changed the likeliest move in 19 of the 2,048, so it isn't worth it on this card.
+- **Which PyTorch Maia-3 gets on a card depends on the card** (`torch_for_the_card`). The one for CUDA 12.6 is the last with cards before Turing, such as the GTX 10 series, and [ends with PyTorch 2.14](https://dev-discuss.pytorch.org/t/notice-cuda-12-6-wheels-will-no-longer-be-published-from-pytorch-2-15-drops-maxwell-pascal-volta/3432). Newer cards get the one for CUDA 13.2, not tried for real.
+  *Why:* none has them all. PyTorch stops updating each of these after a while (the one for 13.0 also ended with 2.14), so check that they are still current when updating Maia.
 - **Maia-3 needs a rating (`--elo`); the rest play at full strength without one** (2026-12-27).
   *Why:* full strength is what an engine is, so leaving `--elo` out assumes nothing about anybody. Maia-3 has no such thing: it answers for people of a rating, so a default would be a guess at who we mean, and the coach could take the answer for the user's level. Its highest rating isn't a neutral choice either: that is still a prediction of people, not strong play.
 - **The live board should let Claude do what a teacher does sitting with a student at a board in a chess club**: move back and forth, set things up, point at them, pause, watch what the user does. Judge a feature for it by that: does a teacher at the board do this, or is it a digital extra that earns its place? (2026-12-27)

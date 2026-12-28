@@ -1,7 +1,9 @@
 """install_engine.py and install_syzygy.py, without downloading anything."""
 
 import json
+import os
 import re
+import subprocess
 import sys
 import time
 import unittest
@@ -177,9 +179,14 @@ class Install(TempDirTest):
         self.assertEqual(command[0], str(program.resolve()))
         self.assertTrue(Path(command[1].removeprefix("--weights=")).exists())
 
-    def install_maia3(self, *args, system="windows-x86-64"):
-        """Install without downloading; returns also the pip commands."""
+    def install_maia3(self, *args, system="windows-x86-64", card="6.1", works=True):
+        """Install without downloading; returns also the pip commands. `card` is what nvidia-smi
+        says, if there is one."""
         def ran(command, **kw):
+            if command[0] == "nvidia-smi":
+                if not card:
+                    raise FileNotFoundError(command[0])
+                return mock.Mock(stdout=card + "\n")
             if "venv" in command:
                 for python in ("Scripts/python.exe", "bin/python"):
                     Path(command[-1], python).parent.mkdir(parents=True)
@@ -190,7 +197,7 @@ class Install(TempDirTest):
                 mock.patch("install_engine.subprocess.run", side_effect=ran) as runs, \
                 mock.patch("install_engine.fetch",
                            side_effect=lambda url, to, sha: Path(to).write_text("x")) as self.fetched, \
-                mock.patch("install_engine.check"):
+                mock.patch("install_engine.check", side_effect=None if works else FetchError("no kernel image")):
             code, _, err = run(install_engine.main, "maia3", *args)
         return code, err, [c.args[0] for c in runs.call_args_list if "pip" in c.args[0]]
 
@@ -222,6 +229,35 @@ class Install(TempDirTest):
         self.assertEqual(sorted(p.name for p in Path(".engines/maia3").iterdir()),
                          ["engine.json", "maia3-5m.pt", "python"])
 
+    def test_maia3_for_a_graphics_card_is_an_option(self):
+        self.install_maia3()
+        for card, torch in (("6.1", "cu126"), ("8.9", "cu132")):
+            with self.subTest(card):
+                code, err, installs = self.install_maia3("--build", "nvidia", card=card)
+                self.assertEqual((code, self.fetched.called), (0, False), err)  # the network was there
+                self.assertTrue(installs[0][-1].endswith("/" + torch))
+                device = {k: install_engine.engine_command(k)[install_engine.engine_command(k).index("--device") + 1]
+                          for k in ("maia3", "maia3:cpu", "maia3:nvidia")}
+                self.assertEqual(device, {"maia3": "cpu", "maia3:cpu": "cpu", "maia3:nvidia": "cuda"})
+                self.assertIn("python-nvidia", install_engine.engine_command("maia3:nvidia")[0])
+                self.assertEqual(run(install_engine.main, "maia3", "--remove", "--build", "nvidia")[0], 0)
+                self.assertFalse(Path(".engines/maia3/python-nvidia").exists())
+                self.assertTrue(Path(install_engine.engine_command("maia3")[0]).exists())
+
+    def test_maia3_for_a_card_that_will_not_do_leaves_nothing(self):
+        self.install_maia3()
+        before = install_engine.installed("maia3")
+        for how, said, pips in (({"card": None}, "no NVIDIA graphics card", 0), ({"works": False}, "no kernel image", 2),
+                                ({"system": "macos-arm64"}, "no nvidia build for macos-arm64", 0)):
+            with self.subTest(said):
+                code, err, installs = self.install_maia3("--build", "nvidia", **how)
+                self.assertEqual((code, len(installs)), (1, pips))
+                self.assertIn(said, err)
+                self.assertFalse(Path(".engines/maia3/python-nvidia").exists())
+                self.assertEqual(install_engine.installed("maia3"), before)
+        code, err, _ = self.install_maia3("--build", "nvidia", "--net", "23m", works=False)
+        self.assertEqual(code, 1, err)
+        self.assertFalse(Path(".engines/maia3/python-nvidia").exists())
 
     def test_builds_and_networks_side_by_side(self):
         def programs(*kinds):
@@ -308,12 +344,28 @@ class Install(TempDirTest):
             with mock.patch("install_engine.system", return_value=system):
                 return run(install_engine.main, "--list")[1]
         self.assertIn("--build  cpu (24 MB), nvidia (582 MB, 800 MB on disk)", listed())
-        self.assertNotIn("nvidia", listed("linux-x86-64"))
+        for system, builds in (("linux-x86-64", 1), ("macos-arm64", 0)):  # Maia's, but not Leela's
+            self.assertEqual(listed(system).count("nvidia ("), builds, system)
         self.assertNotRegex(listed(), r"stockfish.*\n  --")  # nothing to choose
         self.install("lc0", "--build", "nvidia")
         self.assertRegex(listed(), r"lc0 +installed \(v1\)")
         self.assertIn("--build  cpu (24 MB), nvidia (installed)", listed())
         self.assertIn("--net    small (installed), medium (153 MB)", listed())
+
+    def test_an_engine_in_a_linked_folder_can_be_removed(self):
+        elsewhere, link = Path("elsewhere").resolve(), Path(".engines/lc0").absolute()
+        elsewhere.mkdir()
+        link.parent.mkdir(exist_ok=True)
+        if os.name == "nt":  # a junction, which needs no permissions
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(elsewhere)], check=True, capture_output=True)
+        else:
+            link.symlink_to(elsewhere)
+        self.assertEqual(self.install("lc0")[0], 0)
+        self.assertTrue((elsewhere / "engine.json").exists())
+        code, _, err = run(install_engine.main, "lc0", "--remove")
+        self.assertEqual(code, 0, err)
+        self.assertFalse(elsewhere.exists() or os.path.lexists(link))
+        self.assertEqual(self.install("lc0")[0], 0)  # and it can be installed again
 
     def test_there_is_no_default_engine(self):
         for args in ((), ("--which",), ("--check",), ("--remove",), ("--force",)):

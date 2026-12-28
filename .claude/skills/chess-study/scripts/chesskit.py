@@ -441,7 +441,7 @@ def add_engine_choice(ap: argparse.ArgumentParser, **kw) -> None:
     from install_engine import ENGINES
     ap.add_argument("--engine", choices=ENGINES, **kw)
     ap.add_argument("--build", help="which of its installed builds: cpu or nvidia for lc0 (default: nvidia if it's "
-                                    "installed). install_engine.py --list shows them")
+                                    "installed) and maia3 (default: cpu). install_engine.py --list shows them")
     ap.add_argument("--net", help="which of its installed networks, for lc0 and maia3 (default: the first that "
                                   "install_engine.py --list shows as installed)")
 

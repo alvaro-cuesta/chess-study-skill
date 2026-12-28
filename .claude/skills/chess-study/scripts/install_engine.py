@@ -35,12 +35,17 @@ Examples:
 Builds and networks (--build, --net):
 - They are kept side by side, and each one you install is added to the rest. The engine tools
   take the same options to choose one: eval_position.py ... --engine lc0 --build cpu --net medium.
-  Without them, they use the nvidia build if it's installed, and the first network of --list.
+  Without them, lc0 uses its nvidia build if it's installed and maia3 the one for the CPU, and
+  both the first network of --list that is installed.
 - lc0 has a build for the CPU and one for an NVIDIA graphics card (`nvidia-smi` says if there is
   one). On a GTX 1060, nvidia saw 11 times more than a 6-core CPU, or 5 times once both had
   their best threads (see benchmark_engine.py). It can also search at the same time as
   stockfish: they kept 84% and 89% of their speed, while lc0 on the CPU kept only 41%.
-- Its networks: small (the default), medium, large, and elite (taught by the games of strong
+- maia3 has the same two, nvidia also on Linux. The CPU is enough for asking about positions: an
+  answer takes 0.1 s with the 5m network and 0.8 s with 79m. The card is an option for thousands
+  of positions: asked about many at once, which no tool does yet, it was about 9 times faster
+  than the CPU. The sizes in --list are for a GTX 10 card on Windows, and not measured for others.
+- lc0's networks: small (the default), medium, large, and elite (taught by the games of strong
   Lichess players instead of its own). The larger ones judge better but see less in the same
   time: on a GTX 1060, medium and large found no better moves than small. Try them on a faster
   card, or with more time. maia3's, 5m (the default), 23m and
@@ -97,7 +102,7 @@ _LC0_NETS = "https://storage.lczero.org/files/networks-contrib"
 # Not releases, so pinned to a commit.
 _ELITE = "https://raw.githubusercontent.com/CallOn84/LeelaNets/8634ba2ca5f259bceba558865f5e1564717d9bd4/Nets/Elite%20Leela"
 _MAIA3_CODE = "https://github.com/CSSLab/maia3/archive/1e13597c42d4858b7cfd7cfdae01e297263364b2.zip"
-_TORCH_CPU = "https://download.pytorch.org/whl/cpu"
+_TORCH = "https://download.pytorch.org/whl/"  # and cpu, or the version of CUDA
 
 
 def _stockfish(key: str) -> list[str]:
@@ -108,7 +113,8 @@ def _stockfish(key: str) -> list[str]:
 # Per engine: `about`, one line for --list; `mb`, roughly what is downloaded by default, and `disk`,
 # what it takes there if it's much more; `path`, the program to look for on PATH; `repo`, for
 # those that come from a GitHub release.
-# `builds` (--build): the first is the default. `files` are the files of the release to try on
+# `builds` (--build): the first is the one installed by default. `prefer` is the one to use, if it's
+# installed, when none is asked for; otherwise, the first. `files` are the files of the release to try on
 # each system, best first (maia3 has an installer of its own).
 # `nets` (--net): the networks, for engines that come without one, with their size in MB; the
 # first is the default.
@@ -120,7 +126,8 @@ ENGINES: dict[str, dict] = {
                                                     "linux-arm64", "linux-riscv64")},
                       "macos-x86-64": _stockfish("macos"), "macos-arm64": _stockfish("macos")}}}},
     "maia3": {"about": "what people of a rating would play, with chances", "mb": 200, "disk": 850,
-              "builds": {"cpu": {"mb": 180}},
+              "builds": {"cpu": {"mb": 180},
+                         "nvidia": {"mb": 2600, "disk": 4400, "systems": ("windows-x86-64", "linux-x86-64")}},
               "nets": {"5m": (21, "Maia3-5M", "b6559de2398d7140b985f28fd2c19fb5e47ddabe",
                               "ba14208b2992d85502f5fb501934abf6aaaeb355e9f3fdf90e326911f562524f"),
                        "23m": (92, "Maia3-23M", "51a0145a8178046f7de23119160b136672deeb2b",
@@ -128,7 +135,7 @@ ENGINES: dict[str, dict] = {
                        "79m": (316, "Maia3-79M", "a107d6ceb7b298cb04ae1da4edffe2939858b894",
                                "3fc6181d5db789b45a15305732148757ae74efa3e0028e81ba335b462dac45c2")}},
     "lc0": {"about": "Leela: learned by itself; another view of quiet positions", "mb": 61,
-            "repo": "LeelaChessZero/lc0", "path": "lc0",
+            "repo": "LeelaChessZero/lc0", "path": "lc0", "prefer": "nvidia",
             "builds": {"cpu": {"mb": 24, "files": {
                            "windows-x86-64": [r"windows-cpu-dnnl\.zip$", r"windows-cpu-openblas\.zip$"]}},
                        "nvidia": {"mb": 582, "disk": 800, "files": {
@@ -181,12 +188,12 @@ def installed(name: str, dest: Path | None = None) -> dict:
 def resolve(kind: str, dest: Path | None = None) -> str | None:
     """The whole configuration, with what was left out filled in, or None if it isn't installed.
 
-    Left out, the build is one asked for by the name of its file, else nvidia, which is faster
-    and leaves the CPU free, else the usual one. The network is the first in ENGINES."""
+    Left out, the build is one installed by the name of its file, else the `prefer` of ENGINES,
+    else the first there that is installed. The network is the first in ENGINES too."""
     name, build, net = parts(kind)
     have, nets = installed(name, dest), ENGINES[name].get("nets", {})
     if not build:
-        usual = ["nvidia", *(b for b in ENGINES[name]["builds"] if b != "nvidia"), SYSTEM]
+        usual = sorted(ENGINES[name]["builds"], key=lambda b: b != ENGINES[name].get("prefer")) + [SYSTEM]
         order = [b for b in reversed(have["builds"]) if b not in usual] + usual
         build = next((b for b in order if b in have["builds"]), None)
     if not net:
@@ -222,14 +229,15 @@ def engine_command(kind: str, dest: Path | None = None) -> list[str] | None:
     info = installed_info(kind, folder)
     if info and (folder / info["path"]).exists():  # a path on PATH is absolute, and stays as it is
         return start_command(name, folder / info["path"], folder / info["file"] if "file" in info else None,
-                             info.get("net"))
+                             info.get("net"), info["build"])
     found = name == "stockfish" and build in (None, "default") and shutil.which(name)
     return [found] if found else None
 
 
-def start_command(name: str, program: Path, weights: Path | None, net: str | None) -> list[str]:
+def start_command(name: str, program: Path, weights: Path | None, net: str | None,
+                  build: str | None = None) -> list[str]:
     if name == "maia3":
-        return maia3_command(program, weights, net)
+        return maia3_command(program, weights, net, build)
     return [str(program.resolve())] + ([f"--weights={weights.resolve()}"] if weights else [])
 
 
@@ -274,7 +282,7 @@ def available(name: str) -> bool:
 
 def builds_here(name: str) -> dict:
     """The builds that this system has."""
-    return {b: v for b, v in ENGINES[name]["builds"].items() if system() in v.get("files", {system(): 1})}
+    return {b: v for b, v in ENGINES[name]["builds"].items() if system() in v.get("files", v.get("systems", [system()]))}
 
 
 def get_release(repo: str, tag: str | None = None) -> dict:
@@ -450,9 +458,11 @@ def install(name: str, dest: Path | None = None, tag: str | None = None, net: st
     have = installed(name, dest)
     want_net = net or (None if have["nets"] else next(iter(nets), None))
     if name == "maia3":
-        if tag or build not in (None, "cpu"):
-            raise FetchError("maia3 has only one version here, for the CPU: --tag and --build don't apply")
-        return install_maia3(dest, have, [want_net] if want_net else list(have["nets"]), force)
+        if tag or build not in (None, *e["builds"]):
+            raise FetchError(f"maia3 has only one version here, and its builds are {', '.join(e['builds'])}")
+        for b in [build] if build else list(have["builds"]) or ["cpu"]:
+            info = install_maia3(dest, have, b, [want_net] if want_net else list(have["nets"]), force)
+        return info
     if build == SYSTEM:
         build = None
     builds = [build] if build else [] if net and have["builds"] else list(have["builds"]) or [None]
@@ -556,10 +566,25 @@ def _install_build(name: str, dest: Path, have: dict, build: str | None, tag: st
     return build, True
 
 
-def install_maia3(dest: Path, have: dict, nets: list[str], force: bool) -> dict:
+def torch_for_the_card() -> str:
+    """Which PyTorch suits the NVIDIA graphics card: none has them all."""
+    try:
+        said = subprocess.run(["nvidia-smi", "--query-gpu=compute_cap", "--format=csv,noheader"],
+                              capture_output=True, text=True, timeout=30).stdout.split()
+        # cu126 is the last for the cards before Turing (7.5), and doesn't know the newest ones.
+        return "cu132" if float(said[0]) >= 7.5 else "cu126"
+    except (OSError, subprocess.SubprocessError, IndexError, ValueError):
+        raise FetchError("there is no NVIDIA graphics card here, or its driver isn't installed "
+                         "(nvidia-smi doesn't answer)") from None
+
+
+def install_maia3(dest: Path, have: dict, build: str, nets: list[str], force: bool) -> dict:
     if not available("maia3"):
         raise FetchError(f"maia3 doesn't work on {system()}")
-    venv = dest / "python"  # a Python environment can't be moved, so it is made in place
+    if build not in builds_here("maia3"):
+        raise FetchError(f"maia3 has no {build} build for {system()}")
+    # A Python environment can't be moved, so it is made in place.
+    venv = dest / ("python" if build == "cpu" else f"python-{build}")
     python = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
     def run(*args: str) -> None:
@@ -567,40 +592,54 @@ def install_maia3(dest: Path, have: dict, nets: list[str], force: bool) -> dict:
         if r.returncode:
             raise FetchError(f"{' '.join(args[-4:])} failed: {(r.stderr or r.stdout).strip()[-400:]}")
 
+    def try_it(model: Path, net: str) -> None:
+        try:
+            check(maia3_command(python, model, net, build))
+        except FetchError:
+            if build not in have["builds"]:
+                shutil.rmtree(venv, ignore_errors=True)  # it can be several GB
+            raise
+
     works = not force and python.exists() and not subprocess.run(
         [str(python), "-c", "import maia3, torch"], capture_output=True).returncode
     dest.mkdir(parents=True, exist_ok=True)
     if not works:
+        torch = "cpu" if build == "cpu" else torch_for_the_card()
         print(f"installing its Python packages into {dest} (a few minutes)", file=sys.stderr)
         shutil.rmtree(venv, ignore_errors=True)
         run(sys.executable, "-m", "venv", str(venv))
         pip = [str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
                "--no-cache-dir"]  # pip would keep a copy of it all in the user's cache
         # From PyPI, Linux would get the build for graphics cards, which is several GB.
-        run(*pip, "torch", *([] if system().startswith("macos") else ["--index-url", _TORCH_CPU]))
+        run(*pip, "torch", *([] if system().startswith("macos") else ["--index-url", _TORCH + torch]))
         run(*pip, _MAIA3_CODE)
     for net in nets:
         _, repo, revision, sha = ENGINES["maia3"]["nets"][net]
         file, tag = f"maia3-{net}.pt", revision[:7]
-        if works and have["nets"].get(net, {}).get("tag") == tag and (dest / file).exists():
-            print(f"maia3 {net} is already installed", file=sys.stderr)
+        if not force and have["nets"].get(net, {}).get("tag") == tag and (dest / file).exists():
+            if not works or build not in have["builds"]:
+                try_it(dest / file, net)
+            else:
+                print(f"maia3 {net} is already installed", file=sys.stderr)
             continue
         with tempfile.TemporaryDirectory(dir=dest, ignore_cleanup_errors=True) as tmp:
             new = Path(tmp, file)
             fetch(f"https://huggingface.co/UofTCSSLab/{repo}/resolve/{revision}/{file}", new, sha)
-            check(maia3_command(python, new, net))
+            try_it(new, net)
             new.replace(dest / file)
         have["nets"][net] = {"file": file, "tag": tag}
-    have["builds"] = {"cpu": {"name": "Maia-3", "path": python.relative_to(dest).as_posix(),
-                              "installed": dt.date.today().isoformat()}}
+    have["builds"][build] = {"name": "Maia-3", "path": python.relative_to(dest).as_posix(),
+                             "installed": dt.date.today().isoformat()}
     _write(dest, have)
-    return installed_info(joined("maia3", "cpu", nets[0]), dest)
+    return installed_info(joined("maia3", build, nets[0]), dest)
 
 
 def remove(name: str, dest: Path, build: str | None = None, net: str | None = None) -> str:
     """Delete an engine, or only one of its builds or networks. Returns what it was."""
     if not (build or net):
-        shutil.rmtree(dest)
+        shutil.rmtree(dest.resolve())
+        if os.path.lexists(dest):  # a link to a folder elsewhere, such as another drive
+            dest.unlink()
         return name
     have = installed(name, dest)
     for what, kind, key in (("build", "builds", build), ("network", "nets", net)):
@@ -618,11 +657,12 @@ def remove(name: str, dest: Path, build: str | None = None, net: str | None = No
     return f"{name}{label(joined(name, build, net))}"
 
 
-def maia3_command(python: Path, model: Path, net: str) -> list[str]:
+def maia3_command(python: Path, model: Path, net: str, build: str | None = None) -> list[str]:
     runner = Path(__file__).resolve().with_name("maia3_uci.py")
     # Not resolve() on the Python: on Linux it would leave the environment, following the link.
     return [os.path.abspath(python), str(runner), "--model", f"maia3-{net}", "--checkpoint-path",
-            str(model.resolve()), "--use-uci-history", "--device", "cpu", "--multipv", "20"]
+            str(model.resolve()), "--use-uci-history", "--device", "cuda" if build == "nvidia" else "cpu",
+            "--multipv", "20"]
 
 
 # --------------------------------------------------------------------------- commands
@@ -669,7 +709,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--tag", help="release tag, e.g. sf_19 (default: latest)")
     ap.add_argument("--net", help="which network: small, medium, large or elite for lc0; 5m, 23m or 79m for maia3")
     ap.add_argument("--build", metavar="BUILD",
-                    help="which build: cpu or nvidia for lc0, or a part of the name of another file of the release")
+                    help="which build: cpu or nvidia for lc0 and maia3, or a part of the name of another file of the release")
     ap.add_argument("--force", action="store_true", help="reinstall even if up to date")
     ap.add_argument("--list", action="store_true", help="show the engines, their size, and which are installed")
     ap.add_argument("--which", action="store_true", help="print the engine path and exit")
