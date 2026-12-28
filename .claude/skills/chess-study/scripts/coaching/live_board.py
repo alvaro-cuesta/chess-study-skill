@@ -149,9 +149,8 @@ KEPT = 100             # events kept while nobody watches (questions always are)
 OWN_FILE = re.compile(r"(board|what-if)(-\d+)?\.pgn")
 MAX_BODY = 5_000_000
 MAX_BUTTON = 40
-# No game gets there, but a what-if may: an extra knight, say. The names depend on python-chess's version.
-IMPOSSIBLE = {"TOO_MUCH_MATERIAL", "TOO_MANY_WHITE_PAWNS", "TOO_MANY_BLACK_PAWNS", "TOO_MANY_WHITE_PIECES",
-              "TOO_MANY_BLACK_PIECES", "TOO_MANY_CHECKERS", "IMPOSSIBLE_CHECK"}
+# No game gets there, but a what-if may: an extra knight, say.
+IMPOSSIBLE = {"TOO_MUCH_MATERIAL", "IMPOSSIBLE_CHECK"}
 MAX_TITLE = 60
 
 

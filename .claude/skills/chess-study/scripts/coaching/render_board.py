@@ -94,7 +94,6 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
-# chesskit exits if python-chess is missing
 from chesskit import ChessError, find_node, load_game, play_line, win_percent  # noqa: E402
 from links import analysis_link, game_link, game_meta  # noqa: E402
 
@@ -103,8 +102,7 @@ import chess.engine  # noqa: E402
 import chess.pgn  # noqa: E402
 import chess.svg  # noqa: E402
 
-# python-chess 2 moved it from chess.svg.
-Arrow = chess.pgn.Arrow if hasattr(chess.pgn, "Arrow") else chess.svg.Arrow
+Arrow = chess.pgn.Arrow
 
 ARROW_COLORS = {"green", "red", "blue", "yellow"}
 
@@ -613,7 +611,7 @@ def plain_svg(d: Diagram, orientation: bool, size: int | None, coords: bool) -> 
         coordinates="inside" if coords else False,
         colors=BOARD_COLORS,
     ))
-    # The margin depends on the version of python-chess and on the coordinates.
+    # The margin depends on the coordinates.
     margin = (float(re.search(r'viewBox="0 0 ([\d.]+)', svg).group(1)) - 8 * chess.svg.SQUARE_SIZE) / 2
     return svg.removesuffix("</svg>") + glyphs_svg(d, orientation, margin) + "</svg>"
 

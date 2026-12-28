@@ -39,6 +39,7 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
   - Claude Chat: does it make a ZIP only when I say yes?
   - A real sandbox: does the agent ask for access, instead of giving up or saving in the wrong place?
   - macOS and a Linux desktop: are the folders that `folders.py` proposes right?
+- Fix the versions of what Maia-3 installs with `pip` (PyTorch and the rest), which today are the newest of the day. Only its code and its networks have a fixed one
 - Other affordances for each place where I may be using the skill, and sometimes several at the same time on the same conversation, so what works in one may not open in another. Then say in `SKILL.md` what to use where. What is known (2026-12-26, from the docs except where it says tried):
 
   | Place | The skill runs on | Files stay | Showing a picture | Live board |

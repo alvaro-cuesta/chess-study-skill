@@ -12,7 +12,7 @@ Nothing here is needed to try the skill out: that takes one engine, when a quest
 
 Find out what you can by yourself, before you ask or propose anything:
 
-- **What is there already:** where their files are or could be, and free disk space (`folders.py`), Python and python-chess, engines, an NVIDIA graphics card, a browser for diagrams as images, and whether the sites the tools need can be reached.
+- **What is there already:** where their files are or could be, and free disk space (`folders.py`), Python 3.11 or later, engines, an NVIDIA graphics card, a browser for diagrams as images, and whether the sites the tools need can be reached.
 - **Whether they have done this before, in another folder.** If `folders.py` says that nothing is settled, ask, together with the proposal: their chess may be in another folder, from before there were settings, or on another computer. If they have one, carry on with it (`--save --data`) and only set up what it lacks. On a new computer that can be a lot: a copy of `data/` brings no engines.
 
 ## What to settle with them
@@ -42,7 +42,7 @@ Record a no, so that nobody asks again: the endgame tables and the measuring hav
 
 - **While they are still here,** get done what only they can do (below). Then tell them that they can go, about how long the rest will take if you know, and whether the computer has to stay on and awake.
 - **Then do the rest without them,** in one sitting. If something fails, carry on with what doesn't depend on it, and tell them at the end what they can't do without it. If something you didn't settle comes up, take the choice that is easy to undo and tell them. Never take silence as a yes to a download.
-- The least to begin with is the folders, python-chess, Stockfish and their accounts.
+- The least to begin with is the folders, Stockfish and their accounts.
 - Log in to Lichess before downloading their history, and measure the engines last, with nothing else running.
 - Try each thing on something of theirs, such as a position from their last game. That an installer ended without errors isn't enough.
 

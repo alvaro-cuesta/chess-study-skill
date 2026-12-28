@@ -98,6 +98,8 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
   *Why:* plausible ideas often fail. Showing Stockfish's win/draw/loss chances only repeated the eval, and keeping an engine running helped far less than the first, unfair test suggested. Every feature kept has to be read and maintained.
 - **Look in python-chess before writing chess code by hand.** It already reads PGNs, plays the moves, draws boards, runs engines and reads endgame tables.
   *Why:* `player_games.py stats` got its own PGN reader, which was no faster than `chess.pgn` with a visitor and was one more thing to maintain. It was replaced the same day.
+- **python-chess comes with the skill, in `scripts/vendor/`, unchanged** (2026-12-28), and the tools need no other package. Update it when a new version has something we need, not each time one comes out (`vendor/README.md` says how). For another library, do the same only if it's small, in pure Python, and with a license that the GPL accepts.
+  *Why:* with `pip`, each computer had the version of the day (2.0, 2.1 and 1.11 at once), shared with the user's other programs, and each new chat had to install it. `uv` and a `venv` also fix the version, but need the network and one more step, which is too much for one library of 200 KB. Maia-3 has a `venv` because PyTorch is big and different on each system.
 - **Libraries looked at and turned down** (2026-12-23). Look again only if the reason has changed:
   - `berserk` (Lichess) and `chess.com`, for downloads: they add dependencies to tools that need only the standard library, and the sync, the error messages and the files would still be ours.
   - `stockfish` on PyPI: it controls an engine that is already installed, but doesn't install one.
@@ -177,7 +179,7 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
 - They don't replace trying the change for real, on the case that failed.
   *Why:* the stand-ins do what we think Stockfish and Lichess do. That Lichess writes castling as `e1h1` was only found by asking Lichess.
 - GitHub runs them on every push and pull request (`.github/workflows/test.yml`), on Linux and Windows, with the oldest Python that `SKILL.md` promises and the newest.
-  *Why:* they had only run on one Windows machine with python-chess 2. Python 3.10 gets python-chess 1.11, which writes `1...e5` where 2 writes `1... e5`, and three tests failed. macOS is left out for now, so nothing is tested there: its jobs waited over five minutes for a machine (2026-12-23) when the others took about one, and releases wait for every job.
+  *Why:* they had only run on one Windows machine with one version of Python and python-chess, and three tests failed with an older one. macOS is left out for now, so nothing is tested there: its jobs waited over five minutes for a machine (2026-12-23) when the others took about one, and releases wait for every job.
 - `test_docs.py` checks the docs against the tools: scripts, options and sections that they name must exist.
   *Why:* `SKILL.md` promised a `--line` that `render_board.py` didn't have.
 - They live outside the skill's folder.

@@ -98,13 +98,7 @@ Install the chess-study skill for me from https://github.com/alvaro-cuesta/chess
 Read "On your computer" in its README and follow the steps for the agent you are. Check first what I already have, and ask me before you install anything. When you finish, tell me how to start using it and how to update it.
 ```
 
-**By hand:** you need [Python](https://www.python.org/) 3.10 or later and python-chess:
-
-```sh
-python -m pip install --user chess
-```
-
-Then get the skill.
+**By hand:** you need [Python](https://www.python.org/) 3.11 or later. Then get the skill.
 
 **In Claude Code**, install it as a plugin, straight from this repo. In a session:
 
@@ -182,6 +176,6 @@ Something wrong, bad coaching included, or missing? [Open an issue](https://gith
 
 Copyright © 2026 Álvaro Cuesta. [GPL 3.0](LICENSE) or later: you can use, change and share it, and if you share it, changed or not, it must be under the same license and with its source code. Versions published before the live board was added were under the MIT license, and still are.
 
-The live board uses [Chessground](https://github.com/lichess-org/chessground), the board of lichess.org (GPL 3.0 or later). The opening names come from Lichess's [chess-openings](https://github.com/lichess-org/chess-openings) (CC0). The chess pieces, on the board and in the example, are by [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) (GFDL, BSD and GPL).
+The live board uses [Chessground](https://github.com/lichess-org/chessground), the board of lichess.org (GPL 3.0 or later). The tools use [python-chess](https://github.com/niklasf/python-chess) (GPL 3.0 or later), which comes with the skill. The opening names come from Lichess's [chess-openings](https://github.com/lichess-org/chess-openings) (CC0). The chess pieces, on the board and in the example, are by [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) (GFDL, BSD and GPL).
 
-[python-chess](https://github.com/niklasf/python-chess) and the chess engines are installed separately, under their own licenses (GPL or AGPL). This project isn't affiliated with Lichess, Chess.com or any AI company.
+The chess engines are installed separately, under their own licenses (GPL or AGPL). This project isn't affiliated with Lichess, Chess.com or any AI company.

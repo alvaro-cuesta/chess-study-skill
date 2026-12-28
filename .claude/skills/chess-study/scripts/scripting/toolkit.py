@@ -81,7 +81,7 @@ PGNs and moves:
 - load_game(path), find_node(game, "12b"), and save_pgn(game, path). It won't write a source.pgn.
 - add_line(node, "Qh5 g6 Qxe5+"): adds the moves after that node, as a variation if another move
   is there already, and returns the last node. Moves that are there already aren't repeated.
-- comments_of(node), set_comment(node, text): use these. node.comment = ... does nothing in python-chess 2.
+- comments_of(node), set_comment(node, text): use these. node.comment = ... does nothing.
 - play_line(board, "Qh5 g6"): a new board after those moves ("pass" passes the turn). parse_move(board, "Qh5").
 - opening_name(board), line_san(board, moves), win_percent(score).
 
@@ -484,7 +484,7 @@ def _versions(pattern: str, colors: bool, sides: bool, symmetry: bool, shift: bo
     found = [parts]
     if colors:
         found += [tuple(("".join(sorted(p.swapcase())), chess.flip_vertical(m)) for p, m in v) for v in found]
-    # The three reflections together give all 8 (python-chess 1 has no rotations).
+    # The three reflections together give all 8.
     turns = [chess.flip_horizontal, chess.flip_vertical, chess.flip_diagonal] if symmetry else \
         [chess.flip_horizontal] if sides else []
     for turn in turns:

@@ -26,6 +26,9 @@ import os
 import sys
 from pathlib import Path
 
+if sys.version_info < (3, 11):  # what python-chess needs, in vendor/. Every tool loads this file
+    sys.exit("error: this needs Python 3.11 or later, and this is " + ".".join(map(str, sys.version_info[:2])))
+
 NAME = "chess-study-skill"
 
 

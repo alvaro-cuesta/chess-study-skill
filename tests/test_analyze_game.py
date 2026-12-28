@@ -47,8 +47,7 @@ class WholeGame(TempDirTest):
         moves = json.loads(Path("out/a.json").read_text(encoding="utf-8"))["moves"]
         self.assertEqual([m["at"] for m in moves], ["1w", "1b", "2w", "2b"])
         game = chess.pgn.read_game(io.StringIO(Path("out/a.pgn").read_text(encoding="utf-8")))
-        # Not the last move: python-chess 1.x writes no eval for a checkmate on the board.
-        self.assertNotIn(None, [n.eval() for n in game.mainline()][:3])
+        self.assertNotIn(None, [n.eval() for n in game.mainline()])
         self.assertIn("a note", str(game))
 
     def test_verify(self):

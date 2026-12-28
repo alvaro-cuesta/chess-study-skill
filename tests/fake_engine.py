@@ -6,8 +6,10 @@ import os
 import re
 import sys
 import threading
+from pathlib import Path
 
-import chess
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".claude/skills/chess-study/scripts/vendor"))
+import chess  # noqa: E402
 
 board, options, searching = chess.Board(), {"multipv": "1"}, None
 
