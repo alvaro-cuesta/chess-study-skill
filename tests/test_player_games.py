@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -282,6 +283,92 @@ class StatsInside(TempDirTest):
         self.assertIn("Left out: winning chances and endgames. They need python-chess", out)
         self.assertNotIn("any endgame", out)
         self.assertIn("How games ended:", out)
+
+
+class Moves(TempDirTest):
+    def rows(self, moves, fen=None, **kw):
+        return player_games.move_rows(pgn("a", moves, fen), record("a", "2026-01-02", **{"time_control": "300+3", **kw}))
+
+    def column(self, name, *args, **kw):
+        return [r[name] for r in self.rows(*args, **kw)]
+
+    def test_a_row(self):
+        moves = ("1. e4 { [%eval 0.0] [%clk 0:05:00] } d5 { [%eval 1.0] [%clk 0:05:00] } "
+                 "2. exd5 { [%eval 1.0] [%clk 0:04:53] } Qxd5 { [%eval 1.0] [%clk 0:04:58] }")
+        self.assertEqual(self.rows(moves, opponent_rating=1400)[3], {
+            "game": "lichess-game-a", "date": "2026-01-02", "speed": "rapid", "time_control": "5+3",
+            "opening": "Sicilian Defense: Something", "color": "white", "result": "win", "rating": 1500,
+            "opponent_rating": 1400, "mine": False, "at": "2b", "san": "Qxd5", "piece": "queen", "capture": True,
+            "recapture": True, "check": False, "legal": 28, "spent": 5.0, "left": 300.0, "pieces": 14,
+            "balance": -1, "before": 40.9, "after": 40.9})
+        self.assertEqual(self.column("spent", moves), [None, None, 10.0, 5.0])
+        self.assertEqual(self.column("recapture", moves), [False, False, False, True])
+
+    def test_chances_are_those_of_whoever_moved(self):
+        moves = "1. e4 { [%eval 0.0] } e5 { [%eval 1.0] } 2. Nf3 { [%eval -1.0] } Nc6"
+        for color in ("white", "black"):
+            self.assertEqual(self.column("before", moves, color=color), [None, 50.0, 59.1, 59.1])
+            self.assertEqual(self.column("after", moves, color=color), [50.0, 40.9, 40.9, None])
+        self.assertEqual(self.column("mine", moves, color="black"), [False, True, False, True])
+
+    def test_mate_with_and_without_an_eval(self):
+        for end in ("Qh4#", "Qh4# { [%eval #0] }"):
+            moves = "1. f3 { [%eval -0.7] } e5 { [%eval -0.7] } 2. g4 { [%eval #-1] } " + end
+            self.assertEqual((self.column("after", moves)[-1], self.column("check", moves)[-1]), (100.0, True))
+        self.assertIsNone(self.column("after", "1. f3 e5 2. g4 Qh4#")[-1])  # not analyzed
+
+    def test_a_move_without_an_eval_leaves_the_next_without_a_before(self):
+        self.assertEqual(self.column("before", "1. e4 { [%eval 0.0] } e5 2. Nf3 { [%eval 0.0] }"), [None, 50.0, None])
+
+    def test_time_that_was_given_or_is_not_known(self):
+        clocks = "1. e4 { [%clk 0:01:00] } e5 2. Nf3 { [%clk 0:01:15] } Nc6 3. Bc4 { [%clk 0:01:10] }"
+        self.assertEqual(self.column("spent", clocks), [None, None, None, None, 8.0])
+        self.assertEqual(self.column("spent", clocks, time_control="3 days/move"), [None] * 5)
+        self.assertEqual(self.column("left", clocks), [None, None, 60.0, None, 75.0])
+
+    def test_side_lines_are_left_out(self):
+        self.assertEqual(self.column("san", "1. e4 e5 (1... c5 { [%eval 9] } 2. Nf3) 2. Nc3"), ["e4", "e5", "Nc3"])
+
+    def test_a_position_with_black_to_move(self):
+        rows = self.rows("30... Kd7 31. Kd2", "4k3/8/8/8/8/8/8/R3K3 b - - 0 30", variant="fromPosition")
+        self.assertEqual([(r["at"], r["mine"], r["balance"], r["pieces"]) for r in rows],
+                         [("30b", False, -5, 1), ("31w", True, 5, 1)])
+
+    def test_what_cannot_be_replayed(self):
+        self.assertIsNone(self.rows("1. Ke2"))
+        self.assertIsNone(self.rows("1. e4", variant="atomic"))
+
+    def history(self, plies=4):
+        h = player_games.History("lichess", "Me")
+        h.append(record("game0001", "2026-01-01", color="black"), pgn("game0001", shuffle(plies, {1: "0.0"})))
+        h.append(record("game0002", "2026-01-02"), pgn("game0002", shuffle(plies, {})))
+        h.append(record("game0003", "2026-01-03"), pgn("game0003", "Ke2"))
+
+    def test_the_command(self):
+        self.history()
+        code, out, err = run(player_games.main, "moves", "lichess:Me")
+        self.assertEqual(code, 0, err)
+        self.assertEqual([(r["game"][-1], r["san"]) for r in map(json.loads, out.splitlines())],
+                         [(g, m) for g in "12" for m in SHUFFLE])
+        self.assertIn("8 moves from 2 games (0 with clocks, 1 with evals); left out 1 that", err)
+        _, out, _ = run(player_games.main, "moves", "lichess:Me", "--color", "black")
+        self.assertEqual({json.loads(l)["game"] for l in out.splitlines()}, {"lichess-game-game0001"})
+
+    def test_whoever_reads_it_can_stop_early(self):
+        self.history(plies=2000)
+        p = subprocess.Popen([sys.executable, player_games.__file__, "moves", "lichess:Me"],
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        p.stdout.readline()
+        p.stdout.close()
+        err = p.stderr.read()
+        p.stderr.close()
+        self.assertEqual((p.wait(), err), (0, b""))
+
+    def test_without_python_chess(self):
+        with mock.patch.dict(sys.modules, {"chess": None}):
+            code, _, err = run(player_games.main, "moves", "lichess:Me")
+        self.assertEqual(code, 1)
+        self.assertIn("python-chess", err)
 
 
 class FindPgns(TempDirTest):
