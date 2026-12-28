@@ -16,9 +16,9 @@ something we measured (small trials of our own are noted):
                 packages
   lc0           Leela Chess Zero. It learned by playing itself, and looks at far fewer positions
                 but judges each better: known for positional play and long-term plans, and weaker
-                than Stockfish at short tactics. Slower without a graphics card, but it was
-                enough in a trial: on 10 quiet positions, 4 s each, it often chose another move
-                than Stockfish, and those were almost as good
+                than Stockfish at short tactics. In a trial on 37 balanced, quiet positions, its
+                move was Stockfish's first choice in 21 and among its top five in the rest. With
+                an NVIDIA card (GTX 1060) it saw 11 times more, and did no better by that measure
 
 Examples:
   install_engine.py stockfish               # the latest release
