@@ -10,7 +10,8 @@ Writes .dist/chess-study-<version>.skill containing the skill folder at its root
 Caches and junk (__pycache__, node_modules, *.pyc, .DS_Store) and a top-level
 evals/ folder are left out, as skill-creator does. Before zipping, SKILL.md's front matter
 is checked: a name (lowercase letters, digits and hyphens, at most 64 characters)
-matching the folder, and a description of at most 1024 characters.
+matching the folder, a description of at most 1024 characters, and no text that YAML would
+misread.
 
 The version is the date, time and hash of the last commit that changed the skill folder
 (2026-12-23_1127-490a4c3), plus "-dirty" when the folder has uncommitted changes. It uses
@@ -65,6 +66,9 @@ def validate(skill: Path) -> str:
         problems.append("description is missing")
     elif len(desc) > 1024:
         problems.append(f"description is {len(desc)} characters (max 1024)")
+    for key, value in fm.items():
+        if ": " in value or " #" in value:  # not valid, or a comment, in YAML without quotes
+            problems.append(f"{key} has ': ' or ' #', which YAML reads as something else; reword it")
     if "metadata" in fm:
         problems.append("metadata is written when packaging; remove it")
     if problems:

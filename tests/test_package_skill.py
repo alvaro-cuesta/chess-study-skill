@@ -48,6 +48,7 @@ class Package(TempDirTest):
     def test_bad_front_matter_is_refused(self):
         self.assertEqual(package_skill.validate(self.skill("name: my-skill\ndescription: x")), "my-skill")
         for front in ("name: other\ndescription: x", "name: my-skill", "description: x",
+                      "name: my-skill\ndescription: x: y", "name: my-skill\ndescription: x #y",
                       f"name: my-skill\ndescription: {'x' * 1025}"):
             with self.subTest(front[:40]), self.assertRaises(SystemExit):
                 package_skill.validate(self.skill(front))
