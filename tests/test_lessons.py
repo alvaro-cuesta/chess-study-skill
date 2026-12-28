@@ -56,6 +56,19 @@ class Lessons(TempDirTest):
             self.assertIn("lessons.py new", err)
         self.assertFalse(Path("data/knowledge/lessons.md").exists())
 
+    def test_without_an_account_the_user_is_who_played_the_move(self):
+        Path("data/knowledge/profile.json").unlink()
+        self.new("Look first")
+        pgn = self.game() / "source.pgn"
+        pgn.write_text(pgn.read_text().replace("Qh5 Nf6", "Qh5 { [%clk 0:09:50] } Nf6"))
+        self.ok("add", "--lesson", "look", "--game", pgn.parent, "--at", "2w", "--missed", "--what", "x")
+        self.new("Count")
+        self.ok("add", "--lesson", "count", "--game", pgn.parent, "--at", "2b", "--missed", "--what", "x")
+        self.ok("recount")
+        self.assertIn("vs Me](", self.text())
+        self.assertIn(", White, rapid | 2. Qh5 | 9:50 left |", self.text())
+        self.assertIn(", Black, rapid | 2... Nf6 | ? |", self.text())
+
     def test_line_breaks_and_bars_do_not_break_the_table(self):
         self.new("Look first")
         self.ok("add", "--lesson", "look", "--game", self.game(), "--at", "2b", "--missed",
