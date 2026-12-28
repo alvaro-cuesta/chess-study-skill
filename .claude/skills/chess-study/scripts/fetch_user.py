@@ -2,13 +2,13 @@
 """Fetch player info (ratings, game counts, account details) from Lichess or Chess.com.
 
 Prints one normalized JSON object per user, as a JSON list, and saves each to
-players/<site>-<username>/profile.json (see player_dir()). Standard library only.
+data/players/<site>-<username>/profile.json (see player_dir()). Standard library only.
 
 Users can be given as:
   lichess:<name>   chesscom:<name>
   https://lichess.org/@/<name>   https://www.chess.com/member/<name>   (or a page under them)
   https://www.chess.com/stats/live/rapid/<name>
-  --me             the user's own accounts, listed in knowledge/profile.json
+  --me             the user's own accounts, listed in data/knowledge/profile.json
 
 Examples:
   fetch_user.py lichess:DrNykterstein chesscom:hikaru
@@ -25,7 +25,7 @@ Normalized output per user:
 Notes:
 - status is active, closed or tos-violation. Chess.com also gives the best rating with its
   game, win/loss/draw and last played date; Lichess also gives recent rating progress.
-- --set-me also records the accounts as the user's own in knowledge/profile.json.
+- --set-me also records the accounts as the user's own in data/knowledge/profile.json.
 - Refresh the user's profile at the start of a study session if its fetched_at is more than
   a few days old. Also useful to size up an opponent.
 """
@@ -42,6 +42,7 @@ import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fetch_game import FetchError, http_get_json  # noqa: E402
+from paths import PLAYERS, PROFILE  # noqa: E402
 
 # Lichess perfs that are ratings of real games (puzzle is a rating too, kept separately).
 LICHESS_GAME_PERFS = ["ultraBullet", "bullet", "blitz", "rapid", "classical", "correspondence",
@@ -185,12 +186,12 @@ def clean(obj):
 
 # --------------------------------------------------------------------------- storage
 
-PLAYERS_DIR = "players"
-PROFILE_FILE = os.path.join("knowledge", "profile.json")
+PLAYERS_DIR = str(PLAYERS)
+PROFILE_FILE = str(PROFILE)
 
 
 def player_dir(site: str, username: str, root: str = PLAYERS_DIR) -> str:
-    """Folder holding everything about one account: players/lichess-myname/ etc."""
+    """Folder holding everything about one account: data/players/lichess-myname/ etc."""
     return os.path.join(root, f"{site}-{username.lower()}")
 
 
@@ -239,10 +240,10 @@ def main(argv: list[str] | None = None) -> int:
         epilog=__doc__.split("\n", 1)[1].strip(),
     )
     ap.add_argument("users", nargs="*", help="lichess:<name>, chesscom:<name>, or a profile URL")
-    ap.add_argument("--me", action="store_true", help="fetch the user's own accounts (knowledge/profile.json)")
+    ap.add_argument("--me", action="store_true", help="fetch the user's own accounts (data/knowledge/profile.json)")
     ap.add_argument("--set-me", action="store_true",
-                    help="record these accounts as the user's own in knowledge/profile.json")
-    ap.add_argument("--no-save", action="store_true", help="don't save to players/<site>-<name>/profile.json")
+                    help="record these accounts as the user's own in data/knowledge/profile.json")
+    ap.add_argument("--no-save", action="store_true", help="don't save to data/players/<site>-<name>/profile.json")
     ap.add_argument("--raw", action="store_true", help="print the raw API responses instead")
     opts = ap.parse_args(argv)
 

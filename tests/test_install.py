@@ -136,7 +136,7 @@ class Install(TempDirTest):
         with mock.patch.dict("os.environ", STOCKFISH=""):
             self.assertEqual(self.install("stockfish")[0], 0)
             old = Path(install_engine.engine_command("stockfish")[0])
-            self.assertEqual(old.relative_to(Path(".engines/stockfish").resolve()).as_posix(), "v1/sub/stockfish.exe")
+            self.assertEqual(old.relative_to(Path(".cache/engines/stockfish").resolve()).as_posix(), "v1/sub/stockfish.exe")
             self.assertIn("already installed", self.install("stockfish")[2])
             self.assertFalse(self.fetched.called)
             self.assertEqual(self.install("stockfish", tag="v2")[0], 0)
@@ -151,12 +151,12 @@ class Install(TempDirTest):
 
     def test_a_failed_update_keeps_the_engine_there_was(self):
         self.install("lc0")
-        before = sorted(p.name for p in Path(".engines/lc0").iterdir())
+        before = sorted(p.name for p in Path(".cache/engines/lc0").iterdir())
         code, _, err = self.install("lc0", "--force", runs=lambda exe: False)
         self.assertEqual(code, 1)
         self.assertIn("no build of lc0 runs here", err)
         self.assertTrue(Path(install_engine.engine_command("lc0")[0]).exists())
-        self.assertEqual(sorted(p.name for p in Path(".engines/lc0").iterdir()), before)
+        self.assertEqual(sorted(p.name for p in Path(".cache/engines/lc0").iterdir()), before)
 
     def test_leela_comes_with_a_network_and_can_be_removed(self):
         self.assertEqual(self.install("lc0")[0], 0)
@@ -164,9 +164,9 @@ class Install(TempDirTest):
         self.assertTrue(Path(program).exists() and Path(weights.removeprefix("--weights=")).exists())
         self.install("lc0", "--net", "elite")
         self.assertIn("Elite", install_engine.engine_command("lc0::elite")[1])
-        self.assertEqual(sorted(p.name for p in Path(".engines/lc0").iterdir()), ["engine.json", "networks", "v1-cpu"])
+        self.assertEqual(sorted(p.name for p in Path(".cache/engines/lc0").iterdir()), ["engine.json", "networks", "v1-cpu"])
         self.assertEqual(run(install_engine.main, "lc0", "--remove")[0], 0)
-        self.assertFalse(Path(".engines/lc0").exists())
+        self.assertFalse(Path(".cache/engines/lc0").exists())
         self.assertIsNone(install_engine.engine_command("lc0"))
 
     def test_leela_from_homebrew(self):
@@ -225,8 +225,8 @@ class Install(TempDirTest):
         self.assertEqual(len(installs), 2)
         for command in installs:
             self.assertIn("--no-cache-dir", command)
-            self.assertTrue(command[0].startswith(str(Path(".engines/maia3"))))
-        self.assertEqual(sorted(p.name for p in Path(".engines/maia3").iterdir()),
+            self.assertTrue(command[0].startswith(str(Path(".cache/engines/maia3"))))
+        self.assertEqual(sorted(p.name for p in Path(".cache/engines/maia3").iterdir()),
                          ["engine.json", "maia3-5m.pt", "python"])
 
     def test_maia3_for_a_graphics_card_is_an_option(self):
@@ -241,7 +241,7 @@ class Install(TempDirTest):
                 self.assertEqual(device, {"maia3": "cpu", "maia3:cpu": "cpu", "maia3:nvidia": "cuda"})
                 self.assertIn("python-nvidia", install_engine.engine_command("maia3:nvidia")[0])
                 self.assertEqual(run(install_engine.main, "maia3", "--remove", "--build", "nvidia")[0], 0)
-                self.assertFalse(Path(".engines/maia3/python-nvidia").exists())
+                self.assertFalse(Path(".cache/engines/maia3/python-nvidia").exists())
                 self.assertTrue(Path(install_engine.engine_command("maia3")[0]).exists())
 
     def test_maia3_for_a_card_that_will_not_do_leaves_nothing(self):
@@ -253,11 +253,11 @@ class Install(TempDirTest):
                 code, err, installs = self.install_maia3("--build", "nvidia", **how)
                 self.assertEqual((code, len(installs)), (1, pips))
                 self.assertIn(said, err)
-                self.assertFalse(Path(".engines/maia3/python-nvidia").exists())
+                self.assertFalse(Path(".cache/engines/maia3/python-nvidia").exists())
                 self.assertEqual(install_engine.installed("maia3"), before)
         code, err, _ = self.install_maia3("--build", "nvidia", "--net", "23m", works=False)
         self.assertEqual(code, 1, err)
-        self.assertFalse(Path(".engines/maia3/python-nvidia").exists())
+        self.assertFalse(Path(".cache/engines/maia3/python-nvidia").exists())
 
     def test_builds_and_networks_side_by_side(self):
         def programs(*kinds):
@@ -292,7 +292,7 @@ class Install(TempDirTest):
         have = install_engine.installed("lc0")
         self.assertEqual({b: i["tag"] for b, i in have["builds"].items()}, {"nvidia": "v2", "cpu": "v2"})
         self.assertEqual(list(have["nets"]), ["medium"])
-        self.assertEqual(sorted(p.name for p in Path(".engines/lc0").iterdir()),
+        self.assertEqual(sorted(p.name for p in Path(".cache/engines/lc0").iterdir()),
                          ["engine.json", "networks", "v2-cpu", "v2-nvidia"])
 
     def test_a_network_that_does_not_work_is_not_kept(self):
@@ -300,7 +300,7 @@ class Install(TempDirTest):
         before = install_engine.installed("lc0")
         self.assertEqual(self.install("lc0", "--net", "medium", runs=lambda exe: False)[0], 1)
         self.assertEqual(install_engine.installed("lc0"), before)
-        self.assertEqual(len(list(Path(".engines/lc0/networks").iterdir())), 1)
+        self.assertEqual(len(list(Path(".cache/engines/lc0/networks").iterdir())), 1)
 
     def test_removes_one_build_or_network(self):
         self.install("lc0")
@@ -311,25 +311,25 @@ class Install(TempDirTest):
         self.assertIn("removed lc0 (small)", self.install("lc0", "--remove", "--net", "small")[1])
         self.assertEqual(install_engine.resolve("lc0"), "lc0:cpu:medium")
         self.assertTrue(Path(install_engine.engine_command("lc0")[0]).exists())
-        self.assertEqual(sorted(p.name for p in Path(".engines/lc0").iterdir()), ["engine.json", "networks", "v1-cpu"])
-        self.assertEqual(len(list(Path(".engines/lc0/networks").iterdir())), 1)
+        self.assertEqual(sorted(p.name for p in Path(".cache/engines/lc0").iterdir()), ["engine.json", "networks", "v1-cpu"])
+        self.assertEqual(len(list(Path(".cache/engines/lc0/networks").iterdir())), 1)
 
     def test_an_engine_from_before_there_were_several(self):
         """engine.json had one build and one network, inside the build's folder."""
-        old = Path(".engines/lc0/v0-small")
+        old = Path(".cache/engines/lc0/v0-small")
         old.mkdir(parents=True)
         (old / "lc0.exe").write_text("x")
         (old / "net.pb.gz").write_text("x")
-        Path(".engines/lc0/engine.json").write_text(json.dumps(
+        Path(".cache/engines/lc0/engine.json").write_text(json.dumps(
             {"name": "Lc0", "tag": "v0", "asset": "lc0-v0-windows-cpu-dnnl.zip", "path": "v0-small/lc0.exe",
              "net": "small", "file": "v0-small/net.pb.gz", "installed": "2026-12-27"}))
         self.assertEqual(install_engine.resolve("lc0"), "lc0:cpu:small")
         self.assertTrue(Path(install_engine.engine_command("lc0")[0]).exists())
         self.assertEqual(self.install("lc0", "--build", "nvidia")[0], 0)
         self.assertEqual(self.install("lc0", "--build", "cpu")[0], 0)
-        self.assertEqual(sorted(p.name for p in Path(".engines/lc0").iterdir()),
+        self.assertEqual(sorted(p.name for p in Path(".cache/engines/lc0").iterdir()),
                          ["engine.json", "networks", "v1-cpu", "v1-nvidia"])
-        self.assertTrue(Path(".engines/lc0/networks/net.pb.gz").exists())
+        self.assertTrue(Path(".cache/engines/lc0/networks/net.pb.gz").exists())
         self.assertEqual(self.install("lc0", "--which", "--build", "cpu")[0], 0)
 
     def test_another_file_of_the_release_keeps_its_name(self):
@@ -353,9 +353,9 @@ class Install(TempDirTest):
         self.assertIn("--net    small (installed), medium (153 MB)", listed())
 
     def test_an_engine_in_a_linked_folder_can_be_removed(self):
-        elsewhere, link = Path("elsewhere").resolve(), Path(".engines/lc0").absolute()
+        elsewhere, link = Path("elsewhere").resolve(), Path(".cache/engines/lc0").absolute()
         elsewhere.mkdir()
-        link.parent.mkdir(exist_ok=True)
+        link.parent.mkdir(parents=True, exist_ok=True)
         if os.name == "nt":  # a junction, which needs no permissions
             subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(elsewhere)], check=True, capture_output=True)
         else:
@@ -388,9 +388,9 @@ class Install(TempDirTest):
         self.assertEqual([p.name for p in Path("tools").iterdir()], ["mine"])
 
     def test_what_a_failed_install_left_can_be_removed(self):
-        Path(".engines/maia3/python").mkdir(parents=True)
+        Path(".cache/engines/maia3/python").mkdir(parents=True)
         self.assertEqual(self.install("maia3", "--remove")[0], 0)
-        self.assertFalse(Path(".engines/maia3").exists())
+        self.assertFalse(Path(".cache/engines/maia3").exists())
         self.assertEqual(self.install("maia3", "--remove")[0], 1)
 
     def test_what_cannot_be_installed(self):
@@ -426,7 +426,7 @@ class Tables(TempDirTest):
         return run(install_syzygy.main, "--status")[1].strip()
 
     def test_missing_declined_installed_removed(self):
-        self.assertEqual(self.status(), f"missing: none in {Path('.engines/syzygy').resolve()}")
+        self.assertEqual(self.status(), f"missing: none in {Path('.cache/engines/syzygy').resolve()}")
         run(install_syzygy.main, "--decline")
         self.assertTrue(self.status().startswith("declined (on "), self.status())
         with mock.patch("install_syzygy.listing", return_value={"KQvK.rtbw": 4}), \
@@ -437,7 +437,7 @@ class Tables(TempDirTest):
             run(install_syzygy.main)
             self.assertEqual(got.call_count, 1)  # already there
         run(install_syzygy.main, "--remove")
-        self.assertEqual(self.status(), f"missing: none in {Path('.engines/syzygy').resolve()}")
+        self.assertEqual(self.status(), f"missing: none in {Path('.cache/engines/syzygy').resolve()}")
 
     def test_one_download_at_a_time_and_none_after_a_failure(self):
         # Lichess allows one request at a time, and asks clients that it refuses to wait.

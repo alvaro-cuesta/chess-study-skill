@@ -443,15 +443,15 @@ class SyncChesscom(TempDirTest):
         self.assertIn("1 new, 3 total", out)
         # The month before too: Chess.com can take a day to add a game to its archive.
         self.assertEqual(asked, ["2026/01", "2026/02"])
-        folder = Path("players/chesscom-me")
+        folder = Path("data/players/chesscom-me")
         self.assertEqual(len((folder / "games.jsonl").read_text().splitlines()), 3)
         self.assertEqual((folder / "games/2026-02.pgn").read_text().count("[Event"), 2)
 
 
 class Extract(TempDirTest):
     def test_a_game_in_two_histories_is_seen_from_the_users_side(self):
-        Path("knowledge").mkdir()
-        Path("knowledge/profile.json").write_text(json.dumps({"accounts": {"lichess": "Zoe"}}))
+        Path("data/knowledge").mkdir(parents=True)
+        Path("data/knowledge/profile.json").write_text(json.dumps({"accounts": {"lichess": "Zoe"}}))
         for player, color in (("Abe", "white"), ("Zoe", "black")):
             h = player_games.History("lichess", player)
             h.append({"id": "abcd1234", "game_id": "lichess-game-abcd1234", "site": "lichess", "color": color,
@@ -459,7 +459,7 @@ class Extract(TempDirTest):
                       "file": "games/2026-01.pgn"},
                      '[Event "x"]\n[Site "https://lichess.org/abcd1234"]\n\n1. e4 *')
         self.assertEqual(run(player_games.main, "extract", "abcd1234")[0], 0)
-        meta = json.loads(Path("games/lichess-game-abcd1234/meta.json").read_text())
+        meta = json.loads(Path("data/games/lichess-game-abcd1234/meta.json").read_text())
         self.assertEqual(meta["orientation"], "black")
 
     def test_a_lichess_game_that_a_player_left_says_so(self):
@@ -470,7 +470,7 @@ class Extract(TempDirTest):
                       "file": "games/2026-01.pgn"},
                      f'[Event "x"]\n[Site "https://lichess.org/{gid}"]\n[Termination "Time forfeit"]\n\n1. e4 1-0')
         self.assertEqual(run(player_games.main, "extract", "abcd1234", "efgh5678")[0], 0)
-        said = [Path(f"games/lichess-game-{gid}/source.pgn").read_text() for gid in ("abcd1234", "efgh5678")]
+        said = [Path(f"data/games/lichess-game-{gid}/source.pgn").read_text() for gid in ("abcd1234", "efgh5678")]
         self.assertIn('[Termination "Abandoned"]', said[0])
         self.assertIn('[Termination "Time forfeit"]', said[1])
 

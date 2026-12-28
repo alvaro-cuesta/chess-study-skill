@@ -62,7 +62,7 @@ class Settings(TempDirTest):
         self.assertEqual((s["analysis_workers"], s["analysis_threads"], s["single_threads"]), (7, 1, 7))
 
     def test_a_benchmark_counts_only_for_the_same_engine_and_cpu(self):
-        Path("knowledge").mkdir()
+        Path("data/knowledge").mkdir(parents=True)
         bench = {"engine_tag": "sf_1", "logical_cpus": 8, "analysis": {"workers": 3, "threads": 2},
                  "single": {"threads": 4, "hash_mb_per_second": 10}}
         for change, benchmarked in (({}, True), ({"engine_tag": "sf_0"}, False), ({"logical_cpus": 4}, False),
@@ -73,7 +73,7 @@ class Settings(TempDirTest):
                 self.assertEqual((s["benchmarked"], s["single_threads"]), (benchmarked, 4 if benchmarked else 7))
 
     def test_a_benchmark_of_one_engine_is_not_used_for_the_rest(self):
-        Path("knowledge").mkdir()
+        Path("data/knowledge").mkdir(parents=True)
         chesskit.MACHINE_FILE.write_text(json.dumps(
             {"engine_tag": "sf_1", "logical_cpus": 8, "analysis": {"workers": 3, "threads": 2},
              "single": {"threads": 4, "hash_mb_per_second": 10}}))
@@ -94,7 +94,7 @@ class Settings(TempDirTest):
                 for b, (one, ms) in measured.items()}}))
             return [chesskit.configured(name, None, net, many).split(":")[1] for many in (False, True)]
 
-        Path("knowledge").mkdir()
+        Path("data/knowledge").mkdir(parents=True)
         with mock.patch("install_engine.installed", return_value=have):
             self.assertEqual(chosen("lc0", "small", cpu=(300, 400), nvidia=(200, 600)), ["cpu", "cpu"])
             self.assertEqual(chosen("lc0", "small", cpu=(300, 400), nvidia=(900, 600)), ["nvidia", "cpu"])

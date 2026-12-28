@@ -11,7 +11,7 @@ click on the game page ("Request a computer analysis"). This tool does the rest:
      --open) so the user can request it;
   3. with --wait, polls until the analysis is ready (usually under a minute after
      the click);
-  4. re-downloads the analyzed game into games/<id>/source.pgn (with --into), so it
+  4. re-downloads the analyzed game into data/games/<id>/source.pgn (with --into), so it
      carries Lichess's [%eval] comments, and prints the per-side summary (accuracy, ACPL,
      inaccuracies, mistakes, blunders).
 
@@ -20,8 +20,8 @@ Lichess only if the user asks).
 
 Examples:
   lichess_analysis.py https://lichess.org/abcd1234                    # status only
-  lichess_analysis.py abcd1234 --open --wait --into games             # the usual way
-  lichess_analysis.py games/lichess-game-abcd1234 --open --wait --into games
+  lichess_analysis.py abcd1234 --open --wait --into data/games             # the usual way
+  lichess_analysis.py data/games/lichess-game-abcd1234 --open --wait --into data/games
 """
 
 from __future__ import annotations
@@ -62,14 +62,14 @@ def summary(d: dict) -> str:
 
 
 def user_side(d: dict) -> str | None:
-    """'white' / 'black' if the user (knowledge/profile.json) played this game."""
+    """'white' / 'black' if the user (data/knowledge/profile.json) played this game."""
     names = {c: ((d.get("players") or {}).get(c, {}).get("user") or {}).get("name", "")
              for c in ("white", "black")}
     return my_side(f'[White "{names["white"]}"]\n[Black "{names["black"]}"]')
 
 
 def game_id_from(raw: str) -> str:
-    """Accept anything fetch_game understands, plus a games/lichess-game-<id> folder."""
+    """Accept anything fetch_game understands, plus a data/games/lichess-game-<id> folder."""
     base = os.path.basename(raw.rstrip("/\\"))
     if base.startswith("lichess-game-"):
         return base[len("lichess-game-"):]
@@ -100,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__.split("\n", 1)[1].strip(),
     )
-    ap.add_argument("games", nargs="+", help="Lichess game URLs or ids, or games/lichess-game-<id> folders")
+    ap.add_argument("games", nargs="+", help="Lichess game URLs or ids, or data/games/lichess-game-<id> folders")
     ap.add_argument("--open", action="store_true", help="open unanalyzed games in the browser")
     ap.add_argument("--wait", type=int, nargs="?", const=600, default=0, metavar="SECONDS",
                     help="poll until analyzed (default 600 s when given without a value)")

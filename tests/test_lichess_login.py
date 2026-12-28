@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlsplit
 from helpers import TempDirTest, run
 import lichess_login
 
-TOKEN = Path(".secrets/lichess_token")
+TOKEN = Path(".cache/secrets/lichess_token")
 
 
 class FakeLichess(HTTPServer):
@@ -75,14 +75,14 @@ class Elsewhere(LoginTest):
 
     def test_the_pasted_address_gets_the_token_without_showing_it(self):
         q, out = self.start()
-        self.assertNotIn(json.loads(Path(".secrets/lichess_login.json").read_text())["verifier"], out)
+        self.assertNotIn(json.loads(Path(".cache/secrets/lichess_login.json").read_text())["verifier"], out)
         code, out, err = self.finish(q, code="good")
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(TOKEN.read_text(), "lio_new\n")
         self.assertNotIn("lio_new", out)
         path, form = self.lichess.asked[0]
         self.assertEqual((path, form["redirect_uri"], form["client_id"]), ("/api/token", q["redirect_uri"], q["client_id"]))
-        self.assertEqual(os.listdir(".secrets"), ["lichess_token"])  # nothing is left of the login
+        self.assertEqual(os.listdir(".cache/secrets"), ["lichess_token"])  # nothing is left of the login
 
     def test_no_permissions_unless_asked_for(self):
         self.assertNotIn("scope", self.start()[0])
@@ -113,7 +113,7 @@ class Elsewhere(LoginTest):
                 self.assertFalse(TOKEN.exists())
 
     def test_the_token_there_is_now_is_kept_unless_told_to_replace_it(self):
-        TOKEN.parent.mkdir()
+        TOKEN.parent.mkdir(parents=True)
         TOKEN.write_text("lio_mine")
         for args in ([], ["--no-wait"]):
             code, out, err = run(lichess_login.main, *args)

@@ -12,9 +12,9 @@ Prints a readable report to stdout. Optionally writes an annotated PGN
 and existing comments kept) and a JSON file with every number.
 
 Examples:
-  analyze_game.py games/<id>/source.pgn --engine stockfish
-  analyze_game.py games/<id>/source.pgn --engine stockfish --side me --depth 20 \\
-      -o games/<id>/engine/annotated.pgn --json games/<id>/engine/analysis.json
+  analyze_game.py data/games/<id>/source.pgn --engine stockfish
+  analyze_game.py data/games/<id>/source.pgn --engine stockfish --side me --depth 20 \\
+      -o data/games/<id>/engine/annotated.pgn --json data/games/<id>/engine/analysis.json
   analyze_game.py game.pgn --engine stockfish --all   # list every move, not only flagged ones
   analyze_game.py game.pgn --engine stockfish --side me --verify   # re-search flagged moves deeper
 
@@ -424,7 +424,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="parallel engines (default: chosen for this computer)")
     ap.add_argument("--threads", type=int, help="threads per engine (default: chosen for this computer)")
     ap.add_argument("--side", choices=["white", "black", "me", "both"], default="both",
-                    help="only list this side's moves ('me' = the account in knowledge/profile.json)")
+                    help="only list this side's moves ('me' = the account in data/knowledge/profile.json)")
     ap.add_argument("--all", action="store_true", help="list every move, not only flagged ones")
     ap.add_argument("--verify", action="store_true",
                     help="re-search the positions around flagged moves deeper with all threads, "

@@ -21,7 +21,7 @@ sets goes back to its default when the tool is done.
 Examples:
   engine_server.py start game1 --engine stockfish   # threads and hash chosen for this computer
   engine_server.py start game1 --engine stockfish --hash 512 --idle 1200
-  eval_position.py games/<id>/source.pgn --at 16w --server game1
+  eval_position.py data/games/<id>/source.pgn --at 16w --server game1
   engine_server.py start leela --engine lc0 --build nvidia
   engine_server.py list
   engine_server.py clear game1                  # empty its hash
@@ -40,7 +40,7 @@ Notes:
   eviction): use --movetime with it, not --depth. Reported depth isn't comparable between
   one thread and many, or a cold and a warm hash; compare nodes too.
 - Stop it when done. If a tool says it isn't running (it stopped itself), start it again.
-- By default it gets enough hash for 5 s searches. State and logs: .engines/servers/.
+- By default it gets enough hash for 5 s searches. State and logs: .cache/engines/servers/.
 """
 
 from __future__ import annotations
@@ -60,8 +60,9 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import ENGINES  # noqa: E402
 
-SERVERS = Path(".engines") / "servers"
+SERVERS = ENGINES / "servers"
 DEFAULT_IDLE = 600
 # Commands from tools that would wipe the hash or change the engine's fixed setup.
 BLOCKED_OPTIONS = ("hash", "threads", "clear hash", "syzygypath")

@@ -13,7 +13,7 @@ Examples:
   fetch_game.py abcd1234 12345678901          # bare ids: alnum -> Lichess, digits -> Chess.com
   fetch_game.py lichess:abcd1234 chesscom:daily:123456789
   fetch_game.py URL1 URL2 --out games.pgn
-  fetch_game.py URL --into games        # -> games/<id>/source.pgn + meta.json, prints the folder
+  fetch_game.py URL --into data/games        # -> data/games/<id>/source.pgn + meta.json, prints the folder
 
 Canonical ids (used as folder names with --into):
   lichess-game-<id>                     lichess-study-<study>[-<chapter>]
@@ -35,7 +35,7 @@ Notes:
   Opening tag. A study export includes every chapter, with comments and variations.
 - Unlisted and private studies need a Lichess token with the study:read scope: either
   lichess_login.py --private-studies, or one that the user creates, in $LICHESS_TOKEN or
-  .secrets/lichess_token. Public ones don't need any.
+  .cache/secrets/lichess_token. Public ones don't need any.
 - Chess.com has no public "game by id" endpoint: the script reads the players and date from
   the site, then finds the PGN in either player's monthly archive. That needs at least one
   player's account to still be open, and the game to be finished.
@@ -61,6 +61,9 @@ import urllib.parse
 import urllib.request
 import uuid
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import PROFILE, TOKEN  # noqa: E402
+
 # Note: chess.com 403s user agents mentioning "python-urllib".
 USER_AGENT = "chess-study-skill/0.1"
 TIMEOUT = 30
@@ -82,12 +85,12 @@ def dropped(url: str, e: Exception) -> str:
 # --------------------------------------------------------------------------- HTTP
 
 def lichess_token() -> str | None:
-    """Lichess API token from $LICHESS_TOKEN or .secrets/lichess_token, if any."""
+    """Lichess API token from $LICHESS_TOKEN or .cache/secrets/lichess_token, if any."""
     tok = os.environ.get("LICHESS_TOKEN")
     if tok:
         return tok.strip()
     try:
-        with open(os.path.join(".secrets", "lichess_token"), encoding="utf-8") as f:
+        with open(TOKEN, encoding="utf-8") as f:
             return f.read().strip() or None
     except OSError:
         return None
@@ -175,7 +178,7 @@ def http_get(url: str, accept: str | None = None, retries: int = 2,
                 continue
             if e.code == 401:
                 raise FetchError(f"authorization required (401): {url}; set a Lichess token "
-                                 "in $LICHESS_TOKEN or .secrets/lichess_token") from None
+                                 "in $LICHESS_TOKEN or .cache/secrets/lichess_token") from None
             if e.code == 404:
                 raise FetchError(f"not found (404): {url}") from None
             if proxy_denied(e):
@@ -338,7 +341,7 @@ def fetch_lichess_study(study_id: str, chapter_id: str | None, opts) -> str:
                 pass
         raise FetchError(f"{e}; if it is an unlisted or private study, it needs a Lichess token with "
                          "the study:read scope: from lichess_login.py --private-studies, or created by the user, in "
-                         "$LICHESS_TOKEN or .secrets/lichess_token") from None
+                         "$LICHESS_TOKEN or .cache/secrets/lichess_token") from None
 
 
 # --------------------------------------------------------------------------- Chess.com
@@ -449,7 +452,7 @@ def orientation_hint(raw: str) -> str | None:
 def my_side(pgn: str) -> str | None:
     """'white' / 'black' if exactly one player is one of the user's accounts."""
     try:
-        with open(os.path.join("knowledge", "profile.json"), encoding="utf-8") as f:
+        with open(PROFILE, encoding="utf-8") as f:
             names = {n.lower() for n in (json.load(f).get("accounts") or {}).values() if n}
     except (OSError, ValueError):
         return None
@@ -467,7 +470,7 @@ def save_into(root: str, cid: str, pgn: str, raw: str, url: str,
     """Write <root>/<cid>/source.pgn and meta.json.
 
     Board orientation, in order: the caller's, a /black link, the user's side in the
-    game (from knowledge/profile.json). render_board.py uses it.
+    game (from data/knowledge/profile.json). render_board.py uses it.
     """
     folder = os.path.join(root, cid)
     os.makedirs(folder, exist_ok=True)

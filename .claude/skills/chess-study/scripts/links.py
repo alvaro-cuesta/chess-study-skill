@@ -16,7 +16,7 @@ Prints:
             the same for each --alt.
 
 Examples:
-  links.py games/lichess-game-abcd1234/source.pgn --at 36b
+  links.py data/games/lichess-game-abcd1234/source.pgn --at 36b
   links.py game.pgn --at 15w --line "Qh5 g6"      # line link, and board link after the line
   links.py game.pgn --at 15w --line "Qh5 g6" --open start   # line link opens before Qh5
   links.py game.pgn --at 15w --line "Qh5 g6 Qxe5+" --open 2  # opens after g6

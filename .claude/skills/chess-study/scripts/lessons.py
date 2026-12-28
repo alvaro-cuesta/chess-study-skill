@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep knowledge/lessons.md consistent: add games to lessons, add lessons, recount.
+"""Keep data/knowledge/lessons.md consistent: add games to lessons, add lessons, recount.
 
 lessons.md holds one section per lesson (a rule for the board), each with a summary line
 (missed and applied counts, first and last dates, the gap between misses) and a table
@@ -17,9 +17,9 @@ hand means recounting by hand; this tool fills in the row from the game and reco
 
 Examples:
   lessons.py list
-  lessons.py add --lesson "List your captures" --game games/lichess-game-abcd1234 --at 16w \\
+  lessons.py add --lesson "List your captures" --game data/games/lichess-game-abcd1234 --at 16w \\
       --missed --what "After 15. Bg5 Qd6, 16. Bxd8 Qxd8 wins the exchange (+3.67)."
-  lessons.py add --lesson knight --game games/lichess-game-abc12345 --at 20b --applied \\
+  lessons.py add --lesson knight --game data/games/lichess-game-abc12345 --at 20b --applied \\
       --what "Saw that ...Nd4 would fork c2 and e2, and covered c2 first."
   lessons.py new --title "Castle where your rooks join your plan" \\
       --rule "Before castling, ask which files your pawn breaks need..." --training "pin,fork"
@@ -44,10 +44,11 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chesskit import ChessError, find_node, load_game, move_label, opening_name, user_color  # noqa: E402
 from links import analysis_link, game_link, game_meta  # noqa: E402
+from paths import GAMES, KNOWLEDGE  # noqa: E402
 
 import chess  # noqa: E402
 
-LESSONS = Path("knowledge") / "lessons.md"
+LESSONS = KNOWLEDGE / "lessons.md"
 HEADER = "| Date | | Game | Move | Clock | What happened | Links |"
 SEPARATOR = "|---|---|---|---|---|---|---|"
 NOT_LEARNED = "Not learned yet"
@@ -206,7 +207,7 @@ def recount(pre, sections) -> list[str]:
     for les in lessons:
         rows = les.rows()
         for r in rows:
-            folder = Path("games") / (row_game(r) or "")
+            folder = GAMES / (row_game(r) or "")
             if row_game(r) and (folder / "source.pgn").exists():
                 r[2] = game_cell(load_game(str(folder / "source.pgn")), folder)
         games = [g for r in rows if (g := row_game(r))]
@@ -365,14 +366,14 @@ def new_section(title: str, rule: str, training: list[str]) -> list[str]:
 # --------------------------------------------------------------------------- main
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Keep knowledge/lessons.md consistent.",
+    ap = argparse.ArgumentParser(description="Keep data/knowledge/lessons.md consistent.",
                                  formatter_class=argparse.RawDescriptionHelpFormatter,
                                  epilog=__doc__.split("\n", 1)[1].strip())
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list", help="the lessons and their counts")
     a = sub.add_parser("add", help="add a game under a lesson")
     a.add_argument("--lesson", required=True, help="title, anchor, or a unique part of the title")
-    a.add_argument("--game", required=True, help="the game's folder, e.g. games/lichess-game-abcd1234")
+    a.add_argument("--game", required=True, help="the game's folder, e.g. data/games/lichess-game-abcd1234")
     a.add_argument("--at", required=True, help="the move, e.g. 16w or 22b")
     r = a.add_mutually_exclusive_group(required=True)
     r.add_argument("--missed", action="store_true")
@@ -392,7 +393,7 @@ def main(argv: list[str] | None = None) -> int:
         lessons = lessons_of(sections)
         if not lessons and opts.cmd != "new":
             raise ChessError(f"no lessons in {LESSONS}: add the first with `lessons.py new` "
-                             "(from the folder that has games/ and knowledge/)")
+                             "(from the folder that has data/)")
         if opts.cmd == "list":
             for les in lessons:
                 c = les.counts()

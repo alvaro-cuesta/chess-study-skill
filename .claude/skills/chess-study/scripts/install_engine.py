@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Download a chess engine into a local folder (no system-wide install).
 
-Each goes into .engines/<name>/, is checked by having it play a move, and is recorded in
-.engines/<name>/engine.json, where the engine tools find it. Standard library only.
+Each goes into .cache/engines/<name>/, is checked by having it play a move, and is recorded in
+.cache/engines/<name>/engine.json, where the engine tools find it. Standard library only.
 
 Say which one: there is no default, here or in the tools that use them (--engine NAME). Choose
 by what you want to know. These strengths are what their authors or users say of them, not
@@ -56,7 +56,7 @@ Builds and networks (--build, --net):
 Notes:
 - **Ask the user before installing one, with its size**, which --list shows.
 - Without --build or --net, it updates the builds that are installed, and keeps the networks.
-- Nothing is installed outside .engines/, which is gitignored, and --remove deletes it. Old
+- Nothing is installed outside .cache/engines/, which is gitignored, and --remove deletes it. Old
   versions are removed once the new one works. They run with the user's permissions, like any
   program: they come from their authors' own pages, and are checked against a checksum where
   there is one.
@@ -94,8 +94,9 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fetch_game import (DROPPED, USER_AGENT, FetchError, _urlopen, blocked_hint, dropped,  # noqa: E402
                         http_get_json)
+from paths import ENGINES as ENGINES_DIR  # noqa: E402
 
-ROOT = Path(".engines")
+ROOT = ENGINES_DIR
 NETWORKS = "networks"  # the folder for them, inside the engine's
 
 _LC0_NETS = "https://storage.lczero.org/files/networks-contrib"
@@ -674,7 +675,7 @@ def print_list() -> None:
             info = installed_info(name) or {}
             state = f"installed ({info.get('tag')})"
         elif engine_command(name):
-            state = "installed (outside .engines/)"
+            state = "installed (outside .cache/engines/)"
         elif available(name):
             state = f"{e['mb']} MB" + (f", {e['disk']} on disk" if "disk" in e else "")
         else:  # one with a `path` can still be installed another way
@@ -705,7 +706,7 @@ def main(argv: list[str] | None = None) -> int:
         epilog=__doc__.split("\n", 1)[1].strip(),
     )
     ap.add_argument("engine", nargs="?", choices=ENGINES, help="which one")
-    ap.add_argument("--dest", type=Path, help="install in this folder instead, of its own (default: .engines/<engine>, where the tools look)")
+    ap.add_argument("--dest", type=Path, help="install in this folder instead, of its own (default: .cache/engines/<engine>, where the tools look)")
     ap.add_argument("--tag", help="release tag, e.g. sf_19 (default: latest)")
     ap.add_argument("--net", help="which network: small, medium, large or elite for lc0; 5m, 23m or 79m for maia3")
     ap.add_argument("--build", metavar="BUILD",

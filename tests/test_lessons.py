@@ -21,8 +21,8 @@ PGN = """[Event "rated rapid game"]
 class Lessons(TempDirTest):
     def setUp(self):
         super().setUp()
-        Path("knowledge").mkdir()
-        Path("knowledge/profile.json").write_text(json.dumps({"accounts": {"lichess": "Me"}}))
+        Path("data/knowledge").mkdir(parents=True)
+        Path("data/knowledge/profile.json").write_text(json.dumps({"accounts": {"lichess": "Me"}}))
 
     def ok(self, *args):
         code, out, err = run(lessons.main, *args)
@@ -33,17 +33,17 @@ class Lessons(TempDirTest):
         return self.ok("new", "--title", title, "--rule", "Ask first.", "--training", "pin")
 
     def game(self, gid="abcd1234", date="2026.01.10"):
-        folder = Path("games") / f"lichess-game-{gid}"
+        folder = Path("data/games") / f"lichess-game-{gid}"
         folder.mkdir(parents=True)
         (folder / "source.pgn").write_text(PGN.format(id=gid, date=date))
         return folder
 
     def text(self):
-        return Path("knowledge/lessons.md").read_text(encoding="utf-8")
+        return Path("data/knowledge/lessons.md").read_text(encoding="utf-8")
 
     def test_the_first_lesson_creates_the_file(self):
-        Path("knowledge/profile.json").unlink()
-        Path("knowledge").rmdir()
+        Path("data/knowledge/profile.json").unlink()
+        Path("data/knowledge").rmdir()
         self.new("Look first")
         self.assertTrue(self.text().startswith("# Lessons\n\n"))
         self.assertIn("Look first", self.ok("list"))
@@ -54,7 +54,7 @@ class Lessons(TempDirTest):
             code, _, err = run(lessons.main, *args)
             self.assertEqual(code, 1)
             self.assertIn("lessons.py new", err)
-        self.assertFalse(Path("knowledge/lessons.md").exists())
+        self.assertFalse(Path("data/knowledge/lessons.md").exists())
 
     def test_line_breaks_and_bars_do_not_break_the_table(self):
         self.new("Look first")
@@ -81,7 +81,7 @@ class Lessons(TempDirTest):
 
     def test_the_table_with_its_old_spelling_is_renamed_not_repeated(self):
         self.new("Look first")
-        path = Path("knowledge/lessons.md")
+        path = Path("data/knowledge/lessons.md")
         path.write_text(self.text().replace("## Not learned yet", "## Not learnt yet"), encoding="utf-8")
         self.ok("recount")
         self.assertEqual(self.text().count("## Not learned yet"), 1)
