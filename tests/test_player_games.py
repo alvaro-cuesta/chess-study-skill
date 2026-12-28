@@ -42,7 +42,8 @@ class FakeLichess:
             return
         q = dict(player_games.urllib.parse.parse_qsl(player_games.urllib.parse.urlparse(url).query))
         ongoing = q.get("finished") == "false"
-        for g in sorted(self.games.values(), key=lambda g: g["createdAt"]):
+        games = sorted(self.games.values(), key=lambda g: g["createdAt"], reverse=q.get("sort") != "dateAsc")
+        for g in games[:int(q.get("max", len(games)))]:
             if ((g["status"] == "started") == ongoing and g["createdAt"] >= int(q.get("since", 0))
                     and q.get("perfType", g["speed"]) == g["speed"]):
                 yield g
@@ -91,6 +92,88 @@ class SyncLichess(TempDirTest):
         self.site.asked.clear()
         self.sync()
         self.assertFalse(any("perfType" in url for url, _ in self.site.asked))
+
+
+class Latest(TempDirTest):
+    """Only the latest games now, and the rest with a normal sync."""
+
+    def setUp(self):
+        super().setUp()
+        self.site = FakeLichess()
+        for n in range(1, 7):
+            self.site.play(f"g{n}", n * 86_400_000)
+        p = mock.patch("player_games.stream_ndjson", self.site.stream)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def sync(self, *args):
+        return run(player_games.main, "sync", "lichess:Me", *args)
+
+    def ids(self):
+        return sorted(player_games.History("lichess", "Me").records)
+
+    def test_the_latest_first_and_then_the_rest(self):
+        _, out, _ = self.sync("--latest", "2")
+        self.assertEqual(self.ids(), ["g5", "g6"])
+        self.assertIn("games before 1970-01-06 may be missing", out)
+        self.assertIn("before 1970-01-06", run(player_games.main, "list", "lichess:Me")[2])
+        _, out, _ = self.sync()
+        self.assertEqual(self.ids(), ["g1", "g2", "g3", "g4", "g5", "g6"])
+        self.assertIn("4 new, 6 total", out)
+        self.assertNotIn("missing", out)
+        self.assertNotIn("complete", run(player_games.main, "list", "lichess:Me")[2])
+        pgns = "".join(p.read_text() for p in Path("data/players/lichess-me/games").iterdir())
+        self.assertEqual(pgns.count("[Event"), 6)
+
+    def test_when_the_latest_are_all_there_are(self):
+        self.assertNotIn("missing", self.sync("--latest", "10")[1])
+
+    def test_a_gap_after_a_whole_download(self):
+        self.sync()
+        self.site.play("g7", 7 * 86_400_000)
+        self.assertNotIn("missing", self.sync("--latest", "2")[1])
+        for n in (8, 9):
+            self.site.play(f"g{n}", n * 86_400_000)
+        self.site.play("ga", 10 * 86_400_000)
+        self.assertIn("missing", self.sync("--latest", "2")[1])
+        self.assertIn("1 new, 10 total", self.sync()[1])
+
+    def test_a_first_download_that_was_stopped_says_so(self):
+        def cut(url, token, body=None):
+            for n, g in enumerate(self.site.stream(url, token, body)):
+                if n == 3:
+                    raise FetchError("connection lost")
+                yield g
+
+        with mock.patch("player_games.stream_ndjson", cut):
+            self.assertEqual(self.sync()[0], 1)
+        self.assertIn("the newest games may be missing", run(player_games.main, "list", "lichess:Me")[2])
+        h = player_games.History("lichess", "Me")
+        h.save_state(last_created_ms=3 * 86_400_000)  # as it saves every 100 games
+        self.assertEqual(h.missing(), "the games after 1970-01-04 may be missing")
+        self.sync("--latest", "1")
+        self.assertEqual(player_games.History("lichess", "Me").missing(),
+                         "the games between 1970-01-04 and 1970-01-07 may be missing")
+        self.sync()
+        self.assertEqual(len(self.ids()), 6)
+
+    def test_reading_while_a_sync_writes(self):
+        self.sync("--latest", "2")
+        with open("data/players/lichess-me/games.jsonl", "a") as f:
+            f.write('{"id": "g1", "da')
+        self.assertEqual(self.ids(), ["g5", "g6"])
+
+    def test_one_sync_at_a_time(self):
+        with player_games.History("lichess", "Me").only_writer():
+            code, _, err = self.sync()
+        self.assertEqual(code, 1)
+        self.assertIn("another sync of lichess:Me is running", err)
+        self.assertEqual(self.sync()[0], 0)
+        self.assertFalse(Path("data/players/lichess-me/sync.lock").exists())
+
+    def test_what_is_refused(self):
+        for args in (("--latest", "0"), ("--latest", "5", "--since", "2026-01-01")):
+            self.assertEqual(self.sync(*args)[0], 2)
 
 
 def record(gid, date, result="win", color="white", **kw):
@@ -446,6 +529,18 @@ class SyncChesscom(TempDirTest):
         folder = Path("data/players/chesscom-me")
         self.assertEqual(len((folder / "games.jsonl").read_text().splitlines()), 3)
         self.assertEqual((folder / "games/2026-02.pgn").read_text().count("[Event"), 2)
+
+        # Only the latest, in another folder: whole months from the newest, and then the rest.
+        months = {"2025/12": [4], **months}
+        Path("other").mkdir()
+        with mock.patch("player_games.http_get_json", api), \
+                mock.patch("player_games.player_dir", lambda *a: "other"):
+            _, out, _ = run(player_games.main, "sync", "chesscom:Me", "--latest", "1")
+            self.assertIn("2 new, 2 total", out)
+            self.assertIn("may be missing", out)
+            _, out, _ = run(player_games.main, "sync", "chesscom:Me")
+        self.assertIn("2 new, 4 total", out)
+        self.assertNotIn("missing", out)
 
 
 class Extract(TempDirTest):

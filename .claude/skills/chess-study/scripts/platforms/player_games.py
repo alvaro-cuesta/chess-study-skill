@@ -14,9 +14,14 @@ games (winning chances and endgames); without it, stats leaves those out and say
 
 Subcommands (each has its own --help):
   sync     download new games: everything the first time (--since to limit), then only
-           what's new, including older games that have ended since. Lichess games come with clocks, evals (where analyzed), opening and
+           what's new, including older games that have ended since. It downloads the oldest games
+           first. When the whole history would take too long for what the user wants now,
+           --latest N gets only the last N, in seconds, and a normal sync adds the rest later. That
+           one can run in the background: the other subcommands work meanwhile with what has
+           arrived, and say what is missing. Wait for it only if the question needs every game.
+           Lichess games come with clocks (since 2017), evals (where analyzed), opening and
            accuracy. A Lichess token makes it faster, especially for the user's own games
-           (about a minute for 5,500). Re-sync before stats if the last sync is old.
+           (about a minute for 5,500). Without one, it was about 24 games per second. Re-sync before stats if the last sync is old.
   stats    score overall and by color, per speed with the rating trend, openings by family
            per color with the winning chances after move 10, types of endgame with what the
            player entered them with and scored, how wins and losses ended, how often the
@@ -30,6 +35,7 @@ Subcommands (each has its own --help):
   list     matching games, newest first, with links and study ids
   extract  copy games from the history into data/games/<id>/, without a download, oriented to
            that player's side (the user's, if they played it). To study a game, extract it, then analyze it there.
+           For Lichess's best moves too, fetch it with fetch_game.py --into instead.
 
 Players are lichess:<name>, chesscom:<name>, a profile URL, or --me (the user's
 own accounts from data/knowledge/profile.json).
@@ -37,6 +43,7 @@ own accounts from data/knowledge/profile.json).
 Examples:
   player_games.py sync --me
   player_games.py sync lichess:DrNykterstein --since 2026-01-01
+  player_games.py sync --me --latest 100                              # now; the rest with another sync
   player_games.py stats --me --speed blitz,rapid --since 2026-06-01
   player_games.py stats chesscom:hikaru --last 200
   player_games.py moves --me --last 1                                 # see what the rows look like
@@ -109,6 +116,7 @@ Asking the rows a question:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import importlib.util
 import io
@@ -297,11 +305,57 @@ class History:
         self.state = load_json(self.state_path, {"site": site, "username": username})
         self.records: dict[str, dict] = {}
         if os.path.exists(self.index_path):
-            with open(self.index_path, encoding="utf-8") as f:
+            with open(self.index_path, encoding="utf-8", errors="replace") as f:
                 for line in f:
-                    if line.strip():
+                    try:
                         r = json.loads(line)
-                        self.records[r["id"]] = r
+                    except ValueError:  # blank, or cut short: a sync is writing it, or was stopped
+                        continue
+                    self.records[r["id"]] = r
+
+    def missing(self) -> str | None:
+        """What isn't here yet, if the whole history has never been downloaded. "partial" in the
+        state is the date from which every game is here (--latest), or "" if there is none."""
+        since = self.state.get("partial")
+        if since is None:
+            return None
+        # How far a whole download has got: it goes from the oldest game to the newest.
+        ms, month = self.state.get("last_created_ms"), self.state.get("last_month")
+        done = iso(ms / 1000)[:10] if ms else month
+        if done and since:
+            return f"the games between {done} and {since[:10]} may be missing"
+        return f"the games before {since[:10]} may be missing" if since else \
+            f"the games after {done} may be missing" if done else "the newest games may be missing"
+
+    def got_latest(self, rows: list[dict], known: set[str], everything: bool) -> None:
+        """Note what is missing after downloading only the latest games, `rows`."""
+        if everything:
+            self.state.pop("partial", None)
+        elif not known & {r["id"] for r in rows} or self.state.get("partial") == "":
+            self.state["partial"] = min(r["date"] for r in rows)
+
+    @contextlib.contextmanager
+    def only_writer(self):
+        """Two syncs at once would save games twice. The system drops the lock if this one dies."""
+        os.makedirs(self.dir, exist_ok=True)
+        path = os.path.join(self.dir, "sync.lock")
+        with open(path, "w") as f:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                raise FetchError(f"another sync of {self.site}:{self.username} is running. What it has "
+                                 "downloaded can be used already") from None
+            try:
+                yield
+            finally:
+                f.close()  # Windows doesn't remove an open file
+                with contextlib.suppress(OSError):
+                    os.remove(path)
 
     def append(self, rec: dict, pgn: str | None) -> None:
         """Add a game: its PGN to the month file, its record to the index."""
@@ -319,8 +373,7 @@ class History:
         """Rewrite the index sorted by date, one line per game."""
         rows = sorted(self.records.values(), key=lambda r: r["date"])
         with open(self.index_path, "w", encoding="utf-8", newline="\n") as f:
-            for r in rows:
-                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+            f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
 
     def save_state(self, **kw) -> None:
         self.state.update(kw, games=len(self.records),
@@ -362,7 +415,7 @@ def stream_ndjson(url: str, token: str | None, body: str | None = None):
 IDS_PER_REQUEST = 300  # Lichess's limit
 
 
-def sync_lichess(h: History, since: dt.datetime | None) -> int:
+def sync_lichess(h: History, since: dt.datetime | None, latest: int | None = None) -> int:
     """Lichess gives finished games by the date they *started*, so asking for what started
     after the last one we have misses any game that was still being played then (mostly
     correspondence). Those are remembered in the state ("ongoing") and asked for by id."""
@@ -383,6 +436,15 @@ def sync_lichess(h: History, since: dt.datetime | None) -> int:
         if new % 100 == 0:
             print(f"\r  {new} new games ({time.time() - t0:.0f}s)", end="", file=sys.stderr)
 
+    if latest:
+        known = set(h.records)
+        got = []
+        for g in stream_ndjson(f"{user}?{urllib.parse.urlencode({**fields, 'max': latest})}", token):
+            add(g)
+            got.append(h.records[g["id"]])
+        h.got_latest(got, known, everything=len(got) < latest)
+        return new  # last_created_ms stays as it was, so the next sync gets everything else
+
     if last_ms and "ongoing" not in h.state and h.records:
         # Synced before ongoing games were remembered: look for the ones missed, once.
         oldest = min(dt.datetime.fromisoformat(r["date"]) for r in h.records.values())
@@ -393,6 +455,8 @@ def sync_lichess(h: History, since: dt.datetime | None) -> int:
     # Before the finished games, so that one ending meanwhile is in one list or the other.
     before = set(h.state.get("ongoing") or [])
     now = {g["id"] for g in stream_ndjson(f"{user}?ongoing=true&finished=false&moves=false", token)}
+    if not last_ms:
+        h.state.setdefault("partial", "")
     h.save_state(ongoing=sorted(before | now))
 
     start = last_ms + 1 if last_ms else (int(since.timestamp() * 1000) if since else None)
@@ -402,6 +466,7 @@ def sync_lichess(h: History, since: dt.datetime | None) -> int:
         newest = max(newest, g["createdAt"])
         if n % 100 == 0:
             h.save_state(last_created_ms=newest)  # resume from here if interrupted
+    h.state.pop("partial", None)
     h.save_state(last_created_ms=newest or None)
 
     ended = sorted(before - now - set(h.records))
@@ -415,12 +480,16 @@ def sync_lichess(h: History, since: dt.datetime | None) -> int:
     return new
 
 
-def sync_chesscom(h: History, since: dt.datetime | None) -> int:
+def sync_chesscom(h: History, since: dt.datetime | None, latest: int | None = None) -> int:
     base = f"https://api.chess.com/pub/player/{urllib.parse.quote(h.username.lower())}/games"
     archives = http_get_json(f"{base}/archives").get("archives", [])
     months = [a.rstrip("/").split("/")[-2] + "-" + a.rstrip("/").split("/")[-1] for a in archives]
     last = h.state.get("last_month")
-    if last:
+    known = set(h.records)
+    got: list[dict] = []
+    if latest:
+        months.reverse()  # whole months, the newest first, until there are enough games
+    elif last:
         # Refetch the last month, which may have grown, and the one before: Chess.com can take a
         # day to add a game to its archive, and by then a new month may have started.
         oldest = min((r["file"][len("games/"):-len(".pgn")] for r in h.records.values()), default=last)
@@ -428,6 +497,8 @@ def sync_chesscom(h: History, since: dt.datetime | None) -> int:
         months = [m for m in months if m >= last or m == before >= oldest]
     elif since:
         months = [m for m in months if m >= since.strftime("%Y-%m")]
+    if not latest and not last:
+        h.state.setdefault("partial", "")
     new = 0
     for m in months:
         y, mo = m.split("-")
@@ -447,8 +518,14 @@ def sync_chesscom(h: History, since: dt.datetime | None) -> int:
             if rec["id"] not in h.records:
                 new += 1
             h.append(rec, None)
-        h.save_state(last_month=m)
+            got.append(rec)
+        if not latest:
+            h.save_state(last_month=m)
         print(f"  {m}: {len(games)} games", file=sys.stderr)
+        if latest and len(got) >= latest:
+            h.got_latest(got, known, everything=m == months[-1])
+            return new
+    h.state.pop("partial", None)
     return new
 
 
@@ -681,6 +758,13 @@ def day(text: str) -> str:
         return dt.datetime.strptime(text, "%Y-%m-%d").date().isoformat()
     except ValueError:
         raise argparse.ArgumentTypeError(f"{text!r} is not a date (YYYY-MM-DD)") from None
+
+
+def count(text: str) -> int:
+    n = int(text)
+    if n < 1:
+        raise argparse.ArgumentTypeError("at least 1")
+    return n
 
 
 def add_filters(ap: argparse.ArgumentParser) -> None:
@@ -926,6 +1010,9 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("sync", help="download new games")
     players_args(p)
     p.add_argument("--since", type=day, help="first sync only: start from this date (YYYY-MM-DD); default: everything")
+    p.add_argument("--latest", type=count, metavar="N",
+                   help="only the last N games (on Chess.com, whole months until there are N); "
+                        "a later sync without it gets the rest")
     p = sub.add_parser("stats", help="summarize the history")
     players_args(p)
     add_filters(p)
@@ -946,6 +1033,9 @@ def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")  # before parsing: --help prints there too
     o = ap.parse_args(argv)
 
+    if o.cmd == "sync" and o.since and o.latest:
+        ap.error("--since and --latest can't be used together")
+
     try:
         if o.cmd == "extract":
             return extract(o.ids, PLAYERS_DIR, o.into)
@@ -958,16 +1048,21 @@ def main(argv: list[str] | None = None) -> int:
             h = History(site, name)
             who = f"{site}:{name}"
             if o.cmd == "sync":
-                before = len(h.records)
-                print(f"{who}: syncing (have {before} games)...", file=sys.stderr)
-                new = sync_lichess(h, since) if site == "lichess" else sync_chesscom(h, since)
-                h.compact()
-                h.save_state()
-                print(f"{who}: {new} new, {len(h.records)} total in {h.dir}")
+                with h.only_writer():
+                    h = History(site, name)  # as the last writer left it
+                    print(f"{who}: syncing (have {len(h.records)} games)...", file=sys.stderr)
+                    new = (sync_lichess if site == "lichess" else sync_chesscom)(h, since, o.latest)
+                    h.compact()
+                    h.save_state()
+                print(f"{who}: {new} new, {len(h.records)} total in {h.dir}"
+                      + (f"; {h.missing()}: sync without --latest gets them" if h.missing() else ""))
                 continue
             if not h.records:
                 print(f"{who}: no history yet; run: player_games.py sync {site}:{name}", file=sys.stderr)
                 continue
+            if h.missing():
+                print(f"note: {who} isn't complete: {h.missing()}. A sync gets them, unless one is running already",
+                      file=sys.stderr)
             rows = apply_filters(list(h.records.values()), o)
             if o.cmd == "stats":
                 stats(rows, who, o.top, look_inside_all(h.dir, rows))
