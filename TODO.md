@@ -17,7 +17,6 @@
     - The coach has to keep the real position with a tool, not in its head, and not show it by accident: no diagrams, and links to the board only at the end
     - The live board can hide the next moves, but not the pieces. Would that help, or is the chat enough?
 - The engines (`install_engine.py`):
-  - Maybe show, for every move of a game, how many players at my rating would play it and how many would find the better move (Maia-3). It would tell slips from things I still have to learn. The coach can already ask about one position at a time (`eval_position.py`), and on 8 of my missed moves that worked (2026-12-27). Is that enough, or is the whole game worth it?
   - Is Leela worth keeping? In a small trial it often chose another move than Stockfish, almost as good (`DEVELOPING.md`). Does that help to explain a quiet position, or is it only different? Also try its NVIDIA build (`--build`), which may choose differently because it sees more
 - Local game databases, as another tool for the coach where the files stay (not in chat apps). Never shipped with the skill, and ask before downloading
   - Ajedrez Data - Correspondence (ajedrezdata.com, 1.5 million games, also as PGN; its author offers it for free): what holds up in an opening when both sides have days per move
