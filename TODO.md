@@ -1,6 +1,4 @@
 - Interactive board: the shared board works (`live_board.py`). Still to do:
-  - Explore Claude Code channels, which push what I do on the board straight to Claude, without the 30-minute limit of `watch`. They are a research preview and need a special start option; check whether they work in VS Code
-  - Later: read the coach's comments aloud
   - Maybe also make it Claude-chat ready with an interface that allows interactive coaching like e.g. widgets or whatever...
     - Explore the options before building one. A page (artifact) can hold a board to play on, as ChessDrive's do, but pages can feel awkward
     - A published page can also keep data that Claude reads and writes, and has a button-like way to send something to the Claude Code session that published it (from the docs on 2026-12-26, not tried). So one page could be the shared board everywhere, phone included. To test: does it work in the phone app, how fast does Claude hear a move, and can Claude Chat read the data too?
@@ -12,7 +10,6 @@
   - Play against me and explain at the same time (tried on 2026-12-27, from a position in one of my games)
     - What should the opponent play once Lichess has too few games at my level? Stockfish plays too well, and random mistakes to make it weaker don't feel like a person's (maybe Maia-3: `eval_position.py --engine maia3 --elo ...`)
     - See which of the ideas in `COACH.md` work best: waiting after a mistake so that I can take it back, speaking more or less often, going back to an earlier move and playing on from there
-  - Maybe an opponent that attacks, to practice defending ("List every check, both sides" is one of my lessons). Patricia didn't attack more than Maia-3 at 1600 (`DEVELOPING.md`). Other ways: the coach picks the sharpest of Stockfish's good moves, or we play on from positions in my games where I was attacked
   - Analyze my openings over my whole history (tried on 2026-12-27; it worked, but with one-off scripts): where do I score worse or better than expected, and which better moves do I keep missing? What we learned:
     - Compare each score with what the ratings, the color and the time control predict, not with 50%, and give the margin. Whole ECO volumes showed nothing, while single openings did. With about 100 groups, one or two will stand out by luck
     - The evaluation after move 10 helps to tell whether the opening itself goes wrong or what comes after it
