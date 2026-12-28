@@ -1,0 +1,21 @@
+{
+  "name": "chess-study",
+  "displayName": "Chess Study Skill",
+  "description": "Learn from your chess games: reviews, positions, statistics and a live board",
+  "author": {
+    "name": "Álvaro Cuesta",
+    "url": "https://github.com/alvaro-cuesta"
+  },
+  "homepage": "https://github.com/alvaro-cuesta/chess-study-skill",
+  "repository": "https://github.com/alvaro-cuesta/chess-study-skill",
+  "license": "GPL-3.0-or-later",
+  "keywords": [
+    "chess",
+    "chess-coach",
+    "chess-analysis",
+    "lichess",
+    "chess.com",
+    "stockfish"
+  ],
+  "icon": "./web/icon.png"
+}

@@ -8,10 +8,7 @@
     {
       "name": "chess-study",
       "source": "./.claude/skills/chess-study",
-      "version": "0.1.0",
-      "description": "Learn from your chess games: reviews, positions, statistics and a live board",
-      "homepage": "https://github.com/alvaro-cuesta/chess-study-skill",
-      "license": "GPL-3.0-or-later"
+      "version": "0.1.0"
     }
   ]
 }

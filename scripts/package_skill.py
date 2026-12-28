@@ -8,7 +8,8 @@ Writes .dist/chess-study-<version>.skill containing the skill folder at its root
   chess-study/scripts/...
 
 Caches and junk (__pycache__, node_modules, *.pyc, .DS_Store) and a top-level
-evals/ folder are left out, as skill-creator does. Before zipping, SKILL.md's front matter
+evals/ folder are left out, as skill-creator does, and so is .claude-plugin/, which is only
+for installing it as a plugin. Before zipping, SKILL.md's front matter
 is checked: a name (lowercase letters, digits and hyphens, at most 64 characters)
 matching the folder, a description of at most 1024 characters, and no text that YAML would
 misread.
@@ -39,7 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 EXCLUDE_DIRS = {"__pycache__", "node_modules"}
 EXCLUDE_SUFFIXES = {".pyc", ".pyo"}
 EXCLUDE_FILES = {".DS_Store"}
-ROOT_EXCLUDE_DIRS = {"evals"}  # only directly under the skill folder
+ROOT_EXCLUDE_DIRS = {"evals", ".claude-plugin"}  # only directly under the skill folder
 
 
 def front_matter(skill_md: Path) -> dict[str, str]:
