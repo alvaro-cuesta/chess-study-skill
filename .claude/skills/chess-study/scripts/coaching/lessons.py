@@ -4,7 +4,7 @@
 lessons.md holds one section per lesson (a rule for the board), each with a summary line
 (missed and applied counts, first and last dates, the gap between misses) and a table
 with one row per game; the "Not learned yet" table at the top lists the lessons missed in
-two or more games. The format is in coach/COACH.md, "Remembering lessons". Editing it by
+two or more games. The format is in COACH.md, "Remembering lessons". Editing it by
 hand means recounting by hand; this tool fills in the row from the game and recounts.
 
   list      the lessons, with their counts
@@ -59,7 +59,7 @@ PREAMBLE = """# Lessons
 
 Rules for the board drawn from reviewed games. Each lesson has a table of every game
 where it came up, newest first. Missed in two or more games = not learned yet. Format and
-rules: the skill's `coach/COACH.md`, "Remembering lessons".
+rules: the skill's `COACH.md`, "Remembering lessons".
 
 """
 GAME_DIR = re.compile(r"\]\(\.\./games/([^/)]+)/")

@@ -16,7 +16,7 @@ SUBCOMMANDS = {"player_games": ["sync", "stats", "moves", "list", "extract"], "l
                "live_board": ["open", "show", "go", "play", "setup", "back", "point", "note", "pause", "confirm", "watch",
                               "close"]}
 DOCS = {p.relative_to(SKILL).as_posix(): p.read_text(encoding="utf-8")
-        for p in (SKILL / "SKILL.md", SKILL / "coach" / "COACH.md")}
+        for p in (SKILL / "SKILL.md", SKILL / "COACH.md", SKILL / "SETUP.md")}
 OPTION = re.compile(r"(?<![\w-])--[a-z][a-z-]*")
 
 

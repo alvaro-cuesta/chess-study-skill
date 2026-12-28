@@ -88,6 +88,10 @@ class Benchmark(TempDirTest):
         self.assertEqual(len({a.board().epd() for a in asked}) > 250, True)
         self.assertTrue(all(len(a.moves) == 7 for a in asked))
 
+    def test_with_no_engines_it_says_so(self):
+        with mock.patch("benchmark_engine.configurations", return_value=[]):
+            self.assertIn("No engine is installed", run(benchmark_engine.main, "--show")[1])
+
     def test_what_is_missing_is_measured_and_shown(self):
         Path("data/knowledge").mkdir(parents=True)
         have = {"lc0": {"builds": {"cpu": {"tag": "v1"}, "nvidia": {"tag": "v1"}}, "nets": {"small": {}}}}

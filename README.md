@@ -103,8 +103,6 @@ Read "On your computer" in its README and follow the steps for the agent you are
 python -m pip install --user chess
 ```
 
-The agent also needs a chess engine, and can install it for you: see [Chess engines](#chess-engines).
-
 Then get the skill.
 
 **In Claude Code**, install it as a plugin, straight from this repo. In a session:
@@ -128,6 +126,8 @@ It sends anonymous usage data to its makers unless you set `DISABLE_TELEMETRY=1`
 To try it without installing it, start Claude Code or Cursor in a clone of the repo: the skill is already in place.
 
 If your agent runs commands in a sandbox, you may have to allow the sites that the skill uses. Ask it to check the network access, and it will tell you which ones.
+
+**The first time you use it,** start your agent in the folder where you want to keep your chess, and ask it to set up chess-study. It looks at what you have, proposes what to download, with the sizes, and does the work: you only say what you want.
 
 **To update it:** your games and notes aren't in the skill's folder, so nothing of yours is lost.
 - **Claude Code:** run `claude plugin update chess-study@chess-study` in a terminal and start a new session. Or turn on auto-update for `chess-study` in `/plugin` > Marketplaces.

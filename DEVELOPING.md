@@ -1,6 +1,6 @@
 # Developing the chess-study skill
 
-This repo is the `chess-study` skill (`.claude/skills/chess-study/`): `SKILL.md` is the guide and the index of the tools, `coach/COACH.md` says how to coach, `scripts/` holds the tools, in folders by use, each documented by its `--help`, and `scripts/support/` what they share. This file is for changing the skill. To use it, read `SKILL.md`.
+This repo is the `chess-study` skill (`.claude/skills/chess-study/`): `SKILL.md` is the guide and the index of the tools, `COACH.md` says how to coach, `SETUP.md` how to set everything up the first time, `scripts/` holds the tools, in folders by use, each documented by its `--help`, and `scripts/support/` what they share. This file is for changing the skill. To use it, read `SKILL.md`.
 
 Add a learning here when a change teaches something that applies to the next one, and always say **why**: what happened, or what it would cost to do otherwise. Without the reason, nobody can tell when a rule doesn't apply, or when it has stopped being true.
 
@@ -44,9 +44,11 @@ When to do it is in `CLAUDE.md`, because it comes up while using the skill. How:
 - How a tool works and its limits: the docstring at the top of its script, which `--help` prints whole. `SKILL.md` only has the index: what each tool is for, and what must be known before running it (a limit that could mislead, "ask before downloading").
   *Why:* it used to be written in both, and Claude read both. In an A/B test (2026-12-23, 15 jobs, one run each) the index did as well: 15 of 15 right, and every `--help` was opened before use. It saves tokens only when few tools are needed; with 12 it cost slightly more, so keep the help texts short.
 - How to coach anyone: `COACH.md`.
+- Setting up for the first time, on a computer where files stay: `SETUP.md`, and only there. `SKILL.md` says when to read it, and keeps the index of the setup tools and what holds on any machine ("never without asking"). It is written for the agent: what to find out, what to settle with the user and why, never commands or steps for the user (the user's choice, 2026-12-28).
+  *Why:* most sessions don't need it, and when to offer each download was spread over `SKILL.md` and the tools' help. The agent can do all the work, so the user should only have to say what they want.
 - How to change the skill: this file. `CLAUDE.md` only has what is needed while using it.
   *Why:* `CLAUDE.md` is loaded in every session here, coaching ones included, and an `@DEVELOPING.md` import in it would be too.
-- `data/knowledge/preferences.md`: only how this user likes to be coached.
+- `data/knowledge/preferences.md`: only what this user wants from the coaching, and how they like it.
   *Why:* `data/knowledge/` isn't in git or in the packaged skill, so a general rule put there is lost to everyone else. It happened with "don't link lines with a skipped move" and "coach in the chat".
 - What the user struggles with: `data/knowledge/lessons.md`, in their words, without adding "most" or "especially".
   *Why:* a struggle is something to learn, not a preference about how to be taught. The user rejected those words because they struggle in several ways: they were a guess written down as a fact.
