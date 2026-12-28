@@ -2,6 +2,7 @@ import json
 import sys
 import unittest
 import zipfile
+from unittest import mock
 
 from helpers import SCRIPTS, TempDirTest, run
 
@@ -20,7 +21,19 @@ class Package(TempDirTest):
         self.assertIn("chess-study/data/openings.tsv", names)
         self.assertFalse([n for n in names if "__pycache__" in n or "test" in n])
         front = skill_md.split("\n---\n")[0]
-        self.assertRegex(front, r'\nmetadata:\n  version: "\d{4}-\d\d-\d\d_\d{4}')
+        self.assertRegex(front, r'\nmetadata:\n  version: "\d+\.\d+\.\d+\+\w+(-dirty)?"$')
+        self.assertIn(front.split('"')[-2], archive.name)
+
+    def test_only_a_release_has_the_bare_version(self):
+        """Two different files must never have the same name."""
+        skill, version = SCRIPTS.parent, package_skill.plugin_version()
+        for changed, release, expected in (("", True, version), ("", False, f"{version}+abc1234"),
+                                           (" M SKILL.md", False, f"{version}+abc1234-dirty")):
+            answers = {"log": "abc1234", "status": changed}
+            with self.subTest(expected), mock.patch.object(package_skill, "git", lambda *a: answers[a[0]]):
+                self.assertEqual(package_skill.build_version(skill, release), expected)
+        with mock.patch.object(package_skill, "git", lambda *a: " M SKILL.md"), self.assertRaises(SystemExit):
+            package_skill.build_version(skill, True)
 
     def test_the_two_licenses_are_the_same(self):
         """GitHub looks for it in the root; the skill is shipped with its own."""
@@ -34,7 +47,8 @@ class Package(TempDirTest):
         (plugin,) = catalog["plugins"]
         self.assertEqual((root / plugin["source"]).resolve(), SCRIPTS.parent.resolve())
         self.assertEqual(package_skill.validate(root / plugin["source"]), plugin["name"])
-        self.assertNotIn("version", plugin)  # so that each commit is an update
+        self.assertRegex(plugin["version"], r"^\d+\.\d+\.\d+$")  # changing it publishes a release
+        self.assertFalse(list(SCRIPTS.parent.glob(".claude-plugin/*")))  # a plugin.json would win over it
         readme = (root / "README.md").read_text(encoding="utf-8")
         self.assertIn(f"claude plugin install {plugin['name']} --marketplace alvaro-cuesta/", readme)
         self.assertIn(f"claude plugin update {plugin['name']}@{catalog['name']}", readme)
