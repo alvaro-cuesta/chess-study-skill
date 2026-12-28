@@ -22,7 +22,7 @@ Issues are public. Game links, PGNs and folder names can show your username, so 
 
 Read [DEVELOPING.md](DEVELOPING.md) before you start, and have your agent read it if it's helping you: it explains what belongs in the skill and why. In short:
 - one change per pull request, saying why it's needed;
-- no change to the version in `marketplace.json`, because that publishes a release;
+- a new version in `.claude-plugin/marketplace.json`, because merging publishes it. You can leave that to us: until it's there, the check called "The version is new" fails, and that's fine;
 - a test with every fix or new feature;
 - all the tests passing:
 
