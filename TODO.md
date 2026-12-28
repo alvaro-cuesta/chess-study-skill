@@ -85,7 +85,5 @@ My games, notes and preferences should follow me to other computers and to Claud
 
 ## Packaging
 
-- Claude has apparently installed a /chess-study skill and a /chess-study:chess-study skill -- maybe I did something wrong? Or is it a side-effect on me being on the skill folder itself?
 - Alternately: maybe I just need to split the skill into actuall subskills instead? Wondering how this interacts with Chats.
 - llm-docs/ folder and split project-specific LLM-focused instructions there (e.g. DEVELOPING, INSTALLING) so we can point LLMs to them and link to them for users to install for example
-- Maybe do cleanup of the plugin metadata (adding a version, trimming the description which is getting huge, etc. etc.) Best practice for Agent Skills and plugins.
