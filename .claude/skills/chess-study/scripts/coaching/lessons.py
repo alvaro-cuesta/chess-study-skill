@@ -210,7 +210,7 @@ def recount(pre, sections) -> list[str]:
         for r in rows:
             folder = GAMES / (row_game(r) or "")
             if row_game(r) and (folder / "source.pgn").exists():
-                r[2] = game_cell(load_game(str(folder / "source.pgn")), folder)
+                r[2] = game_cell(load_game(str(folder / "source.pgn")), folder, r[3])
         games = [g for r in rows if (g := row_game(r))]
         dupes = {g for g in games if games.count(g) > 1}
         if dupes:
@@ -297,11 +297,14 @@ def fmt_clock(seconds: float | None) -> str:
     return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
 
 
-def game_cell(game, game_dir: Path) -> str:
-    """The Game column: "[Scotch Game vs <opponent>](review) (<id>), White, rapid"."""
+def game_cell(game, game_dir: Path, move: str) -> str:
+    """The Game column: "[Scotch Game vs <opponent>](review) (<id>), White, rapid". When no
+    account of the user's is saved, or both players are, they are whoever played the lesson's `move`."""
     h = game.headers
     opening = h.get("Opening") or (opening_name(game.end().board()) or {}).get("name") or "Unnamed opening"
     me = user_color(game)
+    if me is None and (m := re.match(r"\W*\d+(\.\.\.|\.)", move)):
+        me = chess.BLACK if m[1] == "..." else chess.WHITE
     white, black = h.get("White", "?"), h.get("Black", "?")
     players = {chess.WHITE: f"vs {black}", chess.BLACK: f"vs {white}", None: f"{white} vs {black}"}[me]
     gid = game_meta(str(game_dir / "source.pgn")).get("id") or game_dir.name
@@ -323,7 +326,7 @@ def build_row(game_dir: Path, at: str, result: str, what: str) -> list[str]:
         raise ChessError(f"no usable date in the PGN ({date!r})")
     before = node.parent.board()
     label = move_label(before, node.move)
-    timing = "?"
+    timing = "?" if node.clock() is None else f"{fmt_clock(node.clock())} left"
     analysis = game_dir / "engine" / "analysis.json"
     if analysis.exists():
         moves = json.loads(analysis.read_text(encoding="utf-8")).get("moves", [])
@@ -340,7 +343,7 @@ def build_row(game_dir: Path, at: str, result: str, what: str) -> list[str]:
     glink = game_link(game, node.parent.ply(), white_bottom, meta.get("url"))
     blink = analysis_link(before, white_bottom)
     links = " · ".join(x for x in (f"[game]({glink})" if glink else "", f"[explore]({blink})") if x)
-    return [date, result.capitalize(), game_cell(game, game_dir),
+    return [date, result.capitalize(), game_cell(game, game_dir, label),
             label, timing, one_line(what), links]
 
 
