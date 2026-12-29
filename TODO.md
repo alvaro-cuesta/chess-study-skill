@@ -1,6 +1,6 @@
 # TODO and ideas
 
-- Maybe CQLi (cql64.com, a search language for chess games, free), only if `toolkit.py` is too slow. Not for my own games (about 20 s for all of them), but maybe for the collections of `game_databases.py`: at some 200 games a second, 1.5 million would take about two hours, or 20 minutes with six processes
+- CQLi (`cqli.py`): see whether Claude reaches for it when it helps, and writes searches that work, in real sessions. Nobody has tried the macOS version. A search for missed mates in two ran for over a minute and was never checked
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
 - Render themes: let the player customize the colors etc. of the diagrams, and maybe of the live board
 

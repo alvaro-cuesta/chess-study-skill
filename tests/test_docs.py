@@ -11,7 +11,7 @@ from engines import ENGINES
 SKILL = SCRIPTS.parent
 FOLDERS = {p.stem: p.parent.name for p in SCRIPTS.glob("*/*.py")}
 TOOLS = sorted(t for t, folder in FOLDERS.items() if folder != SUPPORT.name)
-SUBCOMMANDS = {"player_games": ["sync", "stats", "moves", "list", "extract"], "lessons": ["list", "add", "new", "recount"],
+SUBCOMMANDS = {"cqli": ["status", "install", "search", "remove"], "player_games": ["sync", "stats", "moves", "list", "extract"], "lessons": ["list", "add", "new", "recount"],
                "game_databases": ["list", "add", "remove"],
                "engine_server": ["start", "stop", "clear", "list"],
                "live_board": ["open", "show", "go", "play", "setup", "back", "point", "note", "pause", "confirm", "watch",

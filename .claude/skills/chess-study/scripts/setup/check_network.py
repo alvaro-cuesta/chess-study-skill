@@ -55,6 +55,7 @@ PROBES = {
     "database.lichess.org": "https://database.lichess.org/broadcast/list.txt",
     "usc1.contabostorage.com": "https://usc1.contabostorage.com/",
     "www.pgnmentor.com": "https://www.pgnmentor.com/files.html",
+    "cql64.com": "https://cql64.com/llms.txt",
 }
 
 FEATURES = {
@@ -74,6 +75,7 @@ FEATURES = {
              "storage.lczero.org", "raw.githubusercontent.com"]),
     "databases": ("Collections of games (game_databases.py): from Lichess, correspondence and classics, in that order",
                   ["database.lichess.org", "usc1.contabostorage.com", "www.pgnmentor.com"]),
+    "cqli": ("Installing CQLi and reading its guide (cqli.py)", ["cql64.com"]),
 }
 
 

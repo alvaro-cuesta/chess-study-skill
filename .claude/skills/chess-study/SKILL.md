@@ -169,6 +169,7 @@ Position facts, openings and endgames:
 
 Your own scripts:
 - **`scripting/toolkit.py`**: a Python module for scripts of your own (or for a quick question, with `-c`): every game here with its positions (and those of `game_databases.py`), searches for a position by any order of moves ("have I been here before?") or for a pattern of pieces or moves (other games where a lesson came up), python-chess, and edits to PGNs. Use it for whatever no other tool answers, instead of working out moves in your head or starting a script from nothing. A pattern only finds what it describes, so tell the user what you searched for.
+- **`scripting/cqli.py`**: optional: searches with CQLi, a fast program with a language of its own. `toolkit.py` is the normal way; this is for what *could* have been played (such as mates in one that nobody saw) and for hundreds of thousands of games. **Never install it without asking the user.** Read its guide for LLMs before writing a search (`--help` has the link), and don't believe "0 matches" until the search has found a game that it must find.
 
 Showing and recording:
 - **`coaching/links.py`**: links to a move in the game, or to a position or line on the analysis board. Use them for every move you mention.

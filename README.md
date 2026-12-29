@@ -146,6 +146,7 @@ The agent chooses the engine for each question, and asks you before it downloads
   - **Use your own token:** [create one](https://lichess.org/account/oauth/token) with no permissions, and give it to the agent or ask it in which file to save it yourself.
 - **Chrome, Edge or cairosvg**, for diagrams as PNG images. SVG and HTML work without them.
 - **Endgame tables** (about 400 MB), for more exact engine analysis of endgames. The agent asks before downloading them.
+- **[CQLi](https://cql64.com)** (4 MB), a fast search program by Robert Gamble, for unusual questions ("who had a mate in one and missed it?") and very large collections of games. Everything else works without it. The agent asks before downloading it. The program isn't signed, and the macOS version hasn't been tried with the skill yet.
 - **Other people's games**, so that the agent can look for examples and exercises at your level: tournament games since 2020 and online games (Chess960 and other variants too), both from Lichess, correspondence games from [Ajedrez Data](https://ajedrezdata.com/), and the games of famous players from [PGN Mentor](https://www.pgnmentor.com/). From under 1 MB for one player to a few hundred MB, and the agent proposes what fits you. You can also give it a collection of your own, as a PGN file.
 
 ## Your files
@@ -167,6 +168,7 @@ You can choose others, on another drive for example: ask the agent. If you alrea
 |---|---|
 | `engines/` | The chess engines and endgame tables you downloaded |
 | `databases/` | The collections of other people's games you downloaded |
+| `cqli/` | CQLi and its guide, if you installed it |
 | `board/` | The live board's address and log |
 | `machine.json` | How fast the engines are on this computer, if you measured them |
 
@@ -182,4 +184,4 @@ Copyright © 2026 Álvaro Cuesta. [GPL 3.0](LICENSE) or later: you can use, chan
 
 The live board uses [Chessground](https://github.com/lichess-org/chessground), the board of lichess.org (GPL 3.0 or later). The tools use [python-chess](https://github.com/niklasf/python-chess) (GPL 3.0 or later), which comes with the skill. The opening names come from Lichess's [chess-openings](https://github.com/lichess-org/chess-openings) (CC0). The chess pieces, on the board and in the example, are by [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) (GFDL, BSD and GPL).
 
-The chess engines are installed separately, under their own licenses (GPL or AGPL). This project isn't affiliated with Lichess, Chess.com or any AI company.
+The chess engines are installed separately, under their own licenses (GPL or AGPL), and so is CQLi (BSD). This project isn't affiliated with Lichess, Chess.com or any AI company.
