@@ -100,6 +100,15 @@ class Lessons(TempDirTest):
         self.assertEqual(self.text().count("## Not learned yet"), 1)
         self.assertNotIn("learnt", self.text())
 
+    def test_old_opening_lines_are_updated_and_your_own_are_kept(self):
+        self.new("Look first")
+        now = self.text()
+        old = (now.replace("= not learned yet", "= not learnt yet").replace("`coach/REVIEW.md`", "`COACH.md`")
+               .replace("# Lessons\n", "# Lessons\n\nMy own line about `COACH.md`.\n", 1))
+        Path("data/knowledge/lessons.md").write_text(old, encoding="utf-8")
+        self.ok("recount")
+        self.assertEqual(self.text(), now.replace("# Lessons\n", "# Lessons\n\nMy own line about `COACH.md`.\n", 1))
+
     def test_recount_changes_nothing_when_nothing_changed(self):
         self.new("Look first")
         self.ok("add", "--lesson", "look", "--game", self.game(), "--at", "2b", "--missed", "--what", "w")

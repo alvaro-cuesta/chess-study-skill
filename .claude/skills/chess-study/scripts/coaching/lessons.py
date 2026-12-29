@@ -62,6 +62,11 @@ where it came up, newest first. Missed in two or more games = not learned yet. F
 rules: the skill's `coach/REVIEW.md`, "Remembering lessons".
 
 """
+# Its lines in files written before 2026-12-29, and what they are now.
+OLD_PREAMBLE = {
+    "where it came up, newest first. Missed in two or more games = not learnt yet. Format and": PREAMBLE.splitlines()[3],
+    "rules: the skill's `COACH.md`, \"Remembering lessons\".": PREAMBLE.splitlines()[4],
+}
 GAME_DIR = re.compile(r"\]\(\.\./games/([^/)]+)/")
 
 
@@ -171,7 +176,7 @@ def parse(text: str) -> tuple[list[str], list[tuple[str, list[str]]]]:
             cur = (NOT_LEARNED if title == OLD_NOT_LEARNED else title, [])
             sections.append(cur)
         elif cur is None:
-            pre.append(line)
+            pre.append(OLD_PREAMBLE.get(line, line))
         else:
             cur[1].append(line)
     return pre, sections
