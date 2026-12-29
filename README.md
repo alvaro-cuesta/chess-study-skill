@@ -1,4 +1,4 @@
-# [<img src=".claude/skills/chess-study/web/icon.svg" width="32" height="32" alt="">](https://github.com/alvaro-cuesta/chess-study-skill) [Chess Study Skill](https://github.com/alvaro-cuesta/chess-study-skill)
+# [<img src=".claude/skills/chess-study/assets/icon.svg" width="32" height="32" alt="">](https://github.com/alvaro-cuesta/chess-study-skill) [Chess Study Skill](https://github.com/alvaro-cuesta/chess-study-skill)
 
 A skill for AI agents that helps you learn from your chess games. Give your agent a Lichess or Chess.com link, and it goes through the game with you: where it turned, why a move was bad, and how you could have found a better one.
 

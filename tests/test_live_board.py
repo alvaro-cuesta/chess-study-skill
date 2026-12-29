@@ -443,7 +443,7 @@ class Served(BoardTest):
                 self.assertEqual(self.request(path)[0], 200)
         self.assertIn(b"#b58863 0 25%, #f0d9b5 0 50%", self.request("/theme.css")[1])  # no theme: Lichess's
         page = self.request("/")[1].decode()
-        for name in ("/theme.css", "/icon.svg", "/board.js", "/board.css", *(f"/chessground.{n}.css" for n in ("base", "brown", "cburnett"))):
+        for name in ("/theme.css", "/live.svg", "/board.js", "/board.css", *(f"/chessground.{n}.css" for n in ("base", "brown", "cburnett"))):
             self.assertIn(f'"{name}"', page)
         self.assertEqual(self.request("/../SKILL.md")[0], 404)
 

@@ -17,5 +17,5 @@
     "chess.com",
     "stockfish"
   ],
-  "icon": "./web/icon.png"
+  "icon": "./assets/icon.png"
 }

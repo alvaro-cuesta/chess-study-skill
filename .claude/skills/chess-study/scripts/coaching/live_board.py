@@ -135,7 +135,7 @@ FOLDER = BOARD
 STATE = FOLDER / "state.json"
 WEB = Path(__file__).resolve().parents[2] / "web"
 FILES = {"/": ("board.html", "text/html; charset=utf-8"),
-         "/icon.svg": ("icon.svg", "image/svg+xml"),
+         "/live.svg": ("live.svg", "image/svg+xml"),
          "/board.css": ("board.css", "text/css; charset=utf-8"),
          "/board.js": ("board.js", "text/javascript; charset=utf-8"),
          "/glyph.js": ("chessground/glyph.js", "text/javascript; charset=utf-8"),
