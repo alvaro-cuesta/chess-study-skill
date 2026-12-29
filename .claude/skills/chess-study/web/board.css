@@ -13,6 +13,8 @@ main { display: flex; gap: 20px; justify-content: center; padding: 16px; height:
 #board coords.ranks coord { transform: none; }
 #board coords.files { left: 0; bottom: 0; height: 1.4em; text-align: left; text-transform: none; }
 #board coords.files coord { padding-left: 4px; }
+#board coords.squares { text-transform: none; }
+#board coords.squares coord { padding: 1px 3px; }
 
 button, #lichess {
   font: inherit; color: var(--text); background: var(--box); border: 1px solid var(--line);

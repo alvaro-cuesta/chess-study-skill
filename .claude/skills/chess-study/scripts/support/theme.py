@@ -23,6 +23,7 @@ import chess
 import chess.svg
 
 FOLDER = DATA / "theme"
+COORDINATES = (True, False, "outside", "squares")  # as in Lichess's settings: inside, no, outside, all squares
 ARROWS = ("green", "red", "blue", "yellow")
 # For everything that isn't the board: the live board's page, the HTML sheets, and what goes around a picture.
 PAGE = {"background": "bg", "panel": "box", "text": "text", "dim": "dim", "line": "line", "accent": "accent"}  # in CSS
@@ -58,6 +59,12 @@ def brightness(color: str) -> float:
     """The relative luminance of WCAG, from 0 to 1."""
     r, g, b = ((c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4) for c in (x / 255 for x in rgb(color)))
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a: str, b: str) -> float:
+    """As in WCAG, from 1 to 21."""
+    low, high = sorted((brightness(a), brightness(b)))
+    return (high + 0.05) / (low + 0.05)
 
 
 def ink_on(color: str) -> str:
@@ -123,7 +130,9 @@ class Theme:
         if key in ("about", "board"):
             return "" if isinstance(value, str) else "should be text"
         if key == "coordinates":
-            return "" if isinstance(value, bool) or value == "outside" else 'should be true, false or "outside"'
+            values = list(value.values()) if isinstance(value, dict) and value.keys() == {"diagrams", "live"} else [value]
+            return "" if all(isinstance(v, (bool, str)) and v in COORDINATES for v in values) else \
+                'should be true, false, "outside" or "squares", or {"diagrams": one of them, "live": another}'
         if key == "font":
             return "" if isinstance(value, str) and re.fullmatch(r"[\w ,'\"-]+", value) else \
                 "should be a list of font names, as in CSS"
@@ -135,17 +144,20 @@ class Theme:
             return "" if is_color(value, "") else "should be a color like #1a2b3c"
         return "" if is_color(value) else "should be a color like #1a2b3c, or #1a2b3c80 to see through it"
 
-    @property
-    def coordinates(self) -> bool | str:
-        """On the board (True), "outside" it, or none (False)."""
-        return self.keys.get("coordinates", True)
+    def coordinates(self, board: str) -> bool | str:
+        """On the "diagrams" or the "live" board: at its edges (True), "outside" it, on all its "squares", or none (False)."""
+        value = self.keys.get("coordinates", True)
+        return value[board] if isinstance(value, dict) else value
 
     def get(self, key: str) -> str | list:
         return self.keys.get(key, LICHESS[key])
 
     def label(self, light_square: bool) -> str:
-        """The color of a coordinate on such a square."""
-        return self.keys.get("dark", "#946f51") if light_square else self.get("light")
+        """The color of a coordinate on such a square: the other squares', unless they are too much alike to read it."""
+        square, other = self.get("light" if light_square else "dark"), self.get("dark" if light_square else "light")
+        if contrast(square, other) < 2:
+            return over(ink_on(square) + "99", square)
+        return "#946f51" if other == LICHESS["dark"] else other  # Lichess's is a bit darker than the squares'
 
     # ---- for the pictures
 
@@ -193,11 +205,8 @@ class Theme:
             rules.append(f"cg-board {{ background: {light} url('{data_url(self.board)}') 0 0 / 100% 100%; }}")
         else:
             rules.append(f"cg-board {{ background: {light} repeating-conic-gradient({dark} 0 25%, {light} 0 50%) 0 0 / 25% 25%; }}")
-        # The ranks go down the right side, and the files along the bottom: h1 is light, and a1 dark.
-        for on_light, white, black in () if self.coordinates == "outside" else ((True, ("odd", "even"), ("even", "odd")), (False, ("even", "odd"), ("odd", "even"))):
-            where = [f".orientation-{side} .{kind} :nth-child({n})" for side, ns in (("white", white), ("black", black))
-                     for kind, n in zip(("ranks", "files"), ns)]
-            rules.append(f"{', '.join(where)} {{ color: {self.label(on_light)}; }}")
+        if self.coordinates("live") != "outside":
+            rules += [f"#board .coord-{s} {{ color: {self.label(s == 'light')}; }}" for s in ("light", "dark")]
         if "selected" in self.keys:
             color = self.keys["selected"]
             rules.append(f"cg-board square.selected, cg-board square.move-dest:hover {{ background: {color}; }}\n"
@@ -210,13 +219,15 @@ class Theme:
         arrows = [f"--arrow-{c}: {self.keys[f'arrow-{c}']}" for c in ARROWS if f"arrow-{c}" in self.keys]
         if arrows:
             rules.append(f":root {{ {'; '.join(arrows)}; }}")
-        if self.coordinates == "outside":
+        if self.coordinates("live") == "outside":
             rules.append("""#board coords coord { color: var(--dim); padding: 0; }
 #board coords.ranks { top: 0; right: -15px; width: 12px; text-align: center; }
 #board coords.ranks coord { transform: translateY(calc(50% - .7em)); }
 #board coords.files { bottom: -18px; text-align: center; }
 .frame { margin: 0 15px 18px 0; }""")
-        elif not self.coordinates:
+        elif self.coordinates("live") == "squares":
+            rules.append(":root { --coordinates: squares; }")  # board.js tells Chessground
+        elif not self.coordinates("live"):
             rules.append("cg-container coords { display: none; }")
         return "\n".join(rules)
 

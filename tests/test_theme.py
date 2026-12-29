@@ -80,6 +80,12 @@ class Diagrams(ThemeTest):
                         self.assertEqual(g.get("fill"), light if (column + row) % 2 else dark)
         self.assertNotIn('"coordinate"', self.render("--no-coords")[0])
 
+    def test_coordinates_can_be_read_when_the_squares_are_alike(self):
+        self.write({"light": "#656565", "dark": "#515151"})
+        look = theme.current()
+        for light in (True, False):
+            self.assertGreater(theme.contrast(look.label(light), look.get("light" if light else "dark")), 3)
+
     def test_coordinates_outside(self):
         Path("g.pgn").write_text('[White "A"]\n[Black "B"]\n\n1. e4 { [%eval 0.3] } *\n')
         self.write({"coordinates": "outside"})
@@ -94,7 +100,31 @@ class Diagrams(ThemeTest):
         self.assertNotIn("outside", self.render("--no-coords")[0])
         css = theme.current().board_css()
         self.assertIn("right: -15px", css)
-        self.assertNotIn("nth-child", css)  # they aren't on the squares, so all have one color
+        self.assertNotIn("coord-light", css)  # they aren't on the squares, so all have one color
+
+    def test_coordinates_on_all_squares(self):
+        self.write({"coordinates": "squares"})
+        self.assertIn("--coordinates: squares", theme.current().board_css())
+        for side in ("white", "black"):
+            with self.subTest(side):
+                found = [g for g in ET.fromstring(self.render("--orientation", side)[0]) if g.get("class") == "coordinate"]
+                self.assertEqual(len(found), 128)
+                corner = {}
+                for g in found:  # which letter and number each square has
+                    x, y = (float(n) for n in re.findall(r"[-\d.]+", g.get("transform"))[:2])
+                    name = next(n for n, d in render_board.chess.svg.COORDS.items() if ET.fromstring(d).get("d") == g[0].get("d"))
+                    corner.setdefault((int(x // 45), int((y + 10) // 45)), []).append((name, g.get("fill")))
+                self.assertEqual(corner[0, 7], [(n, "#f0d9b5") for n in ("a1" if side == "white" else "h8")])
+                self.assertEqual(corner[7, 7], [(n, "#946f51") for n in ("h1" if side == "white" else "a8")])
+                self.assertEqual(corner[1, 0][0], ("b" if side == "white" else "g", "#f0d9b5"))
+
+    def test_the_diagrams_and_the_live_board_can_have_different_coordinates(self):
+        self.write({"coordinates": {"diagrams": False, "live": "outside"}})
+        self.assertNotIn("coordinate", self.render()[0])
+        self.assertIn("right: -15px", theme.current().board_css())
+        self.write({"coordinates": {"diagrams": "outside", "live": True}})
+        self.assertIn("coordinate outside", self.render()[0])
+        self.assertNotIn("right: -15px", theme.current().board_css())
 
     def test_pieces_and_a_board_image(self):
         self.write({"board": "b.svg", "last-move": "#ff000080"}, pieces=theme.PIECES)
@@ -139,7 +169,8 @@ class Mistakes(ThemeTest):
     def test_each_says_what_to_change(self):
         for keys, words in (("{", "theme.json"), ("[]", "object"), ({"lite": "#ffffff"}, "'lite' isn't one of the keys"),
                             ({"light": "white"}, "#1a2b3c"), ({"light": "#ffffff80"}, "#1a2b3c"),
-                            ({"last-move": "#fff"}, "see through"), ({"coordinates": "no"}, "true, false or"),
+                            ({"last-move": "#fff"}, "see through"), ({"coordinates": "no"}, "true, false, "), ({"coordinates": 1}, "true, false, "),
+                            ({"coordinates": {"live": True}}, "true, false, "), ({"coordinates": {"diagrams": [], "live": True}}, "true, false, "),
                             ({"font": "a;}"}, "font"), ({"text": "#ffffff"}, "lacks background, panel, dim, line, accent"),
                             ({**PAGE, "text": ["#ffffff"]}, "light mode"), ({"board": "no.png"}, "image"),
                             ({"board": "theme.json"}, "image")):
@@ -179,7 +210,9 @@ class LiveBoard(ThemeTest):
         for square in ("light", "dark"):
             self.assertIn(colors[f"square {square}"] + " 0 ", css)
         self.assertIn("cg-board square.last-move { background-color: #9bc70069; }", css)
-        self.assertIn(".orientation-white .ranks :nth-child(odd), .orientation-white .files :nth-child(even)", css)
+        self.assertIn("#board .coord-light { color: #946f51; }", css)
+        self.assertNotIn("right: -15px", css)  # the coordinates go inside both
+        self.assertNotIn("outside", self.render()[0])
 
     def test_its_colors_have_the_names_of_the_page(self):
         used = set(re.findall(r"var\(--([\w-]+)", (live_board.WEB / "board.css").read_text(encoding="utf-8")))

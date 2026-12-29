@@ -39,9 +39,10 @@ const ground = Chessground($("board"), {
 const BRUSHES = structuredClone(ground.state.drawable.brushes);
 let themed = null;
 
-/** Arrows are drawn with colors that Chessground is given, not with CSS. */
-function brushes() {
+/** What Chessground has to be told, because its CSS can't say it: the arrows' colors, and coordinates on all squares. */
+function tell() {
   const style = getComputedStyle(document.documentElement);
+  ground.set({ coordinatesOnSquares: style.getPropertyValue("--coordinates").trim() === "squares" });
   for (const name of ["green", "red", "blue", "yellow"]) {
     const color = style.getPropertyValue(`--arrow-${name}`).trim();
     ground.state.drawable.brushes[name] = color ? {
@@ -57,7 +58,7 @@ function dress(version) {
   themed = version;
   const old = $("theme"), next = old.cloneNode();
   next.href = `/theme.css?${version}`;
-  next.onload = () => { old.remove(); brushes(); };
+  next.onload = () => { old.remove(); tell(); };
   old.after(next);
 }
 

@@ -615,16 +615,23 @@ def on_image(svg: str) -> str:
 MARGIN = 11  # for the coordinates outside the board, at its right and below it
 
 
-def coordinates_svg(orientation: bool, outside: bool) -> str:
-    """Where Lichess has them: the ranks at the right, the files at the left of their squares."""
+def coordinates_svg(orientation: bool, where: bool | str) -> str:
+    """Where Lichess has them. By default, the ranks at the right and the files at the left of their squares."""
     side, out = chess.svg.SQUARE_SIZE, []
     for i in range(8):
         n = i if orientation else 7 - i
-        if outside:
+        if where == "outside":
             for name, x, y in ((chess.RANK_NAMES[n], 8 * side + 0.6, (7 - i) * side + 11.5),
                                (chess.FILE_NAMES[n], i * side + 10.9, 8 * side + 1)):
                 out.append(f'<g class="coordinate outside" transform="translate({x:g} {y:g}) scale(.5)" fill="{ink("dim")}" '
                            f'stroke="{ink("dim")}">{chess.svg.COORDS[name]}</g>')
+            continue
+        if where == "squares":
+            for row in range(8):
+                color = LOOK.label((i + row) % 2 == 1)
+                for name, x, y in ((chess.FILE_NAMES[n], 25.4, 2.4), (chess.RANK_NAMES[row if orientation else 7 - row], 36.5, -4.5)):
+                    out.append(f'<g class="coordinate" transform="translate({i * side + x:g} {(7 - row) * side + y:g}) scale(.5)" '
+                               f'fill="{color}" stroke="{color}">{chess.svg.COORDS[name]}</g>')
             continue
         for name, x, y, light in ((chess.RANK_NAMES[n], 7 * side + 36.5, (7 - i) * side - 4.5, i % 2 == 0),
                                   (chess.FILE_NAMES[n], i * side - 7.5, 7 * side + 34, i % 2 == 1)):
@@ -650,12 +657,13 @@ def plain_svg(d: Diagram, orientation: bool, size: int | None, coords: bool) -> 
     ))
     if LOOK.board:
         svg = on_image(svg)
-    outside = coords and LOOK.coordinates == "outside"
+    where = LOOK.coordinates("diagrams")
+    outside = coords and where == "outside"
     if outside:
         side = 8 * chess.svg.SQUARE_SIZE + MARGIN
         svg = re.sub(r'viewBox="[^"]*"([^>]*>)', f'viewBox="0 0 {side} {side}"\\1<rect class="margin" width="{side}" height="{side}" '
                      f'fill="{ink("background")}"/>', svg, count=1)
-    return svg.removesuffix("</svg>") + (coordinates_svg(orientation, outside) if coords else "") + glyphs_svg(d, orientation) + "</svg>"
+    return svg.removesuffix("</svg>") + (coordinates_svg(orientation, where) if coords else "") + glyphs_svg(d, orientation) + "</svg>"
 
 
 # --------------------------------------------------------------------------- output
@@ -896,7 +904,7 @@ def main(argv: list[str] | None = None) -> int:
             orientation = diagrams[0].board.turn
         else:
             orientation = chess.WHITE if orient_name == "white" else chess.BLACK
-        coords = LOOK.coordinates and not opts.no_coords
+        coords = bool(LOOK.coordinates("diagrams")) and not opts.no_coords
         for d in diagrams:
             if d.ply is not None:
                 d.game_url = game_link(game, d.ply, orientation, meta.get("url")) or ""
