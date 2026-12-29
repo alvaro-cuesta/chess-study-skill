@@ -4,7 +4,7 @@
   evals/run.py list                                                   # the requests
   evals/run.py run OUT --eval review --eval play                      # the working copy
   evals/run.py run OUT --eval play --version old=HEAD --version new=. --times 3
-  evals/run.py run OUT --triggers --version old=v0.2.0 --version new=.
+  evals/run.py run OUT --triggers --times 3 --version old=v0.2.0 --version new=.
   evals/run.py run OUT --eval show --version none=none --version new=.  # is it any better than no skill?
   evals/run.py report OUT                                             # what they read, and the answers to grade
 
@@ -254,17 +254,19 @@ def run(args: argparse.Namespace) -> None:
     if bad := [name for name in versions if not re.fullmatch(r"\w+", name)]:
         sys.exit(f"error: a version is NAME=REF, and {bad[0]!r} can't be a name: use letters and digits")
     requests = [(i, evals[i]["prompt"], evals[i].get("files", [])) for i in args.eval]
-    wanted = {}
+    wanted, held_out = {}, set()
     if args.triggers:
         for n, t in enumerate(json.loads((HERE / "triggers.json").read_text(encoding="utf-8")), 1):
             requests.append((f"trigger{n:02}", t["query"], []))
             wanted[f"trigger{n:02}"] = t["should_trigger"]
+            if t.get("held_out"):
+                held_out.add(f"trigger{n:02}")
     if not requests:
         sys.exit(f"error: say what to run: --triggers, or --eval with {', '.join(evals)}")
     for name, ref in versions.items():
         copy_skill(ref, args.out / "versions" / name)
     command = shlex.split(args.command) if args.command else [*CLAUDE, "--model", args.model, "--effort", args.effort]
-    before, right = written(), dict.fromkeys(versions, 0)
+    before, right = written(), {v: dict.fromkeys(wanted, 0) for v in versions}
     # The versions take turns, so that whatever changes meanwhile (the network, the model) changes for all of them.
     for n in range(1, args.times + 1):
         for name, prompt, files in requests:
@@ -275,7 +277,7 @@ def run(args: argparse.Namespace) -> None:
                 close_board(folder)
                 if name in wanted:
                     ok = loaded(folder) == wanted[name]
-                    right[version] += ok
+                    right[version][name] += ok
                     end += f", {'right' if ok else 'WRONG'}: {prompt}"
                 print(f"{folder.name}: {end}", flush=True)
                 after = written()
@@ -286,8 +288,14 @@ def run(args: argparse.Namespace) -> None:
                                  "did it, before you go on")
                     print("The agent never names that folder, so this goes on: the user may be studying meanwhile", flush=True)
                 before = after
-    for version, count in right.items() if wanted else ():
-        print(f"{version}: the skill loaded when it should, and only then, in {count} of {len(wanted) * args.times}")
+    for version, counts in right.items() if wanted else ():
+        for kind, names in (("tuned with", wanted.keys() - held_out), ("held out", held_out)):
+            if names:
+                print(f"{version}, messages {kind}: the skill loaded when it should, and only then, in "
+                      f"{sum(counts[n] for n in names)} of {len(names) * args.times}")
+        for name, prompt, _ in requests:
+            if name in wanted and counts[name] < args.times:
+                print(f"  {name}: right in {counts[name]} of {args.times}: {prompt}")
 
 
 def main(argv: list[str] | None = None) -> None:

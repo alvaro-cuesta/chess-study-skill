@@ -44,7 +44,8 @@ class Requests(unittest.TestCase):
 
     def test_triggers_have_both_kinds(self):
         data = json.loads((REPO / "evals" / "triggers.json").read_text(encoding="utf-8"))
-        self.assertEqual({t["should_trigger"] for t in data}, {True, False})
+        for held_out in (True, False):
+            self.assertEqual({t["should_trigger"] for t in data if t.get("held_out", False) == held_out}, {True, False})
         self.assertEqual(len({t["query"] for t in data}), len(data))
 
 
@@ -140,6 +141,17 @@ class Runner(unittest.TestCase):
         self.assertFalse(code, err)
         self.assertIn("trigger01-new-1: ok", out)
         self.assertIn("in 1 of 1", out)
+
+    def test_counts_the_triggers_that_were_held_out_apart(self):
+        some = json.dumps([{"query": "Quiz me", "should_trigger": True},
+                           {"query": "Tic-tac-toe?", "should_trigger": False, "held_out": True}])
+        read = Path.read_text
+        with mock.patch.object(Path, "read_text", lambda p, **k: some if p.name == "triggers.json" else read(p, **k)):
+            code, out, err = self.run_evals("--triggers", "--times", 2)
+        self.assertFalse(code, err)
+        self.assertRegex(out, "tuned with: .* in 2 of 2")
+        self.assertRegex(out, "held out: .* in 0 of 2")
+        self.assertIn("trigger02: right in 0 of 2: Tic-tac-toe?", out)
 
     def test_refuses_the_repository_and_an_old_folder(self):
         code, _, _ = helpers.run(evals.main, "run", REPO / "somewhere", "--eval", "quiz")
