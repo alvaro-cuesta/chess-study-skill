@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Keep an engine running between tool calls, so related searches share its memory.
 
+Read first:
+- Worth it only for a burst of calls on related positions (all the key moments of one game, or one line
+  in depth), and the gain is small. Not for a few calls, nor for --verify on its own, which already uses
+  one engine throughout.
+- Stop it when done.
+
 Every engine tool normally starts its own engine (about 2 s) with an empty hash, and
 that is the normal way to work. A named engine started here stays up, keeps its hash, and is
 used by eval_position.py and analyze_game.py --verify when given `--server NAME`. Searches
@@ -30,16 +36,13 @@ Examples:
 Notes:
 - `start` needs --engine (install_engine.py --help says what each is good at). Tools then take
   it from --server NAME.
-- Worth it for a burst of calls on related positions (checking all the key moments of one
-  game, or one line in depth). Not for a few calls, and not for --verify on its own, which
-  already uses one engine throughout.
 - The gain is small: about 2 s per call, and slightly better evals (1 s searches on 12
   positions were off by 0.75 win% points on average, against 1.42 with a fresh engine, but
   no better at finding the best move).
 - Repeating a search to a fixed depth is not faster, whatever the hash size (so it isn't
   eviction): use --movetime with it, not --depth. Reported depth isn't comparable between
   one thread and many, or a cold and a warm hash; compare nodes too.
-- Stop it when done. If a tool says it isn't running (it stopped itself), start it again.
+- If a tool says it isn't running (it stopped itself), start it again.
 - By default it gets enough hash for 5 s searches. State and logs: .cache/engines/servers/.
 """
 
@@ -61,6 +64,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 import engines  # noqa: E402
 from paths import ENGINES, need  # noqa: E402
 
@@ -349,11 +353,7 @@ def sizes(st: dict) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     from chesskit import ChessError, add_engine_choice, configured, label
-    ap = argparse.ArgumentParser(
-        description="Keep a named engine running between tool calls.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     # "serve" is the background process itself, started by "start": left out of the help.
     sub = ap.add_subparsers(dest="cmd", required=True, metavar="{start,stop,clear,list}")
     for cmd in ("start", "serve"):

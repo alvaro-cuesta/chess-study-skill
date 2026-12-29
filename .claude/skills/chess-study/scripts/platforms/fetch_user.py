@@ -42,6 +42,7 @@ import urllib.parse
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from network import FetchError, http_get_json  # noqa: E402
 from paths import PLAYERS, PROFILE, check, need  # noqa: E402
 
@@ -239,11 +240,7 @@ def set_me(users: list[dict], path: str = PROFILE_FILE) -> None:
 # --------------------------------------------------------------------------- main
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="Fetch player info from Lichess or Chess.com.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     ap.add_argument("users", nargs="*", help="lichess:<name>, chesscom:<name>, or a profile URL")
     ap.add_argument("--me", action="store_true", help="fetch the user's own accounts (data/knowledge/profile.json)")
     ap.add_argument("--set-me", action="store_true",

@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 """Analyze a whole game with a local engine, Lichess-style.
 
+Read first:
+- No mark means no big drop at this depth, not that nothing happened. It doesn't flag: moves in
+  positions already won or lost, where win% hardly moves; blunders the first pass didn't see (--verify
+  only re-searches moves that were flagged or close to it); and moments that cost nothing but teach
+  something.
+- --verify takes about 8 minutes for a 40-move game on a 6-core CPU: run it in the background.
+- --engine is required. Not maia3, which would leave most mistakes unmarked.
+
 Evaluates every position in the main line, then for every move computes the
 mover's win% drop, a Lichess judgment (inaccuracy ?! >= 5, mistake ? >= 10,
 blunder ?? >= 15 win% points), move accuracy, and the engine's best line.
@@ -15,8 +23,6 @@ Examples:
   analyze_game.py data/games/<id>/source.pgn --engine stockfish
   analyze_game.py data/games/<id>/source.pgn --engine stockfish --side me --depth 20 \\
       -o data/games/<id>/engine/annotated.pgn --json data/games/<id>/engine/analysis.json
-  analyze_game.py game.pgn --engine stockfish --all   # list every move, not only flagged ones
-  analyze_game.py game.pgn --engine stockfish --side me --verify   # re-search flagged moves deeper
 
 --verify:
 - Re-searches the positions before and after every flagged move, and every move within 3 win%
@@ -30,16 +36,14 @@ Examples:
 - When a judgment changes, the moves next to it are re-searched too. The report ends with
   the judgments that changed, and the JSON marks each move `verified` (with
   `first_pass_judgment` when it changed).
-- About 8 minutes for a 40-move game on a 6-core CPU: run it in the background. Not exactly
-  reproducible, because its searches are limited by time and use several threads.
+- It isn't exactly reproducible, because its searches are limited by time and use several threads.
 - It takes the whole game, not one move. To look deeper at a single move, or when a verified
   mark is still in doubt, give the move played and the best one a long search:
   eval_position.py ... --engine stockfish --moves "O-O-O,O-O" --movetime 60 (from the position
   before the move).
 
---engine says which engine; there is no default (install_engine.py --help says what each is good
-at). Not maia3: it does estimate who is winning, but without looking ahead, so it would leave
-most mistakes unmarked (in a trial, 120 of the 174 that stockfish marked).
+About the engines: maia3 does estimate who is winning, but without looking ahead: in a trial it left unmarked 120 of
+the 174 mistakes that stockfish marked.
 - The marks are that engine's own opinion, on its own scale. stockfish's compare with Lichess's,
   which uses it too. lc0 may judge quiet positions differently: compare which moves they mark, not
   the numbers, and check one with stockfish before you teach it.
@@ -62,10 +66,6 @@ Notes:
 - eval_position.py's default 5 s reaches about the same depth as the first pass, so it is
   not a deeper second opinion. Use it for the candidate moves and lines you are going to
   talk about.
-- What it doesn't flag: moves in already-won or already-lost positions, where win% hardly
-  moves; blunders the first pass didn't see, because --verify only re-searches moves that
-  were flagged or close to it; and moments that cost nothing but teach something. No mark
-  means no big drop at this depth, not that nothing happened.
 """
 
 from __future__ import annotations
@@ -82,6 +82,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from chesskit import (ChessError, add_engine_args, chosen_engine, cloud_eval, cp_of, engine_limit, engine_name,  # noqa: E402
                       fmt_pov, game_accuracy, limit_desc, judge, line_san, load_game, move_accuracy,
                       move_label, open_engine, open_engines, engine_settings, hash_size, parse_side, selector, win_percent)
@@ -413,11 +414,7 @@ def print_report(game, report: dict, engine_desc: str, side, show_all: bool) -> 
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="Analyze a game with a local engine, Lichess-style.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     ap.add_argument("pgn", help="PGN file ('-' for stdin)")
     ap.add_argument("--game", type=int, default=1, help="which game in a multi-game PGN (1-based)")
     add_engine_args(ap, depth=20, threads=False)

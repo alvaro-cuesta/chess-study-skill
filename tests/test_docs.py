@@ -16,6 +16,12 @@ SUBCOMMANDS = {"cqli": ["status", "install", "search", "remove"], "player_games"
                "engine_server": ["start", "stop", "clear", "list"],
                "live_board": ["open", "show", "go", "play", "setup", "back", "point", "note", "pause", "confirm", "watch",
                               "close"]}
+def described(tool: str) -> str:
+    """What a tool says of itself, its subcommands' own texts included."""
+    m = sys.modules[tool]
+    return "\n".join([m.__doc__, *(v for k, v in vars(m).items() if k.endswith("_HELP"))])
+
+
 DOCS = {p.relative_to(SKILL).as_posix(): p.read_text(encoding="utf-8")
         for p in (SKILL / "SKILL.md", *sorted(SKILL.glob("references/**/*.md")))}
 OPTION = re.compile(r"(?<![\w-])--[a-z][a-z-]*")
@@ -46,6 +52,18 @@ class Docs(unittest.TestCase):
                     code, _, err = run(sys.modules[tool].main, *args, encoding="cp1252")
                     self.assertEqual(code, 0, err)
 
+    def test_what_to_read_first_is_above_the_options(self):
+        """Agents often print only the first 30 lines of a --help."""
+        for tool in TOOLS:
+            for args in [["--help"]] + [[c, "--help"] for c in SUBCOMMANDS.get(tool, [])]:
+                out = run(sys.modules[tool].main, *args)[1]
+                with self.subTest(tool, args=args):
+                    self.assertLessEqual(out.count("Read first:"), 1)
+                    if "Read first:" in out:
+                        block = out.index("Read first:")
+                        self.assertLess(block, out.index("\noptions:"))
+                        self.assertLessEqual(out[:out.index("\n\n", block)].count("\n"), 30)
+
     def test_skill_md_lists_every_tool(self):
         listed = re.findall(r"^- \*\*`(\w+)/(\w+)\.py`\*\*", DOCS["SKILL.md"], re.M)
         self.assertEqual({name: folder for folder, name in listed}, {t: FOLDERS[t] for t in TOOLS})
@@ -71,7 +89,7 @@ class Docs(unittest.TestCase):
                         self.assertTrue((SKILL / path).is_file() or (p.parent / path).is_file())
 
     def test_scripts_named_in_the_docs_exist(self):
-        texts = {**DOCS, **{t: sys.modules[t].__doc__ for t in TOOLS}}
+        texts = {**DOCS, **{t: described(t) for t in TOOLS}}
         for name, text in texts.items():
             for script in re.findall(r"(?<!\$)\b(\w+)\.py\b", text):
                 with self.subTest(name, script=script):
@@ -79,7 +97,7 @@ class Docs(unittest.TestCase):
 
     def test_options_in_a_commands_example_belong_to_that_tool(self):
         """`tool.py ... --option`, up to the end of the line, code span or clause."""
-        texts = {**DOCS, **{t: sys.modules[t].__doc__.replace("\\\n", " ") for t in TOOLS}}
+        texts = {**DOCS, **{t: described(t).replace("\\\n", " ") for t in TOOLS}}
         for name, text in texts.items():
             for tool, rest in re.findall(r"\b(\w+)\.py((?: (?!and )[^`\n#;|]*)?)", text):
                 if tool in self.options:
@@ -90,7 +108,7 @@ class Docs(unittest.TestCase):
     def test_examples_name_the_engine(self):
         """No tool has a default engine, so an example without one would fail."""
         for name in TOOLS:
-            for line in re.findall(r"^  (\w+\.py .*)$", sys.modules[name].__doc__.replace("\\\n", " "), re.M):
+            for line in re.findall(r"^  (\w+\.py .*)$", described(name).replace("\\\n", " "), re.M):
                 with self.subTest(name, example=line):
                     if re.match(r"(eval_position|analyze_game|benchmark_engine)\.py|engine_server\.py start", line):
                         self.assertRegex(line, r"--(engine|server|show|missing|decline)\b")
@@ -105,7 +123,7 @@ class Docs(unittest.TestCase):
                 with self.subTest(name, option=option):
                     self.assertIn(option, self.all_options)
         for tool in TOOLS:
-            for option in set(OPTION.findall(sys.modules[tool].__doc__)):
+            for option in set(OPTION.findall(described(tool))):
                 with self.subTest(tool, option=option):
                     self.assertIn(option, self.all_options)
 
@@ -151,7 +169,7 @@ class Docs(unittest.TestCase):
         headings = set(re.findall(r"^#+ (.+)$", "\n".join(DOCS.values()), re.M))
         titles = {h.split(":")[0].strip("` ") for h in headings}
         titles |= {" ".join(b.split()).rstrip(".") for b in re.findall(r"\*\*([^*]+)\*\*", "\n".join(DOCS.values()))}
-        texts = {**DOCS, **{t: sys.modules[t].__doc__ for t in TOOLS}}
+        texts = {**DOCS, **{t: described(t) for t in TOOLS}}
         for name, text in texts.items():
             for title in re.findall(r'(?:COACH|REVIEW|PRACTICE|SKILL|FILES)\.md`?,\s+"([^"]+)"', text):
                 with self.subTest(name, section=title):

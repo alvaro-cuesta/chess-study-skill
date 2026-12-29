@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
 """Collections of other people's games, to search on this computer with toolkit.py.
 
+Read first:
+- Ask the user before a download, with its size, except for classics: they are as small as a few games.
+  What is here already is yours to use whenever it helps, without asking.
+- Each database is sorted into groups (people or engines, ordinary chess or a variant): say which one
+  you want in each search.
+- Don't compare Lichess ratings with FIDE's: they are different scales.
+
 For what the opening explorer can't answer, because it only knows exact positions: model games for a
 pawn structure, a plan or an ending; the same sacrifice where it works and where it doesn't; what
 really goes wrong at a rating, instead of what is said about it; positions for exercises.
@@ -23,9 +30,6 @@ Where they come from (add NAME):
   a file          A PGN that the user already has, also in a .zip, .7z or .zst: "add PATH --name NAME".
                   For example Lumbra's Gigabase (lumbrasgigabase.com, over 13 million games, free for
                   non-commercial use), whose page asks the user to accept its terms first
-
-Ask the user before a download, with its size, except for classics: they are as small as a few games.
-What is here already is yours to use whenever it helps, without asking.
 
 Examples:
   game_databases.py list                                        # what is here, and what there is
@@ -60,7 +64,6 @@ Notes:
   Adding more months or players to one that is here needs the same filters again.
 - The evals of online games are there because somebody asked for them, so those games may not be
   typical. A month's beginning is also only its first hours.
-- Don't compare Lichess ratings with FIDE's: they are different scales.
 - They go in .cache/databases/NAME/GROUP/, in files of up to 5,000 games. For tens of thousands
   of games, share the files among several processes (toolkit.py --help).
 - These are for private study: don't publish a collection, or put one in the user's data/.
@@ -93,6 +96,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from network import DROPPED, USER_AGENT, FetchError, blocked_hint, dropped, http_get, urlopen  # noqa: E402
 from paths import DATABASES, need  # noqa: E402
 from chesskit import openings_by_position  # noqa: E402
@@ -800,9 +804,7 @@ def positive(text: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Collections of other people's games, to search with toolkit.py.",
-                                 formatter_class=argparse.RawDescriptionHelpFormatter,
-                                 epilog=__doc__.split("\n", 1)[1].strip())
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     sub = ap.add_subparsers(dest="command", required=True)
     p = sub.add_parser("list", help="what is here, and what can be added")
     p.add_argument("--players", nargs="?", const="", metavar="TEXT", help="the players in classics, or those with this text")

@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Download a chess engine into a local folder (no system-wide install).
 
+Read first:
+- **Ask the user before installing one, with its size**, which --list shows.
+- Say which one: there is no default, here or in the tools that use them (--engine NAME).
+
 Each goes into .cache/engines/<name>/, is checked by having it play a move, and is recorded in
 .cache/engines/<name>/engine.json, where the engine tools find it. Standard library only.
 
-Say which one: there is no default, here or in the tools that use them (--engine NAME). Choose
-by what you want to know. These strengths are what their authors or users say of them, not
+Choose by what you want to know. These strengths are what their authors or users say of them, not
 something we measured (small trials of our own are noted):
 
   stockfish     the strongest, and the one Lichess analyzes with, so the evals can be compared.
@@ -53,7 +56,6 @@ Builds and networks (--build, --net):
   name for the engine tools too.
 
 Notes:
-- **Ask the user before installing one, with its size**, which --list shows.
 - Without --build or --net, it updates the builds that are installed, and keeps the networks.
 - Nothing is installed outside .cache/engines/, which is gitignored, and --remove deletes it. Old
   versions are removed once the new one works. They run with the user's permissions, like any
@@ -95,6 +97,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from engines import (ENGINES, ROOT, SYSTEM, engine_command, installed, installed_info, joined, label,  # noqa: E402
                      maia3_command, missing, resolve, start_command)
 from network import (DROPPED, USER_AGENT, FetchError, blocked_hint, dropped, http_get_json,  # noqa: E402
@@ -557,11 +560,7 @@ def _size(build: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="Download a chess engine into a local folder.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     ap.add_argument("engine", nargs="?", choices=ENGINES, help="which one")
     ap.add_argument("--dest", type=Path, help="install in this folder instead, of its own (default: .cache/engines/<engine>, where the tools look)")
     ap.add_argument("--tag", help="release tag, e.g. sf_19 (default: latest)")

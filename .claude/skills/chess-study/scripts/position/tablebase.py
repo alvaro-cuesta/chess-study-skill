@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Exact endgame results from the tablebases (up to 7 pieces, and many positions with 8).
 
+Read first:
+- With 8 pieces, not every position is there, and the wins don't take the 50-move rule into account.
+  The output says which source answered, and what it lacks.
+
 Reports the result with perfect play for the side to move (win / draw / loss,
 including 50-move-rule "cursed win" / "blessed loss"), distance to mate (DTM) and
 to zeroing (DTZ), and every legal move ranked by its result.
@@ -21,10 +25,10 @@ Notes:
 - With 8 pieces, Lichess only has positions with a pair of opposing pawns and more than one
   pawn of material for each side; the output says so when it doesn't have one. It gives the
   distance to conversion (DTC: moves to the next capture, promotion or mate) instead of DTM
-  and DTZ, so its wins don't take the 50-move rule into account.
+  and DTZ.
 - With local tables, DTZ is sometimes one ply off (Syzygy stores it rounded in some
   positions; results are exact), and moves are ranked by DTZ.
-- Positions with castling rights always go to Lichess. The output says which source answered.
+- Positions with castling rights always go to Lichess.
 """
 
 from __future__ import annotations
@@ -37,6 +41,7 @@ import urllib.parse
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from chesskit import ChessError, add_position_args, resolve_position  # noqa: E402
 import engines  # noqa: E402
 from network import FetchError, http_get_json  # noqa: E402
@@ -112,11 +117,7 @@ def local_lookup(board: chess.Board) -> dict | None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="Look up a position in the Lichess endgame tablebase.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     add_position_args(ap)
     ap.add_argument("--json", action="store_true", help="print the raw tablebase answer")
     ap.add_argument("--online", action="store_true",

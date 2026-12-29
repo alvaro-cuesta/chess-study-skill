@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """List the facts of a position, exact from the rules. No engine.
 
-It counts and lists; it doesn't look for tactics or plans. Each section is complete for
-what its heading says, and says what it leaves out: material, king safety, pawn structure
+Read first:
+- It counts and lists; it doesn't look for tactics or plans. Whether any of it matters is for you to
+  work out, with eval_position.py to check.
+- Each section is complete for what its heading says, and says what it leaves out.
+
+Sections: material, king safety, pawn structure
 (half-open files, pawns no pawn can protect, squares no pawn can attack, pawn breaks,
 majorities, bishops), piece activity, undefended pieces, attackers and defenders of every
 attacked piece, enemy pieces lined up on one line, and each side's checks, captures and
-mates in one. Whether any of it matters is for the reader to work out, with
-eval_position.py to check.
+mates in one.
 
 Examples:
   inspect_position.py --fen "<FEN>"
@@ -54,6 +57,7 @@ import sys
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from chesskit import (PIECE_NAMES, PIECE_VALUES, ChessError, add_position_args, opening_name,  # noqa: E402
                       resolve_position)
 
@@ -518,11 +522,7 @@ def print_text(d: dict) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="List the concrete facts of a chess position.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     add_position_args(ap)
     ap.add_argument("--json", action="store_true", help="print JSON instead of text")
     opts = ap.parse_args(argv)

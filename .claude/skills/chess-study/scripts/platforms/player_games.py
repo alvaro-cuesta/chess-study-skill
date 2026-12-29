@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """A player's game history: download it, summarize it, list games, pull games out to study.
 
+Read first:
+- Back any pattern you report with the numbers and the sample size. stats and moves have their own --help,
+  with how to read them without being misled: read it before you use one.
+- If the last sync is old, sync again before stats.
+- To study a game, extract it and work in its folder.
+
 Everything lives in data/players/<site>-<username>/ (shared with fetch_user.py):
   profile.json         account info and ratings (fetch_user.py)
   history.json         sync state: last game seen, games still being played, when, how many
@@ -18,20 +24,21 @@ Subcommands (each has its own --help):
            arrived, and say what is missing. Wait for it only if the question needs every game.
            Lichess games come with clocks (since 2017), evals (where analyzed), opening and
            accuracy. A Lichess token makes it faster, especially for the user's own games
-           (about a minute for 5,500). Without one, it was about 24 games per second. Re-sync before stats if the last sync is old.
+           (about a minute for 5,500). Without one, it was about 24 games per second.
   stats    score overall and by color, per speed with the rating trend, openings by family
            per color with the winning chances after move 10, types of endgame with what the
            player entered them with and scored, how wins and losses ended, how often the
            player's or the opponent's clock was low at the end and the score in those games,
            score against stronger / similar / weaker opponents, median length, the sites'
-           average accuracy. It replays every game: about 10 s for 5,500
+           average accuracy. It replays every game: about 10 s for 5,500. How to read it: stats --help
   moves    every move of the matching games, the player's and the opponent's, as data for a script:
            one JSON object per line. For questions that stats doesn't answer ("do I spend my time
            on the moves that matter?"). About 40 s for 6,300 games. With --positions, each row
-           also has the position, to ask an engine about many of them (eval_many.py)
+           also has the position, to ask an engine about many of them (eval_many.py). What the rows have, and
+           how not to misread them: moves --help
   list     matching games, newest first, with links and study ids
   extract  copy games from the history into data/games/<id>/, without a download, oriented to
-           that player's side (the user's, if they played it). To study a game, extract it, then analyze it there.
+           that player's side (the user's, if they played it).
            For Lichess's best moves too, fetch it with fetch_game.py --save instead.
 
 Players are lichess:<name>, chesscom:<name>, a profile URL, or --me (the user's
@@ -57,57 +64,10 @@ variant).
 
 Notes:
 - Use stats and list to find patterns and pick games worth studying, e.g. losses on time,
-  the worst-scoring opening, or losses to lower-rated players. Back any pattern you report
-  with the numbers, and note the sample size.
+  the worst-scoring opening, or losses to lower-rated players.
 - One speed can mix time controls, and 3+2 is not played like 5+3: compare two sites or two
   periods at the same --time-control. The score doesn't compare them either, because opponents
   are matched by rating: it stays near 50% at any level.
-
-Reading the openings and endgames in stats:
-- They say where points are lost, not why: look at some of the games for that.
-- "±" is two standard errors: a difference smaller than that may be chance. For scores it is
-  100/√games, slightly wide.
-- Winning chances are Lichess's win% for the player, from the evals saved in the games. Only
-  games someone had analyzed have them: not a random sample, so compare them with the score
-  next to them, which is from the same games, and not with the score of all the games.
-  Chess.com games have none. A game that ended before move 10 counts with its last position.
-- Compare an opening with the "all openings" line of its color. Usual chances after move 10
-  and a lower score: the points go later. Lower chances already: the opening itself.
-- An endgame starts with 6 or fewer pieces on the board, both sides together, without counting
-  kings and pawns. Its type is which pieces are left ("rooks": nothing but rooks, kings and
-  pawns). A type counts if it lasts at least 2 moves once any exchange under way is over: games
-  that end sooner are left out, and one game can be in several types.
-- Ahead, level and behind are in points (pawn 1, knight and bishop 3, rook 5, queen 9) on
-  entering. The score when behind is what the opponents let slip when they are ahead: compare
-  it with what the player lets slip.
-
-The rows that moves prints (null: not known):
-- game (study id), date, speed, time_control, opening; color, result, rating: the player's, also
-  in the opponent's moves; opponent_rating.
-- mine: true for the player's moves, false for the opponent's. The rest is about whoever moved.
-- at (24w, as --at takes it in the other tools), san, piece, capture, recapture (takes back where
-  the move before captured), check (gives check), legal: how many legal moves there were (1: forced).
-- left: seconds on the clock before the move. spent: seconds the move took, give or take one. Both
-  are null for each side's first move.
-- pieces: on the board before the move, both sides together, without kings and pawns (6 or fewer
-  is an endgame in stats). balance: material before the move, in points, for whoever moved.
-- before, after: Lichess's win% (0-100) before and after the move, for whoever moved. Lichess calls
-  a drop of 5 an inaccuracy, 10 a mistake and 15 a blunder.
-- Only with --positions: uci, the move as engines write it (g1f3); fen, the position before the move;
-  history, the position up to 7 moves earlier and the moves from it to fen, which maia3 looks at.
-
-Asking the rows a question:
-- Pipe them into a script (for l in sys.stdin: json.loads(l)) and print only the answer: there are
-  about 60 rows per game. They aren't kept anywhere, so they always match the games. For several
-  questions in a row, a temporary file is fine, but don't keep it.
-- Compare with the opponents (mine: false), who have about the same rating: most of what stands out
-  is how everybody plays.
-- before and after come from the games with evals, which aren't a random sample (see above).
-- What goes together isn't a cause. Quick moves have fewer mistakes because easy moves are played
-  quickly. Leave out what can't go wrong or doesn't matter: forced moves, recaptures, the first
-  moves, positions already won or lost.
-- The moves of a game aren't independent, so count games too, and get the margin from whole games.
-- Give the user a few of the games behind the answer, and say what you left out.
 """
 
 from __future__ import annotations
@@ -131,6 +91,7 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from fetch_game import save_into, say_abandoned  # noqa: E402
 from fetch_user import PLAYERS_DIR, load_json, my_accounts, parse_user, player_dir, write_json  # noqa: E402
+from helptext import from_docstring  # noqa: E402
 from network import (DROPPED, USER_AGENT, FetchError, blocked_hint, dropped, http_get_json,  # noqa: E402
                      lichess_token, proxy_denied, urlopen)
 from paths import GAMES, need  # noqa: E402
@@ -147,6 +108,62 @@ FAMILY_WORDS = ("Defense", "Defence", "Opening", "Game", "Gambit", "Attack", "Sy
 
 
 # --------------------------------------------------------------------------- helpers
+
+STATS_HELP = """Summarize the history.
+
+Read first:
+- It says where points are lost, not why: look at some of the games for that.
+- "±" is two standard errors: a difference smaller than that may be chance.
+- Winning chances come only from the games that someone had analyzed, which aren't a random sample. Compare
+  them with the score next to them, which is from the same games, not with the score of all the games.
+
+Reading the openings and endgames in stats:
+- The "±" of a score is 100/√games, which is slightly wide.
+- Winning chances are Lichess's win% for the player, from the evals saved in the games. Chess.com
+  games have none. A game that ended before move 10 counts with its last position.
+- Compare an opening with the "all openings" line of its color. Usual chances after move 10
+  and a lower score: the points go later. Lower chances already: the opening itself.
+- An endgame starts with 6 or fewer pieces on the board, both sides together, without counting
+  kings and pawns. Its type is which pieces are left ("rooks": nothing but rooks, kings and
+  pawns). A type counts if it lasts at least 2 moves once any exchange under way is over: games
+  that end sooner are left out, and one game can be in several types.
+- Ahead, level and behind are in points (pawn 1, knight and bishop 3, rook 5, queen 9) on
+  entering. The score when behind is what the opponents let slip when they are ahead: compare
+  it with what the player lets slip.
+"""
+MOVES_HELP = """Print every move of the matching games as data, for a script.
+
+Read first:
+- Compare with the opponents (mine: false), who have about the same rating: most of what stands out is how
+  everybody plays.
+- What goes together isn't a cause. Quick moves have fewer mistakes because easy moves are played quickly.
+- before and after are only there in the games that someone had analyzed, which aren't a random sample.
+
+The rows that moves prints (null: not known):
+- game (study id), date, speed, time_control, opening; color, result, rating: the player's, also
+  in the opponent's moves; opponent_rating.
+- mine: true for the player's moves, false for the opponent's. The rest is about whoever moved.
+- at (24w, as --at takes it in the other tools), san, piece, capture, recapture (takes back where
+  the move before captured), check (gives check), legal: how many legal moves there were (1: forced).
+- left: seconds on the clock before the move. spent: seconds the move took, give or take one. Both
+  are null for each side's first move.
+- pieces: on the board before the move, both sides together, without kings and pawns (6 or fewer
+  is an endgame in stats). balance: material before the move, in points, for whoever moved.
+- before, after: Lichess's win% (0-100) before and after the move, for whoever moved. Lichess calls
+  a drop of 5 an inaccuracy, 10 a mistake and 15 a blunder.
+- Only with --positions: uci, the move as engines write it (g1f3); fen, the position before the move;
+  history, the position up to 7 moves earlier and the moves from it to fen, which maia3 looks at.
+
+Asking the rows a question:
+- Pipe them into a script (for l in sys.stdin: json.loads(l)) and print only the answer: there are
+  about 60 rows per game. They aren't kept anywhere, so they always match the games. For several
+  questions in a row, a temporary file is fine, but don't keep it.
+- Leave out what can't go wrong or doesn't matter: forced moves, recaptures, the first
+  moves, positions already won or lost.
+- The moves of a game aren't independent, so count games too, and get the margin from whole games.
+- Give the user a few of the games behind the answer, and say what you left out.
+"""
+
 
 def iso(ts: float) -> str:
     return dt.datetime.fromtimestamp(ts, tz=dt.timezone.utc).isoformat(timespec="seconds")
@@ -992,11 +1009,7 @@ def resolve_players(o) -> list[tuple[str, str]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="Download and study a player's game history.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def players_args(p):
@@ -1009,11 +1022,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--latest", type=count, metavar="N",
                    help="only the last N games (on Chess.com, whole months until there are N); "
                         "a later sync without it gets the rest")
-    p = sub.add_parser("stats", help="summarize the history")
+    p = sub.add_parser("stats", help="summarize the history", **from_docstring(STATS_HELP))
     players_args(p)
     add_filters(p)
     p.add_argument("--top", type=int, default=6, help="openings to list per color (default 6)")
-    p = sub.add_parser("moves", help="print every move of the matching games as data, for a script")
+    p = sub.add_parser("moves", help="print every move of the matching games as data, for a script", **from_docstring(MOVES_HELP))
     players_args(p)
     add_filters(p)
     p.add_argument("--positions", action="store_true",

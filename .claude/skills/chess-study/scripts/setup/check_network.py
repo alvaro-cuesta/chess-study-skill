@@ -25,6 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from engines import ENGINES  # noqa: E402
 from network import DROPPED, USER_AGENT, proxy_denied, refusal, urlopen  # noqa: E402
 
@@ -103,11 +104,7 @@ def failure(e: Exception) -> tuple[str, str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="Check the web domains the chess-study skill needs.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     ap.add_argument("--only", help=f"comma separated features: {', '.join(FEATURES)}")
     ap.add_argument("--json", action="store_true")
     opts = ap.parse_args(argv)

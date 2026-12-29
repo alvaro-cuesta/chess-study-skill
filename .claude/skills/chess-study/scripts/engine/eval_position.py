@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Evaluate one position with an engine: top lines, or specific candidate moves.
 
+Read first:
+- Scores are from White's point of view (like Lichess's), and win% is for the side to move.
+- Before you teach a move or a claim, check it with the strongest engine, stockfish.
+- Each engine has its own scale for evals: between engines, compare the moves, not the numbers.
+- The default 5 s is no deeper than analyze_game.py's first pass, so it isn't a second opinion on it.
+
 Or see what a player of some rating would play in it (--elo).
 
 Use it to check an idea before writing it down: "is 24. Qh5 really winning?",
@@ -8,11 +14,9 @@ Use it to check an idea before writing it down: "is 24. Qh5 really winning?",
 
 Examples:
   eval_position.py --fen "<FEN>" --engine stockfish                   # top 3 lines, 5 seconds
-  eval_position.py game.pgn --at 23b --engine stockfish --multipv 5
   eval_position.py game.pgn --at 23b --engine stockfish --moves "Qh5,Nf3,d4"  # compare candidate moves
   eval_position.py game.pgn --at 23b --engine stockfish --line "Qh5 g6"  # play a line first, then evaluate
-  eval_position.py game.pgn --at 23b --engine stockfish --movetime 15 --json   # think longer
-  eval_position.py game.pgn --at 23b --engine stockfish --depth 20
+  eval_position.py game.pgn --at 23b --engine stockfish --movetime 15   # think longer
   eval_position.py game.pgn --at 11b --engine stockfish --compare "O-O,O-O-O" --then "c6 f4"  # like with like
 
   eval_position.py game.pgn --at 23w --engine lc0                    # how does it judge this one?
@@ -21,21 +25,15 @@ Examples:
   eval_position.py game.pgn --at 14b --engine maia3 --elo 1500 --moves Nf6   # how likely is this move?
   eval_position.py --fen "<FEN>" --engine maia3 --elo 1500           # a reply in a game with the user
 
-Scores are shown from White's point of view (like Lichess) and as win% for the
-side to move.
-
 --compare plays each candidate, then the same follow-up (--then), and evaluates both
 points, so candidates are compared like with like rather than each by its own best line.
 
---engine says which engine; there is no default. Choose by the question: install_engine.py --help
-says what each is good at.
-- Each has its own scale for evals: between engines, compare the moves, not the numbers.
+Choose the engine by the question: install_engine.py --help says what each is good at.
 - lc0 and maia3 have several configurations (--build, --net): install_engine.py --list shows the
   installed ones, and the answer says which one it came from.
 - lc0's nvidia build uses the graphics card, so it can run at the same time as another engine.
-- Before you teach a move or a claim, check it with the strongest, stockfish.
 
---elo asks what a player of that rating would play, or several: 1100,1500,1900.
+With --elo:
 - maia3 needs it, because its whole answer depends on whose moves you ask about. Its ratings are
   Lichess's, from 600 to 2600: a Chess.com rating isn't the same number. It shows the likely
   moves with their chances, and draws one at random with those chances, as if a person had moved:
@@ -73,6 +71,7 @@ import sys
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from chesskit import (ChessError, add_engine_args, add_position_args, chosen_engine,  # noqa: E402
                       cloud_eval, engine_limit, engine_name, fmt_pov, label, limit_desc, limit_strength, line_san,
                       open_engine, opening_name, parse_move, resolve_position, win_percent)
@@ -249,11 +248,7 @@ def _eval_at(engine, b: chess.Board, limit, pv_length: int) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="Evaluate a position with a local engine.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     add_position_args(ap)
     add_engine_args(ap, movetime=5)
     ap.add_argument("--multipv", type=int, default=3, help="number of lines (default 3)")

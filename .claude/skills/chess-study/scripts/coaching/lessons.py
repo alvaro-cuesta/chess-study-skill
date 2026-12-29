@@ -43,6 +43,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from chesskit import ChessError, find_node, load_game, move_label, opening_name, user_color  # noqa: E402
 from links import analysis_link, game_link, game_meta  # noqa: E402
 from paths import GAMES, KNOWLEDGE, check, need  # noqa: E402
@@ -377,9 +378,7 @@ def new_section(title: str, rule: str, training: list[str]) -> list[str]:
 # --------------------------------------------------------------------------- main
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Keep data/knowledge/lessons.md consistent.",
-                                 formatter_class=argparse.RawDescriptionHelpFormatter,
-                                 epilog=__doc__.split("\n", 1)[1].strip())
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list", help="the lessons and their counts")
     a = sub.add_parser("add", help="add a game under a lesson")

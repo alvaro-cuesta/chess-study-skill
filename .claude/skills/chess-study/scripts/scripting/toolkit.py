@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Tools for your own scripts about chess: search games for positions and patterns, and edit PGNs.
 
+Read first:
+- A pattern only finds what it describes. Try it first on a position that it must find and on one that it
+  must not, above all before you say that something never happened.
+- Tell the user what you searched for, not only what it's called (a pinned knight isn't always a
+  problem), in how many games, and what was left out.
+
 It's a Python module. Start your script with these lines, then run it with python as any other:
   import sys; sys.path.insert(0, "<the folder of this file>")
   from toolkit import *
@@ -101,9 +107,6 @@ Many games:
             print(sum(pool.map(count, game_databases.files("broadcasts/standard"))))
 
 Notes:
-- A pattern only finds what it describes. Try it first on a position that it must find and on one that
-  it must not, above all before you say that something never happened. Tell the user what you
-  searched for, not only what it's called: a pinned knight isn't always a problem.
 - Put cheap tests before board.legal_moves and p.row().
 - Keep one-off scripts in a temporary folder.
 """
@@ -123,6 +126,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from chesskit import (PIECE_VALUES, ChessError, comments_of, find_node, line_san, line_tokens,  # noqa: E402
                       load_game, move_label, opening_name, parse_move, play_line, set_comment, user_color, win_percent)
 import game_databases  # noqa: E402
@@ -614,9 +618,7 @@ def save_pgn(game: chess.pgn.Game, path: str | Path) -> None:
 # --------------------------------------------------------------------------- main
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Tools for your own scripts about chess.",
-                                 formatter_class=argparse.RawDescriptionHelpFormatter,
-                                 epilog=__doc__.split("\n", 1)[1].strip())
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     ap.add_argument("-c", dest="code", metavar="CODE", required=True, help="run this code, for a quick question")
     ap.add_argument("args", nargs=argparse.REMAINDER, help="passed on to it, in sys.argv")
     sys.stdout.reconfigure(encoding="utf-8")

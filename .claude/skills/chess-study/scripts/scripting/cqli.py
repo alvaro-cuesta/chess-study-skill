@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Search games with CQLi, a program with its own language for chess searches (optional).
 
+Read first:
+- NEVER TRUST "0 CQL matches" BEFORE TESTING THE SEARCH on a game that it must find: a search with a
+  mistake often gives no error, only no matches.
+- Read the parts of its guide named below before you write a search.
+- Never install it without asking the user.
+
 toolkit.py is the normal way to search, and nothing needs CQLi. It is worth it for:
 - what could have been played: it tries every legal move in every position some 100 times
   faster than Python (who had a mate in one and didn't see it?);
@@ -12,7 +18,7 @@ and clocks, and have the comment {CQL} at each position found.
 
 Commands:
   status    whether it's here, and where its guide is
-  install   download it: 4 MB. Never without asking the user: say that it's by Robert Gamble
+  install   download it: 4 MB. When you ask the user, say that it's by Robert Gamble
             (cql64.com), free (BSD license), and that the program isn't signed. For Windows, Linux and
             macOS, but nobody has tried the macOS one here yet. If the user has their own cqli on
             the PATH, that works too
@@ -28,9 +34,7 @@ mistakes (section 30). "status" says where it is on this computer. Online:
                                     language, so go there only for more examples: "expository-examples/"
                                     has some 30 named mates (Arabian, Boden's, smothered...) ready to use
 
-NEVER TRUST "0 CQL matches" BEFORE TESTING THE SEARCH on a game that it must find: a search with a
-mistake often gives no error, only no matches. Use a game that you know has it, or write a short PGN.
-For a single position, this is enough:
+To test a search, use a game that you know has what you are looking for, or write a short PGN. For a single position, this is enough:
   [FEN "6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1"]
   [SetUp "1"]
 
@@ -78,6 +82,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 import game_databases  # noqa: E402
 from fetch_user import my_accounts, parse_user, player_dir  # noqa: E402
 from install_engine import fetch, safe_extract, system  # noqa: E402
@@ -220,9 +225,7 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else list(argv)
     at = argv.index("--") if "--" in argv else len(argv)
     argv, extra = argv[:at], argv[at + 1:]
-    ap = argparse.ArgumentParser(description="Search games with CQLi, a fast program with its own language (optional).",
-                                 formatter_class=argparse.RawDescriptionHelpFormatter,
-                                 epilog=__doc__.split("\n", 1)[1].strip())
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     sub = ap.add_subparsers(dest="command", required=True)
     sub.add_parser("status", help="whether it's here, and where its guide is")
     sub.add_parser("install", help="download it (4 MB): ask the user first")

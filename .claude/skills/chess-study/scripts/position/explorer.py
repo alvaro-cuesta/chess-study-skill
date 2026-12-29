@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Opening explorer: what masters (or Lichess players) play in a position, and where a game left theory.
 
+Read first:
+- If there is no token for the lichess database, tell the user how to get one instead of skipping it:
+  they can log in with lichess_login.py or give you a token of their own. masters needs none.
+- A rating in --ratings is a group that runs up to the next one: 1400 alone is 1400-1599.
+
 Databases:
   masters  OTB games of 2200+ players (works without a token)
   lichess  all rated Lichess games, filterable by rating and speed
@@ -12,8 +17,7 @@ Examples:
   explorer.py data/games/<id>/source.pgn --deviation                 # where did the game leave the book?
   explorer.py game.pgn --deviation --db lichess --ratings 1400,1600 --speeds blitz,rapid   # 1400-1799
 
-Rating groups (--ratings): 0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500. Each runs up to
-the next one, so 1400 alone is 1400-1599. Any other number is refused: Lichess would quietly
+Rating groups (--ratings): 0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500. Any other number is refused: Lichess would quietly
 use the group below it.
 
 Notes:
@@ -21,8 +25,6 @@ Notes:
   notable games with Lichess links.
 - --deviation walks the game until the played move is out of book, and shows the last book
   move and the popular alternatives at that point.
-- If there is no token for the lichess database, tell the user how to get one instead of
-  skipping it: they can log in with lichess_login.py or give you a token of their own.
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ import urllib.parse
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from chesskit import (ChessError, add_position_args, load_game, move_label, resolve_position,  # noqa: E402
                       selector)
 from network import FetchError, http_get_json, lichess_token  # noqa: E402
@@ -146,11 +149,7 @@ def deviation(game, opts) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="Query the Lichess opening explorer.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     add_position_args(ap, default_at="start")
     ap.add_argument("--db", choices=["masters", "lichess"], default="masters")
     ap.add_argument("--ratings", help="lichess db: rating groups, each up to the next (1400 = 1400-1599)")

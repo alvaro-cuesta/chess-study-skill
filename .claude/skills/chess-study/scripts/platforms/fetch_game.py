@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
 """Download chess games as PGN from Lichess or Chess.com.
 
+Read first:
+- --save puts a game in its own folder in data/games/, where the other tools and later sessions look
+  for it. Without it, the PGN is only printed.
+- For an analyzed Lichess game, --save also writes engine/lichess.json: Lichess's best move for each
+  mistake. It's only one move per mistake, from a short search: check with an engine whether others
+  hold, before you build on it.
+
 Accepts game URLs, bare game ids, or prefixed ids, and prints PGN to stdout
 (or writes it to a file with --out). Standard library only.
 
@@ -35,8 +42,7 @@ Notes:
   Opening tag. A study export includes every chapter, with comments and variations.
 - For an analyzed Lichess game, they also write engine/lichess.json: the moves that Lichess
   marked as inaccuracies, mistakes and blunders, each with its evals, Lichess's best move and a
-  line. They answer "what should I have played?" there without a local engine. Only one move per
-  mistake, from a short search: check with an engine whether others hold, before you build on it.
+  line. They answer "what should I have played?" there without a local engine.
   They aren't in source.pgn, so that the live board doesn't show the user the answers.
 - Unlisted and private studies need a Lichess token with the study:read scope: either
   lichess_login.py --private-studies, or one that the user creates, in $LICHESS_TOKEN or
@@ -65,6 +71,7 @@ import uuid
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from network import FetchError, http_get, http_get_json, lichess_token  # noqa: E402
 from paths import GAMES, PROFILE, check, need  # noqa: E402
 
@@ -399,11 +406,7 @@ def save_into(root: str, cid: str, pgn: str, raw: str, url: str,
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="Download chess games as PGN from Lichess or Chess.com.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     ap.add_argument("games", nargs="+", help="game URL, id, or prefixed id (lichess:ID, chesscom:ID)")
     ap.add_argument("-o", "--out", help="write PGN to this file instead of stdout")
     ap.add_argument("--save", action="store_true",

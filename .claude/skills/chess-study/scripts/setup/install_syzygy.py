@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Download Syzygy endgame tablebases for the local engines that can read them (optional).
 
+Read first:
+- Never download without asking the user: it is a large download, and pointless on a short-lived
+  machine. The tools work without the tables.
+
 With them, an engine knows the exact result of every position with 5 pieces or fewer
 that its search reaches, so it judges simplifications into such endgames correctly.
 tablebase.py reads them too, for positions with 5 pieces or fewer, offline (it asks
@@ -12,8 +16,7 @@ DTZ tables (about 590 MB more), which an engine only uses for the position it is
 asked about. The engine tools find them through .cache/engines/syzygy/syzygy.json.
 Interrupted downloads resume: files already complete are skipped. Standard library only.
 
-Never download without asking the user: it is a large download, and pointless on a
-short-lived machine. It can run in the background: the tools work without the tables. --status:
+It can run in the background. --status:
   missing     nobody has decided yet
   installed
   declined    the user said no (--decline records it for this machine): don't ask again
@@ -48,6 +51,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from engines import SYZYGY, SYZYGY_TABLES, find_syzygy, syzygy_manifest, syzygy_status  # noqa: E402
 from network import DROPPED, USER_AGENT, FetchError, blocked_hint, dropped, urlopen  # noqa: E402
 from paths import need  # noqa: E402
@@ -129,11 +133,7 @@ def install(dest: Path, dtz: bool) -> dict:
 # --------------------------------------------------------------------------- CLI
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="Download Syzygy endgame tablebases for the local engines (optional).",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     ap.add_argument("--dest", default=str(SYZYGY), help=f"folder (default {SYZYGY})")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--status", action="store_true", help="print installed / declined / missing")

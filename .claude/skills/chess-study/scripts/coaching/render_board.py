@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """Render chess positions as text, SVG, PNG, or a self-contained HTML sheet.
 
-Positions come from a FEN, or from a PGN at chosen moves. Arrows and marked
-squares can be added on the command line, or per diagram via a JSON spec.
+Read first:
+- To show a position in the chat, leave out --out: it prints the board as text. To look at it yourself,
+  render a .png and Read it. To show the user several, prefer an .html sheet, and tell them its path.
+- In an exercise, leave out the eval and the signs: they give it away.
+- Only write notes that you have checked: tactics with python-chess (attackers, legal moves), and
+  evaluations from the PGN or an engine. Nothing checks that your signs and icons fit, either.
+
 The last move and checks are highlighted. Arrows and circles already in the PGN ([%cal] /
 [%csl], e.g. from Lichess studies) are drawn automatically, and so are the signs of its moves
 (such as ?? from analyze_game.py), checkmate, stalemate and, after a game's last move, how the
@@ -20,8 +25,7 @@ Move selectors (--at):
 belong to the position it starts from. Neither are its signs and icons.
 
 Annotations:
-  --arrow e2e4[:color]   arrow (colors: green, red, blue, yellow; default green)
-  --mark  f7[:color]     circled square (default red)
+  --arrow, --mark        in green, red, blue or yellow (by default, green arrows and red circles)
   --sign "??"            Lichess's sign for the last move (repeatable, side by side):
                          ! ? !! ?? !? ?! only zugzwang, for the move;
                          equal unclear white-slightly-better white-better white-winning (and the
@@ -30,7 +34,6 @@ Annotations:
                          They replace the PGN's; --sign "" only removes them, e.g. for an exercise
                          that they would give away
   --icon f6:pin          Lichess's icon for a piece (repeatable): pin undefended checkable trapped correct wrong
-You choose the signs and icons: nothing checks that they fit.
 
 Around the board, as on an online board (nothing by default):
   --show players         names, ratings and clocks, and the pieces each side is ahead
@@ -39,7 +42,7 @@ Around the board, as on an online board (nothing by default):
   --eval 1.3             the same with the evaluation you give, for White, e.g. from
                          eval_position.py: 1.3, -0.5, or #3 and #-3 for mates
 Several together: --show players,moves,eval. The picture is then larger than --size, which is the
-board's. Leave the eval out of an exercise.
+board's.
 
 Output, chosen by the extension of --out:
   (none) one or more positions as text, printed, to copy into the chat: after which move, the board
@@ -80,10 +83,6 @@ Notes:
   sign's color. Titles written with live_board.py are used when you give none.
 - Orientation follows the game's meta.json by default.
 - The colors, the pieces and so on are the user's, if they have a theme (references/THEMING.md).
-- To look at a position yourself, render a .png and Read it: easier to check than ASCII. To
-  show the user positions, prefer an .html sheet, and tell them the file path.
-- Only write notes you have checked. Verify tactics with python-chess (attackers, legal
-  moves) and take evaluations from the PGN or an engine, not from intuition.
 """
 
 from __future__ import annotations
@@ -102,6 +101,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from chesskit import ChessError, find_node, load_game, play_line, win_percent  # noqa: E402
 from links import analysis_link, game_link, game_meta  # noqa: E402
 import theme  # noqa: E402
@@ -853,11 +853,7 @@ def board_text(d: Diagram, orientation: bool, coords: bool) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="Render chess positions as text, SVG, PNG, or an HTML sheet.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     ap.add_argument("pgn", nargs="?", help="PGN file ('-' for stdin)")
     ap.add_argument("--fen", help="render this FEN instead of a PGN position")
     ap.add_argument("--spec", help="JSON spec describing one or more diagrams")

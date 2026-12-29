@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Show where the user's chess and the downloads are kept, or settle it.
 
+Read first:
+- It only shows facts: which folders to use is for you to weigh, with the user or without
+  (references/FILES.md, "Choosing the folders").
+- Chess in two folders: don't choose. Ask the user which one is theirs, and it's remembered (below).
+
 Two folders, which the docs call data/ and .cache/ wherever they are:
 - data: games, notes, lessons, players. Small (tens of MB), and can't be got again.
 - cache: engines, endgame tables, what was measured on this computer. From 100 MB to about 8 GB
@@ -13,8 +18,7 @@ Examples:
   folders.py --here                           # data/ and .cache/ in the current folder
   folders.py --ignore                         # don't use the chess in the current folder: keep the settings
 
-It only shows facts: which folders to use is for you to weigh, with the user or without
-(references/FILES.md, "Choosing the folders"). What it says:
+What it says:
 - "can't write there" comes from trying to. In a sandbox it may only mean that nobody has
   allowed that folder yet.
 - The signs of a temporary machine are only signs: a container can be permanent, and having seen
@@ -58,6 +62,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 import paths  # noqa: E402
 
 GB = 1024 ** 3
@@ -275,9 +280,7 @@ def save(data: str | None, cache: str | None) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Show or settle where the user's chess and the downloads are kept.",
-                                 formatter_class=argparse.RawDescriptionHelpFormatter,
-                                 epilog=__doc__.split("\n", 1)[1].strip())
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     how = ap.add_mutually_exclusive_group()
     how.add_argument("--save", action="store_true", help="settle the folders for this user of the computer")
     how.add_argument("--here", action="store_true", help="use data/ and .cache/ in the current folder, without a settings file")

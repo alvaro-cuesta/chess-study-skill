@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Links for talking about a position: the game at that move, and a clean analysis board.
 
+Read first:
+- For a position from a game, give the PGN and --at, not --fen: with only a FEN, the link can't show
+  the move that led there, and the user doesn't know where they are.
+
 Prints:
   game      the game on its site at this move (Lichess games and studies: with its computer
             analysis and clocks; Chess.com: the game page). With --line, the move before the
@@ -8,8 +12,7 @@ Prints:
   board     the position on the Lichess analysis board, to explore. It opens as the move
             that led there, played from the position before, so the user knows where they
             are. A position with no such move (a bare --fen, the start, right after a `pass`)
-            comes alone, so use a PGN and --at, not --fen, for a position from a game. With
-            --line, the line's last position.
+            comes alone. With --line, the line's last position.
   line      with --line: the move before the line, then the whole line, to step through. It
             opens at the end of the line; --open changes that.
   line_san  the line as text, for the link's anchor: "14... h6 15. Bxa6 Bxa6". alt_san is
@@ -43,6 +46,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from chesskit import ChessError, add_position_args, parse_move, resolve_position  # noqa: E402
 
 import chess  # noqa: E402
@@ -148,11 +152,7 @@ def game_meta(pgn_path: str | None) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="Links to a position: the game at that move, and a clean analysis board.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     add_position_args(ap)
     ap.add_argument("--before", action="store_true",
                     help="the position before the selected move (to try to find it yourself)")

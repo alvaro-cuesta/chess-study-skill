@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Get Lichess's own server analysis for Lichess games, then re-download them with evals.
 
+Read first:
+- Only the user can request the analysis, with one click on the game's page. This tool gives them the
+  page, waits until it's ready and downloads it.
+- Only single Lichess games: no studies, broadcasts or Chess.com games (import those into Lichess only
+  if the user asks).
+
 Lichess only lets its official apps request a computer analysis through the API:
 the endpoint (POST /game/<id>/request-analysis) needs the "web:mobile" scope, which
 personal API tokens can't have. So the request has to come from the user, with one
@@ -15,9 +21,6 @@ click on the game page ("Request a computer analysis"). This tool does the rest:
      carries Lichess's [%eval] comments and engine/lichess.json its best moves for each
      mistake (fetch_game.py --help), and prints the per-side summary (accuracy, ACPL,
      inaccuracies, mistakes, blunders).
-
-Only single Lichess games: no studies, broadcasts or Chess.com games (import those into
-Lichess only if the user asks).
 
 Examples:
   lichess_analysis.py https://lichess.org/abcd1234                    # status only
@@ -36,6 +39,7 @@ import webbrowser
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from fetch_game import fetch, lichess_export, my_side, parse_ref, save_into  # noqa: E402
 from network import FetchError  # noqa: E402
 from paths import GAMES, check, need  # noqa: E402
@@ -98,11 +102,7 @@ def refetch(game_id: str, into: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="Get Lichess server analysis for Lichess games.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     ap.add_argument("games", nargs="+", help="Lichess game URLs or ids, or data/games/lichess-game-<id> folders")
     ap.add_argument("--open", action="store_true", help="open unanalyzed games in the browser")
     ap.add_argument("--wait", type=int, nargs="?", const=600, default=0, metavar="SECONDS",

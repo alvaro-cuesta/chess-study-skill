@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Benchmark an engine on this computer and save the best settings.
 
-Optional: without it the tools choose the settings themselves (see chesskit.engine_settings
-and hash_size). Worth running once on a computer that is used again and again, not on a
-temporary machine.
+Read first:
+- Optional: without it the tools choose the settings themselves. Worth running once on a computer that is
+  used again and again, not on a temporary machine.
+- Run nothing else meanwhile.
 
 Every engine, in any installed configuration (--build, --net). What there is to measure
 depends on it:
@@ -57,7 +58,6 @@ Notes:
                at most half of the memory left free after the engines themselves; a note says
                when that made it smaller.
   --threads, --workers, --hash and --verify-hash override all this.
-- Run nothing else meanwhile.
 - --show is to know what a larger network or many positions would cost here, not which plays better.
 - Nodes per second compare the settings of one engine, not two engines or two networks: each
   counts differently, and a larger network sees fewer but judges each better.
@@ -84,6 +84,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from chesskit import (ANALYSIS_HASH, MACHINE_FILE, ChessError, add_engine_choice, benchmarks, configured,  # noqa: E402
                       hash_size, installed_engine, label, open_engine, open_engines, play_line)
 from eval_many import NODES, Asked, ask_engines, ask_maia, start  # noqa: E402
@@ -412,11 +413,7 @@ def show(data: dict) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="Benchmark an engine on this computer and save the best settings.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     add_engine_choice(ap, help="which engine, needed unless you give --show")
     ap.add_argument("--quick", action="store_true", help="fewer configurations, shallower search")
     ap.add_argument("--missing", action="store_true",

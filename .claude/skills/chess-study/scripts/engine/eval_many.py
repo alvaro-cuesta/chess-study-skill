@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Ask an engine about many positions, such as all my mistakes, and get the answers as data.
 
+Read first:
+- The default search is a quick look: enough to count over many positions, not to teach one. Check any
+  position that you show the user with eval_position.py.
+- Standard chess only, not Chess960. maia3's ratings are Lichess's, which are higher than Chess.com's.
+
 Reads rows (one JSON object per line) from a file or a pipe, and prints each one again with the
 engine's answer added, in the same order. It is made for the rows of `player_games.py moves
 --positions`: pick the ones you want with a short script, ask, and count the answers with
@@ -44,11 +49,8 @@ for many positions, which may not be the one that is faster for one.
 
 Notes:
 - The default --nodes (200,000 for stockfish, 200 for lc0, whose nodes aren't comparable) is a quick
-  look, less than analyze_game.py's depth 20. Enough to count over many positions, not to teach one:
-  check any position that you show the user with eval_position.py.
+  look, less than analyze_game.py's depth 20.
 - With --nodes or --depth, stockfish gives the same answers each time. With --movetime it doesn't.
-- maia3 needs ratings on Lichess's scale, which are higher than Chess.com's.
-- Standard chess only, not Chess960.
 """
 
 from __future__ import annotations
@@ -68,6 +70,7 @@ from typing import Iterator, NamedTuple
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from chesskit import (ChessError, add_engine_choice, configured, engine_settings, fmt_pov, hash_size,  # noqa: E402
                       label, open_engines, win_percent)
 from engines import base, engine_command, missing  # noqa: E402
@@ -196,9 +199,7 @@ def ask_engines(engines: list[chess.engine.SimpleEngine], asked: list[Asked], li
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Ask an engine about many positions, given as rows of data.",
-                                 formatter_class=argparse.RawDescriptionHelpFormatter,
-                                 epilog=__doc__.split("\n", 1)[1].strip())
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     ap.add_argument("rows", nargs="?", default="-", help="file with one JSON object per line (default: stdin)")
     add_engine_choice(ap, required=True, help="which engine (install_engine.py --help says what each is good at)")
     ap.add_argument("--elo", help="maia3: the rating of the players, or several (1500,1900)")

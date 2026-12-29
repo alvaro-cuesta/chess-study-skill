@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """A board in the user's browser that you and the user both control.
 
+Read first:
+- It runs on this computer, so it needs you to run on the user's computer too: from a chat app's sandbox
+  they can't open it. Use links.py and render_board.py there.
+- Commands sent together reach the user within a second, and they only see the last position. `pause` and
+  `confirm` give them time.
+- The page shows no evals, and nothing checks that your signs and icons fit. Check what you say with the
+  engine tools, as always.
+
 The user moves the pieces, steps through the moves, tries side lines, draws arrows (right
 button) and asks about what is on the board. You set positions, add lines, notes and arrows,
 and see where the user is. Every move stays in one tree, saved as a PGN after each change.
-
-It runs on this computer, so it needs you to run on the user's computer too: from a chat
-app's sandbox they can't open it. Use links.py and render_board.py there.
 
 Examples:
   live_board.py open data/games/<id>/source.pgn --at 14b     # starts it, or changes what it shows
@@ -60,9 +65,8 @@ Notes:
   user's button, returns to where it was. Another `setup` starts from the changed position.
   Castling rights that no longer make sense go. It takes more pieces than a game can have, which
   the engine tools refuse, but both kings must be there, and the side not to move not in check.
-- Commands sent together reach the user within a second, and they only see the last position. A
-  note on a move that you leave at once, by replying to it, say, goes unseen. `pause` and
-  `confirm` give them time, and `play --open stay` adds a line for later.
+- A note on a move that you leave at once, by replying to it, say, goes unseen. `play --open stay` adds a
+  line for later.
 - `pause SECONDS` ends early if the user presses the button. If they do something else (play, step,
   draw, ask), it stops at once and fails, so that what follows after && doesn't take the board away
   from them: read what they did (`watch` or `show`), and go on from there.
@@ -77,7 +81,7 @@ Notes:
   equal unclear white-slightly-better white-better white-winning (and the
   same with black), for the position; novelty development initiative attack
   counterplay time-trouble compensation idea.
-  Use as many as help. You choose them: nothing checks that they fit.
+  Use as many as help.
 - `point` draws them on the position on the board for as long as it stays there, and saves
   nothing: for showing what you mean while you talk. Each `point` replaces the one before, and
   with nothing it erases it. With --at it only draws if that position is still on the board.
@@ -92,7 +96,6 @@ Notes:
   exercise, use `open --hide`.
 - Its colors, pieces and so on are the user's, if they have a theme (references/THEMING.md). An open page shows a
   change in it within a second or two.
-- The page shows no evals. Check what you say with the engine tools, as always.
 - It only answers on this computer, and only to a page or tool with its key. It stops after 2
   hours with no page open. State and log: .cache/board/.
 - Standard chess and Chess960 only.
@@ -120,6 +123,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
 from chesskit import (ChessError, comments_of, find_node, load_game, move_label, opening_name,  # noqa: E402
                       parse_move, set_comment, user_color)
 from links import analysis_link, game_meta  # noqa: E402
@@ -1207,11 +1211,7 @@ def cmd_pause(opts) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description="A board in the user's browser that you and the user both control.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__.split("\n", 1)[1].strip(),
-    )
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
     # "serve" is the background process itself, started by "open": left out of the help.
     sub = ap.add_subparsers(dest="cmd", required=True, metavar="{open,show,go,play,note,watch,close}")
     sub.add_parser("serve")
