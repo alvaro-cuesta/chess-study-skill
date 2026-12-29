@@ -86,13 +86,32 @@ class Runner(unittest.TestCase):
         self.assertEqual(json.loads((self.out / "answers" / "key.json").read_text(encoding="utf-8")), {"01": "quiz-new-1"})
         self.assertIn("The answer to: Quiz me", (self.out / "answers" / "01.md").read_text(encoding="utf-8"))
 
-    def test_stops_if_a_real_folder_changes(self):
+    def test_stops_if_the_agent_changes_a_real_folder(self):
+        with open(self.dir / "agent.py", "a", encoding="utf-8") as f:
+            f.write(f"path = {str(self.real / 'notes.md')!r}\n"
+                    'say("assistant", type="tool_use", name="Write", input={"file_path": path})\n'
+                    "pathlib.Path(path).write_text('x')\n")
+        code, out, _ = self.run_evals("--eval", "quiz", "--eval", "work")
+        self.assertIn("stopped, because the agent names the folder", str(code))
+        self.assertIn("notes.md", out)
+        self.assertFalse((self.out / "runs" / "work-new-1").exists())
+
+    def test_goes_on_if_someone_else_changes_a_real_folder(self):
         with open(self.dir / "agent.py", "a", encoding="utf-8") as f:
             f.write(f"pathlib.Path({str(self.real / 'notes.md')!r}).write_text('x')\n")
-        code, out, _ = self.run_evals("--eval", "quiz", "--eval", "play")
-        self.assertIn("stopped", str(code))
-        self.assertIn("notes.md", str(code))
-        self.assertNotIn("play-new-1", out)
+        code, out, err = self.run_evals("--eval", "quiz", "--eval", "work")
+        self.assertFalse(code, err)
+        self.assertIn("The agent never names that folder", out)
+        self.assertIn("work-new-1: ok", out)
+
+    def test_a_real_folder_is_recognized_however_it_is_written(self):
+        run = self.dir / "run"
+        run.mkdir()
+        with mock.patch.object(evals, "REAL", (Path.home() / "Documents" / "Chess Study Skill",)):
+            for said, expected in (("~/Documents/Chess Study Skill/a.md", True), ("~/Documents/Chess", False),
+                                   (json.dumps(str(Path.home() / "Documents" / "Chess Study Skill")), True)):
+                (run / "out.jsonl").write_text(said, encoding="utf-8")
+                self.assertEqual(evals.names_real(run), expected, said)
 
     def test_stops_an_agent_that_answered_and_goes_on_waiting(self):
         with open(self.dir / "agent.py", "a", encoding="utf-8") as f:

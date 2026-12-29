@@ -12,7 +12,7 @@ OUT is a new folder, outside the repository, so that the agents don't find AGENT
 
 Each run has a copy of the skill whose folders are inside OUT. The agent isn't locked in, though: it's the real
 one, in the real home folder. After each run this looks at the folders where the skill would write, and stops if
-something changed there.
+something changed there and the agent's transcript names the folder.
 
 `report` says, for each run, whether the skill loaded, how much of each guide and of the tools' --help the agent
 got to see (not only opened: agents cut long outputs), the time and the tokens. It also writes the answers to
@@ -121,6 +121,17 @@ def ask(run: Path, prompt: str, command: list[str], limit: int, memory: bool, on
             agent.kill()
             agent.wait()
     return f"{end}, {time.monotonic() - start:.0f} s"
+
+
+def names_real(run: Path) -> bool:
+    """Whether a real folder is in what the agent did or was told. The tools say where they save, so one that wrote
+    there without choosing to is noticed too."""
+    def plain(text: str) -> str:
+        return re.sub(r"[\\/]+", "/", text).lower()
+
+    said = plain((run / "out.jsonl").read_text(encoding="utf-8", errors="replace"))
+    # From the home folder on, because that part can be written as ~, $HOME, C:\\Users\\me or /c/Users/me.
+    return any(plain("/" + str(p.relative_to(Path.home()) if p.is_relative_to(Path.home()) else p)) in said for p in REAL)
 
 
 def transcript(run: Path):
@@ -257,9 +268,14 @@ def run(args: argparse.Namespace) -> None:
                     right[version] += ok
                     end += f", {'right' if ok else 'WRONG'}: {prompt}"
                 print(f"{folder.name}: {end}", flush=True)
-                if changed := [p for p, when in written().items() if before.get(p) != when]:
-                    sys.exit("error: stopped, because this changed outside the test's folder. Look at whether the agent "
-                             "did it, before you go on:\n  " + "\n  ".join(changed[:10]))
+                after = written()
+                if changed := [p for p, when in after.items() if before.get(p) != when]:
+                    print("changed outside the test's folder:\n  " + "\n  ".join(changed[:10]), flush=True)
+                    if names_real(folder):
+                        sys.exit("error: stopped, because the agent names the folder where that is. Look at whether it "
+                                 "did it, before you go on")
+                    print("The agent never names that folder, so this goes on: the user may be studying meanwhile", flush=True)
+                before = after
     for version, count in right.items() if wanted else ():
         print(f"{version}: the skill loaded when it should, and only then, in {count} of {len(wanted) * args.times}")
 
