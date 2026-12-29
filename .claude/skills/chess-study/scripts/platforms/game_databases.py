@@ -61,9 +61,8 @@ Notes:
 - The evals of online games are there because somebody asked for them, so those games may not be
   typical. A month's beginning is also only its first hours.
 - Don't compare Lichess ratings with FIDE's: they are different scales.
-- They go in .cache/databases/NAME/GROUP/, in files of up to 5,000 games. toolkit.py goes through about 200
-  games a second, so for more than a few thousand, start several at once, each with some of the files:
-  games("<path>.pgn"). headers= is much faster.
+- They go in .cache/databases/NAME/GROUP/, in files of up to 5,000 games. For tens of thousands
+  of games, share the files among several processes (toolkit.py --help).
 - These are for private study: don't publish a collection, or put one in the user's data/.
 """
 

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Write short scripts about chess: search games for positions and patterns, and edit PGNs.
+"""Tools for your own scripts about chess: search games for positions and patterns, and edit PGNs.
 
-It runs a script of yours with everything below ready to use, python-chess included (`chess`), so
-the script needs no imports. python-chess has the rest: legal moves, SAN, attacks, checks, pins,
-trees of variations. Don't write chess rules by hand. To import this from elsewhere instead, put its
-folder in sys.path, then `from toolkit import *`.
+It's a Python module. Start your script with these lines, then run it with python as any other:
+  import sys; sys.path.insert(0, "<the folder of this file>")
+  from toolkit import *
+For a quick question there is no need for a file: toolkit.py -c runs code with that import already done.
+Both bring everything below, and python-chess (`chess`), which has the rest: legal moves, SAN, attacks,
+checks, pins, trees of variations. Don't write chess rules by hand.
 
 Examples:
-  toolkit.py YOUR_SCRIPT                       # anything after it goes to the script, in sys.argv
-  toolkit.py -c "print(squares(chess.Board(), 'N'))"
+  toolkit.py -c "show(search(lambda p: match(p.board, 'Ra-h7'), 'me', result='loss', first=True))"
 
   # Have I been here before, by any order of moves?
   show(find_position("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3", "me"))
@@ -88,11 +89,22 @@ PGNs and moves:
 - play_line(board, "Qh5 g6"): a new board after those moves ("pass" passes the turn). parse_move(board, "Qh5").
 - opening_name(board), line_san(board, moves), win_percent(score).
 
+Many games:
+- One process goes through some 300 to 400 games a second, positions included. headers= is much faster.
+- For tens of thousands, share the files among several processes, about as many as the computer has cores:
+    from multiprocessing import Pool
+    import game_databases
+    def count(path):  # a named function, not a lambda, and nothing that runs outside the last block
+        return sum(1 for g in games(str(path)) if any(match(p.board, "Pd4 pd5") for p in g.positions()))
+    if __name__ == "__main__":
+        with Pool(6) as pool:
+            print(sum(pool.map(count, game_databases.files("broadcasts/standard"))))
+
 Notes:
 - A pattern only finds what it describes. Try it first on a position that it must find and on one that
   it must not, above all before you say that something never happened. Tell the user what you
   searched for, not only what it's called: a pinned knight isn't always a problem.
-- About 20 s for every position of 6,300 games. Put cheap tests before board.legal_moves and p.row().
+- Put cheap tests before board.legal_moves and p.row().
 - Keep one-off scripts in a temporary folder.
 """
 
@@ -105,7 +117,6 @@ import itertools
 import json
 import os
 import re
-import runpy
 import sys
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
@@ -130,6 +141,9 @@ __all__ = ["Game", "Position", "games", "search", "find_position", "same_positio
            "load_game", "find_node", "save_pgn", "add_line", "comments_of", "set_comment", "play_line", "parse_move",
            "opening_name", "line_san", "win_percent", "PIECE_VALUES", "ChessError",
            "chess", "json", "re", "sys", "Path"]
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")  # for the scripts: on Windows a pipe can't take every character
 
 
 # --------------------------------------------------------------------------- games and positions
@@ -600,32 +614,18 @@ def save_pgn(game: chess.pgn.Game, path: str | Path) -> None:
 # --------------------------------------------------------------------------- main
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Run a short script about chess, with a toolkit ready to use.",
+    ap = argparse.ArgumentParser(description="Tools for your own scripts about chess.",
                                  formatter_class=argparse.RawDescriptionHelpFormatter,
                                  epilog=__doc__.split("\n", 1)[1].strip())
-    ap.add_argument("-c", dest="code", metavar="CODE", help="run this code instead of a file")
-    ap.add_argument("script", nargs="?", help="your script ('-' for stdin)")
-    ap.add_argument("args", nargs=argparse.REMAINDER, help="passed on to the script")
-    sys.stdout.reconfigure(encoding="utf-8")  # on Windows a pipe can't take every character
+    ap.add_argument("-c", dest="code", metavar="CODE", required=True, help="run this code, for a quick question")
+    ap.add_argument("args", nargs=argparse.REMAINDER, help="passed on to it, in sys.argv")
+    sys.stdout.reconfigure(encoding="utf-8")
     o = ap.parse_args(argv)
-    if o.code is None and o.script is None:
-        ap.error("give a script, or code with -c")
-    import toolkit  # not __main__: the script may import it too, and must get the same classes
-    names = {name: getattr(toolkit, name) for name in __all__}
-    before = sys.argv
+    names, before = {"__name__": "__main__"}, sys.argv
+    exec("from toolkit import *", names)
     try:
-        if o.code is not None:
-            sys.argv = ["-c", *([o.script] if o.script else []), *o.args]
-            exec(compile(o.code, "<code>", "exec"), {**names, "__name__": "__main__"})
-        elif o.script == "-":
-            sys.argv = ["-", *o.args]
-            sys.stdin.reconfigure(encoding="utf-8-sig")
-            exec(compile(sys.stdin.read(), "<stdin>", "exec"), {**names, "__name__": "__main__"})
-        elif not os.path.isfile(o.script):
-            ap.error(f"there is no file {o.script}")
-        else:
-            sys.argv = [o.script, *o.args]
-            runpy.run_path(o.script, init_globals=names, run_name="__main__")
+        sys.argv = ["-c", *o.args]
+        exec(compile(o.code, "<code>", "exec"), names)
     finally:
         sys.argv = before
     return 0

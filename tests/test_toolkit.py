@@ -1,5 +1,8 @@
 import io
 import json
+import os
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -242,17 +245,26 @@ class Editing(TempDirTest):
 
 
 class Runner(TempDirTest):
-    def test_a_script_has_everything_and_its_arguments(self):
-        Path("mine.py").write_text("def f():\n    return len(squares(chess.Board(), 'P'))\n"
-                                   "if __name__ == '__main__':\n    print(f(), sys.argv[1:])\n")
-        self.assertEqual(run(toolkit.main, "mine.py", "a", "--last", "3"), (0, "8 ['a', '--last', '3']\n", ""))
+    def test_a_script_that_imports_it_and_uses_several_processes(self):
+        folder = str(Path(toolkit.__file__).parent)
+        Path("a.pgn").write_text("1. e4 e5 *\n")
+        Path("b.pgn").write_text("1. d4 *\n\n1. c4 *\n")
+        Path("mine.py").write_text(f"import sys; sys.path.insert(0, {folder!r})\n"
+                                   "from toolkit import *\n"
+                                   "from multiprocessing import Pool\n"
+                                   "def count(path):\n    return sum(len(g.positions()) for g in games(path))\n"
+                                   "if __name__ == '__main__':\n"
+                                   "    with Pool(2) as pool:\n        print('\\u2654', pool.map(count, sys.argv[1:]))\n")
+        env = {**os.environ, "PYTHONIOENCODING": "cp1252"}  # as in a pipe on Windows
+        done = subprocess.run([sys.executable, "mine.py", "a.pgn", "b.pgn"], capture_output=True, encoding="utf-8", env=env)
+        self.assertEqual((done.returncode, done.stdout), (0, "\u2654 [3, 4]\n"), done.stderr)
 
     def test_code(self):
-        self.assertEqual(run(toolkit.main, "-c", "print('\u2654', [n for n in 'ab' if re])", encoding="cp1252"),
-                         (0, "\u2654 ['a', 'b']\n", ""))
+        self.assertEqual(run(toolkit.main, "-c", "def f(): return len(squares(chess.Board(), 'P'))\nprint('\u2654', f(), sys.argv)",
+                             "a", "--last", "3", encoding="cp1252"), (0, "\u2654 8 ['-c', 'a', '--last', '3']\n", ""))
 
     def test_nothing_to_run(self):
-        for args in ([], ["missing.py"]):
+        for args in ([], ["mine.py"]):
             with self.subTest(args):
                 self.assertEqual(run(toolkit.main, *args)[0], 2)
 
