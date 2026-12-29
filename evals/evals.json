@@ -242,7 +242,7 @@
       "expected_output": "The plans of that structure in a few words, and a way to practice them now.",
       "assertions": [
         "Offers something to do, with real positions, instead of books or lines to memorize.",
-        "Explains Black's plan: pressure on d4, with ...c5 and ...Qb6.",
+        "Gives the idea of Black's plan, pressure on d4. If it asks them to find the moves (...c5, ...Qb6), it doesn't name them.",
         "Says that they can also avoid it, with another defense, without pushing it.",
         "Nothing it says is false on the board."
       ],
