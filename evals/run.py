@@ -50,8 +50,11 @@ REAL = (Path.home() / "Documents" / "Chess Study Skill", REPO / "data",
         Path.home() / "Library" / "Application Support" / "chess-study-skill")
 SHELL = ("python", "python3", "cd", "ls", "cat", "mkdir", "head", "tail", "grep", "echo", "for")
 CLAUDE = ["claude", "-p", "{prompt}", "--output-format", "stream-json", "--verbose", "--no-session-persistence",
-          "--allowedTools", "Skill", "Read", "Write", "Edit", "Glob", "Grep", *(f"Bash({c}:*)" for c in SHELL),
-          "--disallowedTools", "WebSearch", "WebFetch", "Agent", "Task"]
+          # Without these, it also gets the plugins, connectors and settings of whoever runs this: their installed
+          # copy of the skill next to the one being tested, and their private documents.
+          "--setting-sources", "project", "--strict-mcp-config", "--tools", "Skill,Read,Write,Edit,Glob,Grep,Bash",
+          "--permission-mode", "auto",
+          "--allowedTools", "Skill", "Read", "Write", "Edit", "Glob", "Grep", *(f"Bash({c}:*)" for c in SHELL)]
 
 
 def copy_skill(ref: str, to: Path) -> None:
@@ -89,19 +92,29 @@ def written() -> dict[str, float]:
     return {str(p): p.stat().st_mtime for folder in REAL for p in folder.rglob("*") if p.is_file()}
 
 
-def ask(run: Path, prompt: str, command: list[str], limit: int, memory: bool) -> str:
-    """Start the agent, keep what it prints in out.jsonl, and say how it ended."""
+def ask(run: Path, prompt: str, command: list[str], limit: int, memory: bool, only_load: bool = False) -> str:
+    """Start the agent, keep what it prints in out.jsonl, and say how it ended. With only_load, stop it as soon as
+    it has loaded the skill."""
     (run / "prompt.txt").write_text(prompt, encoding="utf-8")
     program = shutil.which(command[0]) or sys.exit(f"error: {command[0]} isn't installed")
     env = dict(os.environ) | ({} if memory else {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"})
     start = time.monotonic()
     with open(run / "out.jsonl", "wb") as out, open(run / "err.txt", "wb") as err:
-        try:
-            code = subprocess.run([program, *(a.replace("{prompt}", prompt) for a in command[1:])], cwd=run / "work",
-                                  env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err, timeout=limit).returncode
-            end = "ok" if code == 0 else f"exit code {code}, see err.txt"
-        except subprocess.TimeoutExpired:
-            end = f"stopped after {limit} s"
+        agent = subprocess.Popen([program, *(a.replace("{prompt}", prompt) for a in command[1:])], cwd=run / "work",
+                                 env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
+        end = ""
+        while not end:
+            try:
+                code = agent.wait(timeout=1)
+                end = "ok" if code == 0 else f"exit code {code}, see err.txt"
+            except subprocess.TimeoutExpired:
+                if only_load and loaded(run):
+                    end = "ok"
+                elif time.monotonic() - start > limit:
+                    end = f"stopped after {limit} s"
+        if agent.poll() is None:
+            agent.kill()
+            agent.wait()
     return f"{end}, {time.monotonic() - start:.0f} s"
 
 
@@ -224,7 +237,7 @@ def run(args: argparse.Namespace) -> None:
         sys.exit(f"error: say what to run: --triggers, or --eval with {', '.join(evals)}")
     for name, ref in versions.items():
         copy_skill(ref, args.out / "versions" / name)
-    command = shlex.split(args.command) if args.command else [*CLAUDE, "--model", args.model]
+    command = shlex.split(args.command) if args.command else [*CLAUDE, "--model", args.model, "--effort", args.effort]
     before, right = written(), dict.fromkeys(versions, 0)
     # The versions take turns, so that whatever changes meanwhile (the network, the model) changes for all of them.
     for n in range(1, args.times + 1):
@@ -232,7 +245,7 @@ def run(args: argparse.Namespace) -> None:
             for version in versions:
                 folder = args.out / "runs" / f"{name}-{version}-{n}"
                 prepare(folder, args.out / "versions" / version, files)
-                end = ask(folder, prompt, command, args.limit, args.memory)
+                end = ask(folder, prompt, command, args.limit, args.memory, name in wanted)
                 close_board(folder)
                 if name in wanted:
                     ok = loaded(folder) == wanted[name]
@@ -258,7 +271,9 @@ def main(argv: list[str] | None = None) -> None:
                    help="a commit, tag or branch, a folder with a changed copy of the skill, or . for the working copy "
                         "(default: new=.). Repeat it to compare")
     r.add_argument("--times", type=int, default=1, help="runs of each request with each version (default: 1)")
-    r.add_argument("--model", default="sonnet", help="for Claude Code (default: sonnet)")
+    r.add_argument("--model", default="opus", help="for Claude Code (default: opus). A weaker one fails in ways that "
+                                                    "aren't the skill's fault")
+    r.add_argument("--effort", default="medium", help="for Claude Code (default: medium)")
     r.add_argument("--memory", action="store_true", help="let Claude Code use its own memory, which is off otherwise")
     r.add_argument("--limit", type=int, default=420, metavar="SECONDS", help="stop a run after this (default: 420)")
     r.add_argument("--command", help="for another agent, e.g. 'codex exec {prompt}', with quotes around a path with spaces")

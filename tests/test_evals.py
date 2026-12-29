@@ -94,6 +94,17 @@ class Runner(unittest.TestCase):
         self.assertIn("notes.md", str(code))
         self.assertNotIn("play-new-1", out)
 
+    def test_stops_a_trigger_once_the_skill_has_loaded(self):
+        with open(self.dir / "agent.py", "a", encoding="utf-8") as f:
+            f.write("sys.stdout.flush()\nimport time\ntime.sleep(60)\n")
+        one = json.dumps([{"query": "Quiz me", "should_trigger": True}])
+        read = Path.read_text
+        with mock.patch.object(Path, "read_text", lambda p, **k: one if p.name == "triggers.json" else read(p, **k)):
+            code, out, err = self.run_evals("--triggers")
+        self.assertFalse(code, err)
+        self.assertIn("trigger01-new-1: ok", out)
+        self.assertIn("in 1 of 1", out)
+
     def test_refuses_the_repository_and_an_old_folder(self):
         code, _, _ = helpers.run(evals.main, "run", REPO / "somewhere", "--eval", "quiz")
         self.assertIn("outside the repository", str(code))
