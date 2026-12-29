@@ -1,6 +1,6 @@
 ---
 name: chess-study
-description: Study chess and coach the user. Review games, find what to improve, analyze positions with engines, look up openings and endgames, get stats from or search whole game histories, and show diagrams or a live board. Use whenever the user wants to go over, download or discuss a chess game (even before sharing it), asks about a chess position, opening, endgame or player, wants to improve at chess, or shares a Lichess or Chess.com link, game ID or username, a PGN or a FEN. Even for quick questions about how to play, use it instead of answering from memory.
+description: Study chess and coach the user. Review games, find what to improve, analyze positions with engines, look up openings and endgames, get stats from or search whole game histories, show diagrams or a live board, and play against them. Use whenever the user wants to play, go over, download or discuss a chess game (even before sharing it), asks about a chess position, opening, endgame or player, wants to improve at chess, or shares a Lichess or Chess.com link, game ID or username, a PGN or a FEN. Even for quick questions about how to play, use it instead of answering from memory.
 license: GPL-3.0-or-later
 compatibility: Needs Python 3.11+. Engine analysis needs a chess engine (an installer script is included). PNG output needs cairosvg or Chrome/Edge. Needs network access to Lichess and Chess.com for games, openings and endgames, and to GitHub, PyPI and a few other sites for installing.
 ---
