@@ -37,7 +37,7 @@ When to do it is in `AGENTS.md`, because it comes up while using the skill. How:
 - **Prompts are fine; searches aren't.** The table of causes in `COACH.md` stays.
   *Why:* it doesn't claim to have looked for anything. It makes Claude show evidence before saying why the user made a mistake.
 
-`motifs.py`, `strategy.md` and `eval_position.py --character` were removed on 2026-12-23 (`5a2c207`) for these reasons. Don't bring them back under another name.
+`motifs.py`, `strategy.md` and `eval_position.py --character` were removed on 2026-12-23 (`f65ba2e`) for these reasons. Don't bring them back under another name.
 
 ## Where things go
 
