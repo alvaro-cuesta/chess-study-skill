@@ -94,6 +94,14 @@ class Runner(unittest.TestCase):
         self.assertIn("notes.md", str(code))
         self.assertNotIn("play-new-1", out)
 
+    def test_stops_an_agent_that_answered_and_goes_on_waiting(self):
+        with open(self.dir / "agent.py", "a", encoding="utf-8") as f:
+            f.write("sys.stdout.flush()\nimport time\ntime.sleep(60)\n")
+        with mock.patch.object(evals, "QUIET", 1):
+            code, out, err = self.run_evals("--eval", "quiz")
+        self.assertFalse(code, err)
+        self.assertIn("quiz-new-1: ok, and still waiting for something", out)
+
     def test_stops_a_trigger_once_the_skill_has_loaded(self):
         with open(self.dir / "agent.py", "a", encoding="utf-8") as f:
             f.write("sys.stdout.flush()\nimport time\ntime.sleep(60)\n")

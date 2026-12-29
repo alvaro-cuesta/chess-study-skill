@@ -48,6 +48,7 @@ REAL = (Path.home() / "Documents" / "Chess Study Skill", REPO / "data",
         Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "chess-study-skill",
         Path.home() / ".config" / "chess-study-skill",
         Path.home() / "Library" / "Application Support" / "chess-study-skill")
+QUIET = 60  # seconds
 SHELL = ("python", "python3", "cd", "ls", "cat", "mkdir", "head", "tail", "grep", "echo", "for")
 CLAUDE = ["claude", "-p", "{prompt}", "--output-format", "stream-json", "--verbose", "--no-session-persistence",
           # Without these, it also gets the plugins, connectors and settings of whoever runs this: their installed
@@ -94,7 +95,7 @@ def written() -> dict[str, float]:
 
 def ask(run: Path, prompt: str, command: list[str], limit: int, memory: bool, only_load: bool = False) -> str:
     """Start the agent, keep what it prints in out.jsonl, and say how it ended. With only_load, stop it as soon as
-    it has loaded the skill."""
+    it has loaded the skill. One that has answered but stays listening to the live board is stopped too."""
     (run / "prompt.txt").write_text(prompt, encoding="utf-8")
     program = shutil.which(command[0]) or sys.exit(f"error: {command[0]} isn't installed")
     env = dict(os.environ) | ({} if memory else {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"})
@@ -102,14 +103,18 @@ def ask(run: Path, prompt: str, command: list[str], limit: int, memory: bool, on
     with open(run / "out.jsonl", "wb") as out, open(run / "err.txt", "wb") as err:
         agent = subprocess.Popen([program, *(a.replace("{prompt}", prompt) for a in command[1:])], cwd=run / "work",
                                  env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
-        end = ""
+        end, size, quiet = "", 0, start  # quiet: since when it has printed nothing
         while not end:
             try:
                 code = agent.wait(timeout=1)
                 end = "ok" if code == 0 else f"exit code {code}, see err.txt"
             except subprocess.TimeoutExpired:
+                if (now := (run / "out.jsonl").stat().st_size) != size:
+                    size, quiet = now, time.monotonic()
                 if only_load and loaded(run):
                     end = "ok"
+                elif time.monotonic() - quiet > QUIET and any(e.get("type") == "result" for e in transcript(run)):
+                    end = "ok, and still waiting for something"
                 elif time.monotonic() - start > limit:
                     end = f"stopped after {limit} s"
         if agent.poll() is None:
