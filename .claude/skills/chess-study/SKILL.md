@@ -39,7 +39,7 @@ Run `folders.py` at the start of a session that uses their files or saves someth
 
 ## What this person needs now
 
-Someone with a question about chess wants an answer, not an interview. What helps them most depends on who is asking, what they asked and how, what is already here, and whether they will use this computer again. `folders.py` shows the signs of a temporary machine, so look at them before you offer a download, a benchmark or the live board. Think it through each time. What follows is how to weigh it, and the cases are examples, not rules: when they don't fit the person in front of you, do what helps that person. Only one thing is fixed: never install anything without asking.
+Someone with a question about chess wants an answer, not an interview. What helps them most depends on who is asking, what they asked and how, what is already here, and whether they will use this computer again. `folders.py` shows the signs of a temporary machine, so look at them before you offer a download, a benchmark or the live board. Think it through each time. What follows is how to weigh it, and the cases are examples, not rules: when they don't fit the person in front of you, do what helps that person. Only one thing is fixed: never install anything without asking, except Stockfish on a clearly temporary machine (below).
 
 **How much of a good answer can you give right now?** A lot is at hand without a download: the rules and the facts of a position, the evals and best moves of a game that Lichess has analyzed (`engine/lichess.json`), the opening explorer, the online tablebase.
 
@@ -51,6 +51,7 @@ Someone with a question about chess wants an answer, not an interview. What help
 
 - Take what fits the question: Stockfish for the best move or for where a game turned, Maia for what players at their level do, endgame tables for an engine that has to judge endings. For a Lichess game without evals, Lichess's own analysis takes one click of theirs and no download, but it can't judge other moves or their own ideas. Say what it adds here, and its size.
 - On a computer they will use again, a download also serves the next questions, so it can be worth offering for a small gain today. On a temporary machine, such as a chat app's, it's gone afterward, so it has to be worth it for this answer alone.
+- **On a clearly temporary machine, when the answer needs Stockfish, install it without asking,** and tell them in a sentence. For example, to go over a game without evals. Nothing changes on their computer, and asking only delays a better answer. Don't analyze by thinking instead. Still ask for anything larger, such as Maia, and when you aren't sure that the machine is temporary: a container can be permanent, and a temporary current folder can be on their own computer. If they said not to install anything, don't.
 - If they will use this computer again and nothing was settled when you began (`folders.py`), they may want the whole setup rather than one thing at a time. Say once, in a sentence, after you have helped them, that you can set everything up.
 
 **How long are they happy to wait?** Run anything slow in the background, and go on with them meanwhile.
@@ -131,7 +132,7 @@ Showing and recording:
 
 Setup, all optional except the folders and having an engine:
 - **`setup/folders.py`**: where `data/` and `.cache/` are, and the facts to choose them by. When and how: "Where the files are".
-- **`setup/install_engine.py`**: installs the engines above. **Never without asking the user, with the size** that `--list` shows. If the one you need isn't there, offer to install it rather than judging a position yourself.
+- **`setup/install_engine.py`**: installs the engines above. **Never without asking the user, with the size** that `--list` shows, except Stockfish on a clearly temporary machine ("What this person needs now"). If the one you need isn't there, offer to install it rather than judging a position yourself.
 - **`setup/install_syzygy.py`**: endgame tables for the engines that can read them. **Never without asking the user.**
 - **`setup/lichess_login.py`**: gets a Lichess token by logging in from the browser, for the Lichess players' database and private studies. The user chooses: this, or a token they create and give you.
 - **`setup/benchmark_engine.py`**: measures every engine here, and the engine tools then take the best settings from it by themselves.

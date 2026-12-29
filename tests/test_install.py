@@ -444,6 +444,8 @@ class Install(TempDirTest):
         self.assertRegex(out, r"maia3 +not for macos-x86-64")
         self.assertRegex(out, r"lc0 +no download, see --help")  # it can come from Homebrew
         self.assertIn("200 MB to download, 850 MB on disk", engines.missing("maia3"))
+        self.assertNotIn("temporary", engines.missing("maia3"))
+        self.assertIn("unless this machine is clearly temporary", engines.missing("stockfish"))
 
     def test_an_engine_that_plays_and_one_that_does_not(self):
         self.assertEqual(install_engine.check([sys.executable, str(FAKE_ENGINE)]), "Fake 1")

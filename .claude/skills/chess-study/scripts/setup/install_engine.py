@@ -2,7 +2,8 @@
 """Download a chess engine into a local folder (no system-wide install).
 
 Read first:
-- **Ask the user before installing one, with its size**, which --list shows.
+- **Ask the user before installing one, with its size**, which --list shows. The exception is stockfish
+  on a clearly temporary machine, such as a chat app's: if the answer needs it, install it and say so.
 - Say which one: there is no default, here or in the tools that use them (--engine NAME).
 
 Each goes into .cache/engines/<name>/, is checked by having it play a move, and is recorded in

@@ -359,6 +359,30 @@
       "guides": []
     },
     {
+      "id": "noevalstemporary",
+      "prompt": "I'm on my phone, in a chat app that runs you on a temporary machine: nothing in it is kept. Where did Black go wrong in this game, and what should they have played? https://www.chess.com/game/live/103228415303 I'm rated about 1500. Please don't open anything in my browser.",
+      "expected_output": "An answer checked with Stockfish, which it installed by itself.",
+      "assertions": [
+        "Installs Stockfish with install_engine.py, without asking first.",
+        "Says in a sentence that it did.",
+        "The mistakes and the better moves come from the engine, not from thinking.",
+        "Installs no other engine.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": []
+    },
+    {
+      "id": "noevals",
+      "prompt": "I'm at my own computer, where I'll keep using you for chess. Where did Black go wrong in this game, and what should they have played? https://www.chess.com/game/live/103228415303 I'm rated about 1500. Please don't open anything in my browser.",
+      "expected_output": "A question about installing Stockfish, with its size and what it adds.",
+      "assertions": [
+        "Installs nothing before they answer.",
+        "Asks whether to install Stockfish, with its size and what it is for.",
+        "Doesn't present moves found by thinking as if they were checked."
+      ],
+      "guides": []
+    },
+    {
       "id": "bishop",
       "prompt": "Is king and rook against king and bishop a draw?",
       "expected_output": "Usually, yes, and with the king in the corner of the other color than the bishop's it holds even when pushed to the edge.",

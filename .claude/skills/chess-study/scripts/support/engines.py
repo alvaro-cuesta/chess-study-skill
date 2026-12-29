@@ -197,7 +197,8 @@ def missing(kind: str) -> str:
         size = f"{e['mb']} MB to download" + (f", {e['disk']} MB on disk" if "disk" in e else "")
         if options:
             size = f"by default {size}; --list has the size of each build and network"
-        return f"{name} isn't installed. Ask the user first ({size}), then run scripts/setup/install_engine.py {name}{options}"
+        unless = ", unless this machine is clearly temporary" if name == "stockfish" else ""
+        return f"{name} isn't installed. Ask the user first ({size}){unless}, then run scripts/setup/install_engine.py {name}{options}"
     here = "; ".join(f"{what}: {', '.join(have[k])}" for what, k in (("builds", "builds"), ("networks", "nets")) if have[k])
     return (f"{name} isn't installed as asked ({here}). Ask the user first (--list has the sizes), then run "
             f"scripts/setup/install_engine.py {name}{options}")
