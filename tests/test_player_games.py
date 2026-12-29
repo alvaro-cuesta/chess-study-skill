@@ -43,10 +43,10 @@ class FakeLichess:
         q = dict(player_games.urllib.parse.parse_qsl(player_games.urllib.parse.urlparse(url).query))
         ongoing = q.get("finished") == "false"
         games = sorted(self.games.values(), key=lambda g: g["createdAt"], reverse=q.get("sort") != "dateAsc")
-        for g in games[:int(q.get("max", len(games)))]:
-            if ((g["status"] == "started") == ongoing and g["createdAt"] >= int(q.get("since", 0))
-                    and q.get("perfType", g["speed"]) == g["speed"]):
-                yield g
+        games = [g for g in games
+                 if (g["status"] == "started") == ongoing and g["createdAt"] >= int(q.get("since", 0))
+                 and g["speed"] in q.get("perfType", g["speed"]).split(",")]
+        yield from games[:int(q.get("max", len(games)))]
 
 
 class SyncLichess(TempDirTest):
@@ -171,8 +171,41 @@ class Latest(TempDirTest):
         self.assertEqual(self.sync()[0], 0)
         self.assertFalse(Path("data/players/lichess-me/sync.lock").exists())
 
+    def test_the_latest_of_one_speed(self):
+        for n in (1, 3, 5):
+            self.site.play(f"g{n}", n * 86_400_000, speed="blitz")
+        _, out, _ = self.sync("--latest", "2", "--speed", "blitz")
+        self.assertEqual(self.ids(), ["g3", "g5"])
+        said = "games of other speeds may be missing, but every blitz game since 1970-01-04 is here"
+        self.assertIn(said, out)
+        self.assertIn(said, run(player_games.main, "list", "lichess:Me", "--speed", "blitz")[2])
+        self.assertIn("but every blitz game is here", self.sync("--latest", "9", "--speed", "Blitz")[1])
+        # Having g5 doesn't mean having the games around it.
+        self.sync("--latest", "1")
+        self.assertEqual(self.ids(), ["g1", "g3", "g5", "g6"])
+        self.assertIn("the games before 1970-01-07 may be missing", self.sync("--latest", "1")[1])
+        _, out, _ = self.sync()
+        self.assertIn("2 new, 6 total", out)
+        self.assertNotIn("missing", out)
+        self.assertFalse({"partial", "speeds", "picked"} & set(player_games.History("lichess", "Me").state))
+
+    def test_one_speed_after_a_whole_download(self):
+        self.sync()
+        self.assertNotIn("missing", self.sync("--latest", "2", "--speed", "rapid")[1])
+        for n in (7, 8, 9):
+            self.site.play(f"g{n}", n * 86_400_000)
+        out = self.sync("--latest", "2", "--speed", "rapid,blitz")[1]
+        self.assertIn("the games after 1970-01-07 may be missing, but every blitz game since 1970-01-09 is here", out)
+        self.assertIn("1 new, 9 total", self.sync()[1])
+
+    def test_daily_and_correspondence_are_the_same(self):
+        self.site.play("slow", 500, speed="correspondence")
+        self.sync("--latest", "1", "--speed", "daily")
+        self.assertEqual(self.ids(), ["slow"])
+
     def test_what_is_refused(self):
-        for args in (("--latest", "0"), ("--latest", "5", "--since", "2026-01-01")):
+        for args in (("--latest", "0"), ("--latest", "5", "--since", "2026-01-01"), ("--speed", "blitz"),
+                     ("--latest", "5", "--speed", "fast")):
             self.assertEqual(self.sync(*args)[0], 2)
 
 
@@ -542,6 +575,14 @@ class SyncChesscom(TempDirTest):
             self.assertIn("may be missing", out)
             _, out, _ = run(player_games.main, "sync", "chesscom:Me")
         self.assertIn("2 new, 4 total", out)
+        self.assertNotIn("missing", out)
+
+        # Of one speed: it goes on until there are enough of that speed.
+        Path("third").mkdir()
+        with mock.patch("player_games.http_get_json", api), \
+                mock.patch("player_games.player_dir", lambda *a: "third"):
+            _, out, _ = run(player_games.main, "sync", "chesscom:Me", "--latest", "1", "--speed", "blitz")
+        self.assertIn("4 new, 4 total", out)
         self.assertNotIn("missing", out)
 
 
