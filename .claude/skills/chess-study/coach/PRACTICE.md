@@ -27,7 +27,6 @@ The chat and the board's notes both work for talking. Which suits depends on the
 What does hold in all of them:
 
 - **Start from what they haven't learned yet**, when the topic is open: the "Not learned yet" table in `data/knowledge/lessons.md`. Revisit a lesson's positions, or find a new position from their games where the same rule applies.
-- **Don't spoil an exercise**, and give hints from general to specific, one per reply. How: `REVIEW.md`, "Socratic coaching".
 - **What they miss or find here is evidence too**, weaker than a game. Whether to record it, and how: `REVIEW.md`, "Remembering lessons".
 
 - **Quiz from their own games**: take flagged moves from saved `analysis.json` files, show the position before the move, and ask for the best move. Check answers with `eval_position.py --moves`.

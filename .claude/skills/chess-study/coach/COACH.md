@@ -48,6 +48,11 @@ Two styles, both useful:
 
 There is no default style. Unless the current request names one ("explain my mistakes" is explicit; "review this game" is not), ask which they want before presenting anything, even when an earlier session used one style or `data/knowledge/preferences.md` says they liked it. Once chosen, it holds for the rest of the conversation; the user can switch any time ("just tell me").
 
+Whenever they are to find something themselves, in a review, a quiz or a drill:
+
+- **No spoilers anywhere**, including a question's premise and bonus questions: never name the best move or the engine's verdict ("the engine preferred f4, why?", "is f4 playable?"). A spoiled exercise is wasted. Saying the position holds a chance ("Black's last move gave you a way back") is fine.
+- **Hints from general to specific, one per reply**, as many as needed: the area or piece ("look at the pawn, not the knight"), then the theme, then the first move. Hints that count without naming work well: "you have two checks, you've found one", "Black has exactly one legal move here".
+
 Coaching happens in the chat, with short headings, moves and links: a Socratic exchange, a review moment by moment, answers to their questions. Don't make an HTML sheet, page or report for it unless the user asks; saving notes in the game folder (`review/review.md`) is fine. This is for coaching only: when the user asks for an analysis of a game or position, a final document (an HTML sheet from `render_board.py`, a report) is a good way to deliver it.
 
 ## Level
