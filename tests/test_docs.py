@@ -119,6 +119,19 @@ class Docs(unittest.TestCase):
         python = re.search(r"Needs Python ([\d.]+)\+", DOCS["SKILL.md"]).group(1)
         self.assertIn(f"Python {python} or later", text)
 
+    def test_the_docs_for_changing_the_skill_lead_to_each_other(self):
+        """An agent reads one section of DECISIONS.md, and only if DEVELOPING.md names it."""
+        root = SKILL.parents[2]
+        folder = root / "docs-llm"
+        texts = {p.name: p.read_text(encoding="utf-8") for p in folder.glob("*.md")}
+        index = texts["DEVELOPING.md"].split("\n## What is already decided\n")[1].split("\n## ")[0]
+        self.assertEqual(re.findall(r"^- \*\*([^*]+)\*\*", index, re.M),
+                         re.findall(r"^## (.+)$", texts["DECISIONS.md"], re.M))
+        for name in texts.keys() - {"DEVELOPING.md", "INSTALLING.md"}:
+            self.assertIn(f"`{name}`", texts["DEVELOPING.md"])
+        for page in ("AGENTS.md", "CONTRIBUTING.md"):
+            self.assertIn("docs-llm/DEVELOPING.md", (root / page).read_text(encoding="utf-8"))
+
     def test_sections_referred_to_by_name_exist(self):
         headings = set(re.findall(r"^#+ (.+)$", "\n".join(DOCS.values()), re.M))
         titles = {h.split(":")[0].strip("` ") for h in headings}

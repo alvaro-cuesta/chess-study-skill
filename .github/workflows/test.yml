@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false # so that one failure doesn't hide the others
       matrix:
-        os: [ubuntu-latest, windows-latest] # not macOS: see DEVELOPING.md
+        os: [ubuntu-latest, windows-latest] # not macOS: see docs-llm/DEVELOPING.md
         python: ["3.11", "3.x"] # the oldest one SKILL.md promises, and the newest
     steps:
       - uses: actions/checkout@v7

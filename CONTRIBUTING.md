@@ -20,7 +20,7 @@ Issues are public. Game links, PGNs and folder names can show your username, so 
 
 [Pull requests](https://github.com/alvaro-cuesta/chess-study-skill/pulls) are welcome. For anything large, or that changes how the skill coaches, open an issue first so we can agree on the idea.
 
-Read [DEVELOPING.md](DEVELOPING.md) before you start, and have your agent read it if it's helping you: it explains what belongs in the skill and why. In short:
+Read [DEVELOPING.md](docs-llm/DEVELOPING.md) before you start, and have your agent read it if it's helping you: it explains what belongs in the skill and why. In short:
 - one change per pull request, saying why it's needed;
 - a new version in `.claude-plugin/marketplace.json`, because merging publishes it. You can leave that to us: until it's there, the check called "The version is new" fails, and that's fine;
 - a test with every fix or new feature;

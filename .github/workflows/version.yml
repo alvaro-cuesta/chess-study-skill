@@ -1,4 +1,4 @@
-# Every merged pull request reaches people, so each one needs a new version. See DEVELOPING.md.
+# Every merged pull request reaches people, so each one needs a new version. See docs-llm/PUBLISHING.md.
 name: Version
 
 on:
