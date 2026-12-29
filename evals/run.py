@@ -5,6 +5,7 @@
   evals/run.py run OUT --eval review --eval play                      # the working copy
   evals/run.py run OUT --eval play --version old=HEAD --version new=. --times 3
   evals/run.py run OUT --triggers --version old=v0.2.0 --version new=.
+  evals/run.py run OUT --eval show --version none=none --version new=.  # is it any better than no skill?
   evals/run.py report OUT                                             # what they read, and the answers to grade
 
 It uses the person's own agent, and their usage: ask first, saying how many runs. A review takes a minute or two.
@@ -59,7 +60,11 @@ CLAUDE = ["claude", "-p", "{prompt}", "--output-format", "stream-json", "--verbo
 
 
 def copy_skill(ref: str, to: Path) -> None:
-    """The skill as it is in the working copy (ref "."), in another folder, or in a commit, tag or branch."""
+    """The skill as it is in the working copy (ref "."), in another folder, or in a commit, tag or branch.
+    With "none", an empty folder: no skill."""
+    if ref == "none":
+        to.mkdir(parents=True)
+        return
     folder = REPO / SKILL if ref == "." else Path(ref)
     if (folder / "SKILL.md").is_file():
         shutil.copytree(folder, to, ignore=shutil.ignore_patterns("__pycache__"))
@@ -74,6 +79,11 @@ def prepare(run: Path, version: Path, files: list[str]) -> None:
     """A folder for one run: work/, where the agent starts, and home/, with the user's chess. The folders are
     already chosen, as for someone who has used the skill before."""
     home, skill = run / "home", run / "work" / SKILL
+    if not (version / "SKILL.md").exists():  # no skill: the user's notes are where the agent starts
+        skill.parents[2].mkdir(parents=True)
+        for name in files:
+            shutil.copy(HERE / name, run / "work" / name)
+        return
     data, cache, settings = home / "data", home / "cache", home / "settings.json"
     (data / "knowledge").mkdir(parents=True)
     cache.mkdir()
@@ -289,8 +299,8 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--eval", action="append", default=[], metavar="ID", help="a request of evals.json. Repeat it for more")
     r.add_argument("--triggers", action="store_true", help="every message of triggers.json: does the skill load?")
     r.add_argument("--version", action="append", metavar="NAME=REF",
-                   help="a commit, tag or branch, a folder with a changed copy of the skill, or . for the working copy "
-                        "(default: new=.). Repeat it to compare")
+                   help="a commit, tag or branch, a folder with a changed copy of the skill, . for the working copy, "
+                        "or none for no skill (default: new=.). Repeat it to compare")
     r.add_argument("--times", type=int, default=1, help="runs of each request with each version (default: 1)")
     r.add_argument("--model", default="opus", help="for Claude Code (default: opus). A weaker one fails in ways that "
                                                     "aren't the skill's fault")

@@ -86,6 +86,15 @@ class Runner(unittest.TestCase):
         self.assertEqual(json.loads((self.out / "answers" / "key.json").read_text(encoding="utf-8")), {"01": "quiz-new-1"})
         self.assertIn("The answer to: Quiz me", (self.out / "answers" / "01.md").read_text(encoding="utf-8"))
 
+    def test_without_the_skill(self):
+        agent = 'import json; print(json.dumps({"type": "result", "duration_ms": 1000}))'
+        (self.dir / "agent.py").write_text(agent, encoding="utf-8")
+        code, out, err = self.run_evals("--eval", "quiz", "--version", "none=none")
+        self.assertFalse(code, err)
+        self.assertIn("quiz-none-1: ok", out)
+        self.assertEqual([p.name for p in (self.out / "runs" / "quiz-none-1" / "work").iterdir()], ["lessons.md"])
+        self.assertIn("quiz-none-1: skill NOT LOADED", helpers.run(evals.main, "report", self.out)[1])
+
     def test_stops_if_the_agent_changes_a_real_folder(self):
         with open(self.dir / "agent.py", "a", encoding="utf-8") as f:
             f.write(f"path = {str(self.real / 'notes.md')!r}\n"
