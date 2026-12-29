@@ -56,6 +56,39 @@ class Render(TempDirTest):
         self.assertEqual(d.title, "After 1. e4, then c5 2. Nf3")
         self.assertEqual((d.comment, d.eval, d.clock, d.ply), ("", "", "", None))
 
+    def test_without_a_file_the_board_is_printed_as_text(self):
+        code, out, err = run(render_board.main, "game.pgn", "--at", "1w", "--line", "d5 exd5")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out, "\n".join([
+            "After 1. e4, then d5 exd5", "",
+            "8  r n b q k b n r",
+            "7  p p p . p p p p",
+            "6  . . . . . . . .",
+            "5  . . . P . . . .",
+            "4  . . . . . . . .",
+            "3  . . . . . . . .",
+            "2  P P P P . P P P",
+            "1  R N B Q K B N R",
+            "   a b c d e f g h", "",
+            "Black to move",
+            "FEN: rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2", ""]))
+
+    def test_text_from_blacks_side_and_in_a_file(self):
+        args = ("game.pgn", "--at", "1w", "--at", "end", "--flip")
+        out = run(render_board.main, *args)[1]
+        self.assertIn("1  R N B K Q B N R\n2  P P P . P P P P\n", out)
+        self.assertIn("8  r n b k q b n r\n   h g f e d c b a\n", out)
+        self.assertEqual(out.count("FEN: "), 2)
+        self.ok(*args, "-o", "a/boards.txt")
+        self.assertEqual(Path("a/boards.txt").read_text(encoding="utf-8"), out)
+
+    def test_text_refuses_what_it_cannot_show(self):
+        for args in (["--arrow", "e2e4"], ["--sign", "??"], ["--show", "moves"], ["--mark", "f7", "-o", "x.txt"]):
+            with self.subTest(args):
+                code, out, err = run(render_board.main, "game.pgn", *args)
+                self.assertEqual((code, out), (1, ""))
+                self.assertIn("text can't show", err)
+
     def test_line_with_a_pass_has_no_last_move(self):
         d = render_board.build_diagram({"fen": chess.STARTING_FEN, "line": "e4 pass"}, None)
         self.assertTrue(d.board.turn)

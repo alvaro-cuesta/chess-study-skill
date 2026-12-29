@@ -13,6 +13,8 @@ The tools keep their files in two folders, which these docs call `data/` and `.c
 
 Position-based tools (`eval_position`, `inspect_position`, `links`, `tablebase`, `explorer`, `render_board`) share the same way of choosing a position: `--fen FEN`, or a PGN file plus `--at` (`start`, `end`, `12w` / `12.` = after White's 12th move, `12b` / `12...` = after Black's 12th, or a ply number). `--line "Qh5 g6"` plays moves from there first, to look at a hypothetical position; `pass` in a line passes the turn, which shows what the opponent threatens (`eval_position.py --at 21w --line pass`).
 
+**Never draw or track a position in your head.** Take it from a tool every time, also after each move when you play with the user: `render_board.py` without `-o` prints the board and its FEN as text, and `--line` plays the moves first. A board worked out by hand looks right even when a pawn is missing, and everything said about it is then wrong too.
+
 ## Guides
 
 This file is for every session. These are for particular ones: when one applies, read it and follow it.
@@ -174,7 +176,7 @@ Your own scripts:
 
 Showing and recording:
 - **`coaching/links.py`**: links to a move in the game, or to a position or line on the analysis board. Use them for every move you mention.
-- **`coaching/render_board.py`**: diagrams: PNG to look at yourself, HTML sheet for the user. Can also show the players, their clocks, the moves so far and an evaluation bar around the board.
+- **`coaching/render_board.py`**: diagrams: text for the chat, PNG to look at yourself, HTML sheet for the user. Can also show the players, their clocks, the moves so far and an evaluation bar around the board.
 - **`coaching/live_board.py`**: a board in the user's browser that you both control, for going over moves together: positions, side lines, what-ifs (take a piece off, pass), notes, arrows, signs, icons, pauses, a button to say "got it", and their questions. How to pace it: `COACH.md`, "Teaching on the live board". Only when you run on the user's own computer.
 - **`coaching/lessons.py`**: adds games and lessons to `data/knowledge/lessons.md` and keeps its counts. What goes in: `COACH.md`, "Remembering lessons".
 

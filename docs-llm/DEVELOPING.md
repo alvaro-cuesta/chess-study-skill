@@ -75,7 +75,7 @@ When to do it is in `AGENTS.md`, because it comes up while using the skill. How:
 - **Searching games** (`player_games.py`, `toolkit.py`, `cqli.py`, `game_databases.py`): the PGN files are the source, with no database and no faster reader of our own. No game is left out unless the search says so. Nothing may need CQLi.
 - **The user's files** (`folders.py`, `paths.py`): the tools never choose or guess between two folders with chess, and `folders.py` reports facts without deciding.
 - **Engines** (installing, using and measuring them: `install_engine.py`, `benchmark_engine.py`, and all that ask one, such as `eval_many.py` and `analyze_game.py`): none is the default, they come from `install_engine.py` and not from a package manager, and the tools take them all in the same way.
-- **The boards** (`live_board.py`, `render_board.py`, `web/`, themes): the conversation stays in the chat, only Lichess's marks are used, and without a theme everything looks like Lichess.
+- **The boards** (`live_board.py`, `render_board.py`, `web/`, themes): the conversation stays in the chat, only Lichess's marks are used, positions come from a tool and never from the agent's head, and without a theme everything looks like Lichess.
 - **Libraries**: the tools need no package besides python-chess, which comes with the skill, unchanged. What is shipped must have a license that the GPL accepts.
   *Why these are apart:* they were most of a file of 56 KB that had to be read before any change, and a change needs one or two of them (2026-12-29).
 

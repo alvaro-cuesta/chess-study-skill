@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render chess positions as SVG, PNG, or a self-contained HTML sheet.
+"""Render chess positions as text, SVG, PNG, or a self-contained HTML sheet.
 
 Positions come from a FEN, or from a PGN at chosen moves. Arrows and marked
 squares can be added on the command line, or per diagram via a JSON spec.
@@ -42,11 +42,18 @@ Several together: --show players,moves,eval. The picture is then larger than --s
 board's. Leave the eval out of an exercise.
 
 Output, chosen by the extension of --out:
+  (none) one or more positions as text, printed, to copy into the chat: after which move, the board
+         (capitals are White's, a dot is an empty square), whose move it is and the FEN
+  .txt   the same, in a file
   .svg   one position
   .png   one position (needs cairosvg, or Chrome / Edge for headless rendering)
   .html  one or more positions with captions, evals, notes and Lichess links
 
+Text has no room for arrows, circles, signs, icons or anything around the board: asking for them
+is an error, and the PGN's are left out.
+
 Examples:
+  render_board.py game.pgn --at 12w --line "Qd6 b4" --flip
   render_board.py --fen "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3" -o pos.svg
   render_board.py game.pgn --at 23b --arrow d1h5:red --mark f7 -o move23.png
   render_board.py game.pgn --at 10w --at 18b --at end --flip -o sheet.html
@@ -833,9 +840,21 @@ def write_html(diagrams: list[Diagram], out: Path, *, title: str, intro: str,
 
 # --------------------------------------------------------------------------- main
 
+def board_text(d: Diagram, orientation: bool, coords: bool) -> str:
+    """The board as text, for a chat or a terminal."""
+    rows = str(d.board).splitlines()
+    ranks, files = "87654321", "a b c d e f g h"
+    if orientation == chess.BLACK:
+        rows, ranks, files = [r[::-1] for r in rows[::-1]], ranks[::-1], files[::-1]
+    if coords:
+        rows = [f"{n}  {r}" for n, r in zip(ranks, rows)] + [f"   {files}"]
+    title = [d.title, ""] if d.lastmove else []
+    return "\n".join([*title, *rows, "", f"{'White' if d.board.turn else 'Black'} to move", f"FEN: {d.board.fen()}"])
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Render chess positions as SVG, PNG, or an HTML sheet.",
+        description="Render chess positions as text, SVG, PNG, or an HTML sheet.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__.split("\n", 1)[1].strip(),
     )
@@ -860,7 +879,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-coords", action="store_true", help="hide coordinates")
     ap.add_argument("--theme", metavar="FOLDER", help="try this theme instead of the user's; 'none' for no theme")
     ap.add_argument("--size", type=int, default=480, help="pixel size for SVG/PNG (default 480)")
-    ap.add_argument("-o", "--out", required=True, help="output file: .svg, .png or .html")
+    ap.add_argument("-o", "--out", help="output file: .svg, .png, .html or .txt; without it, prints the board as text")
     opts = ap.parse_args(argv)
 
     global LOOK
@@ -909,13 +928,24 @@ def main(argv: list[str] | None = None) -> int:
             if d.ply is not None:
                 d.game_url = game_link(game, d.ply, orientation, meta.get("url")) or ""
 
+        if not opts.out or Path(opts.out).suffix.lower() == ".txt":
+            asked = [k for it in items for k in ("arrows", "marks", "sign", "icons", "show", "eval") if it.get(k)]
+            if asked:
+                raise RenderError(f"text can't show {', '.join(dict.fromkeys(asked))}: use .svg, .png or .html")
+        if not opts.out:
+            print("\n\n".join(board_text(d, orientation, not opts.no_coords) for d in diagrams))
+            return 0
+
         out = Path(opts.out)
         ext = out.suffix.lower()
-        if ext in (".html", ".svg", ".png"):
+        if ext in (".html", ".svg", ".png", ".txt"):
             out.parent.mkdir(parents=True, exist_ok=True)
         if ext == ".html":
             write_html(diagrams, out, title=opts.title or spec.get("title", ""),
                        intro=spec.get("intro", ""), game=game, orientation=orientation, coords=coords)
+        elif ext == ".txt":
+            out.write_text("\n\n".join(board_text(d, orientation, not opts.no_coords) for d in diagrams) + "\n",
+                           encoding="utf-8", newline="\n")
         elif ext in (".svg", ".png"):
             if len(diagrams) != 1:
                 raise RenderError(f"{ext} holds one position; use .html for {len(diagrams)} diagrams")
@@ -925,7 +955,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 write_png(svg, out)
         else:
-            raise RenderError("output must end in .svg, .png or .html")
+            raise RenderError("output must end in .svg, .png, .html or .txt")
     except (RenderError, OSError, ValueError, subprocess.SubprocessError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
