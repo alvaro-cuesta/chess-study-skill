@@ -19,18 +19,18 @@ Position-based tools (`eval_position`, `inspect_position`, `links`, `tablebase`,
 
 This file is for every session. These are for particular ones: when one applies, read it and follow it.
 
-- **`SETUP.md`**, setting up: when the user wants to set up, install or change something. It isn't needed to start ("What this person needs now").
-- **`coach/COACH.md`**, coaching: whenever the user wants to learn or to do something with you, not just see a fact. It has the rules for any coaching. With it, read the one for what they asked, one file at a time (some agents cut long outputs, and what they cut is lost):
-  - **`coach/REVIEW.md`**, looking back at games: "review my game", "what did I do wrong", "help me find it myself", patterns, opening or opponent prep, recording lessons.
-  - **`coach/PRACTICE.md`**, doing something now: playing against you or playing a position out ("let's play it from here"), "quiz me", drills, the live board.
-- **`FILES.md`**, the user's files: before you first save something in a session, and when `folders.py` says that nothing is settled.
-- **`THEMING.md`**, the look of the diagrams and the live board: when the user wants other colors, pieces, a font, or a board like one in a screenshot.
+- **`references/SETUP.md`**, setting up: when the user wants to set up, install or change something. It isn't needed to start ("What this person needs now").
+- **`references/coach/COACH.md`**, coaching: whenever the user wants to learn or to do something with you, not just see a fact. It has the rules for any coaching. With it, read the one for what they asked, one file at a time (some agents cut long outputs, and what they cut is lost):
+  - **`references/coach/REVIEW.md`**, looking back at games: "review my game", "what did I do wrong", "help me find it myself", patterns, opening or opponent prep, recording lessons.
+  - **`references/coach/PRACTICE.md`**, doing something now: playing against you or playing a position out ("let's play it from here"), "quiz me", drills, the live board.
+- **`references/FILES.md`**, the user's files: before you first save something in a session, and when `folders.py` says that nothing is settled.
+- **`references/THEMING.md`**, the look of the diagrams and the live board: when the user wants other colors, pieces, a font, or a board like one in a screenshot.
 
 ## Where the files are
 
 Run `folders.py` at the start of a session that uses their files or saves something: it says where `data/` and `.cache/` are. Use those real paths wherever these docs or a tool's help say `data/...`, both in commands and in the files you write yourself.
 
-- **If nothing is settled,** the tools can still answer, but the ones that save something stop. When you first need to save, read `FILES.md` and settle it.
+- **If nothing is settled,** the tools can still answer, but the ones that save something stop. When you first need to save, read `references/FILES.md` and settle it.
 - **If there is chess in two places,** the current folder and the one in the settings, the tools that use it stop and show both. Don't choose for them, not even to answer quickly: ask which one is theirs. The answer is remembered, and `folders.py --help` says how to give it and how to combine the two.
 - **On a temporary machine,** such as a chat app's, their files are lost with it. Once there are new notes worth keeping, tell them so in a sentence and ask whether they want a ZIP of `data/`, to upload at the start of their next chat. Make it only when they say yes to that.
 - **If `data/` is in a git repository,** never commit or push it unless they ask. It has notes about them and the people they play, so say so before the first ones go into a repository that is public or for something else.
@@ -71,10 +71,10 @@ This is a whole study. A single question may need only part of it ("What this pe
    - **Lichess game without server analysis** (`meta.json` has `"has_evals": false`): if there is no engine here yet, settle first with the user how to check the game ("What this person needs now"). Otherwise, by default, get Lichess's analysis too. Run `lichess_analysis.py <folder> --open --wait --save` in the background, and tell the user that a browser tab is open and they need to click "Request a computer analysis" (Lichess doesn't let API tokens request it). Carry on with the next steps meanwhile. When it finishes, `source.pgn` has Lichess's evals; use them as a second opinion next to the local engine. Skip this if the user says not to bother.
    - Chess.com games: no Lichess analysis unless the user explicitly asks to import the game.
 2. Run `analyze_game.py` on `source.pgn` (`--side me` if it's the user's game) with `--verify` and the engine you choose (usually `--engine stockfish`, so that its marks compare with Lichess's), in the background (it takes a few minutes), and save the annotated PGN and JSON in `data/games/<id>/engine/`. Judge moves by the verified report.
-3. The flagged moves are where to start, not the full list: go through the game yourself too. For each critical moment, find out *why* before saying anything. Look at the position and form your own explanation first, then test it (`coach/REVIEW.md`, "Think first, then check"): `inspect_position.py` for the facts, `eval_position.py` for the candidate moves and lines you want to talk about, `explorer.py --deviation` for the opening, and `tablebase.py` for endgames with 8 or fewer pieces. When no short tactic explains a moment, don't stop at "it's a long engine line": decide whether it is positional or engine-deep, and for a positional one work out the plan (`coach/COACH.md`, "Positional moments").
+3. The flagged moves are where to start, not the full list: go through the game yourself too. For each critical moment, find out *why* before saying anything. Look at the position and form your own explanation first, then test it (`references/coach/REVIEW.md`, "Think first, then check"): `inspect_position.py` for the facts, `eval_position.py` for the candidate moves and lines you want to talk about, `explorer.py --deviation` for the opening, and `tablebase.py` for endgames with 8 or fewer pieces. When no short tactic explains a moment, don't stop at "it's a long engine line": decide whether it is positional or engine-deep, and for a positional one work out the plan (`references/coach/COACH.md`, "Positional moments").
 4. Show the moments with `render_board.py` (an HTML sheet for the user, PNGs for yourself). When you mention a move in text, add its links from `links.py`.
 
-For a review aimed at the user's improvement, follow `coach/COACH.md` and `coach/REVIEW.md` instead of stopping here.
+For a review aimed at the user's improvement, follow `references/coach/COACH.md` and `references/coach/REVIEW.md` instead of stopping here.
 
 Never state an evaluation, a best move, or a tactic you have not checked with these tools. Engine output says *what*; working out *why* is your job, and the tools check it. **No tool here looks for tactics or plans.** If you haven't looked, nobody has.
 
@@ -82,7 +82,7 @@ Run them with the path relative to this skill's directory, e.g. `python <skill-d
 
 ## Save as you go
 
-A session can stop at any message, and the next one starts without this conversation. So don't keep things for the end: write each one down in the same turn you learn it, in the folder it belongs to. **Read `FILES.md` before you first save something in a session**: it has the names and formats, which the tools and later sessions count on.
+A session can stop at any message, and the next one starts without this conversation. So don't keep things for the end: write each one down in the same turn you learn it, in the folder it belongs to. **Read `references/FILES.md` before you first save something in a session**: it has the names and formats, which the tools and later sessions count on.
 
 - `data/games/<id>/`: conclusions about the game, checked lines and evals worth keeping, what the user was thinking, and what is still open (a moment half discussed, a topic they want to come back to). `review/review.md` for a review, `notes.md` for anything else.
 - `data/knowledge/`: anything lasting about the user that isn't tied to one game. Read it at the start of any chess-study work, and update it whenever they tell you something lasting, or you notice a pattern across games. Never guess their username: ask for it.
@@ -126,8 +126,8 @@ Your own scripts:
 Showing and recording:
 - **`coaching/links.py`**: links to a move in the game, or to a position or line on the analysis board. Use them for every move you mention.
 - **`coaching/render_board.py`**: diagrams: text for the chat, PNG to look at yourself, HTML sheet for the user. Can also show the players, their clocks, the moves so far and an evaluation bar around the board.
-- **`coaching/live_board.py`**: a board in the user's browser that you both control, for going over moves together: positions, side lines, what-ifs (take a piece off, pass), notes, arrows, signs, icons, pauses, a button to say "got it", and their questions. How to pace it: `coach/PRACTICE.md`, "Teaching on the live board". Only when you run on the user's own computer.
-- **`coaching/lessons.py`**: adds games and lessons to `data/knowledge/lessons.md` and keeps its counts. What goes in: `coach/REVIEW.md`, "Remembering lessons".
+- **`coaching/live_board.py`**: a board in the user's browser that you both control, for going over moves together: positions, side lines, what-ifs (take a piece off, pass), notes, arrows, signs, icons, pauses, a button to say "got it", and their questions. How to pace it: `references/coach/PRACTICE.md`, "Teaching on the live board". Only when you run on the user's own computer.
+- **`coaching/lessons.py`**: adds games and lessons to `data/knowledge/lessons.md` and keeps its counts. What goes in: `references/coach/REVIEW.md`, "Remembering lessons".
 
 Setup, all optional except the folders and having an engine:
 - **`setup/folders.py`**: where `data/` and `.cache/` are, and the facts to choose them by: free space, what can be written, signs of a temporary machine. When and how: "Where the files are".

@@ -1,6 +1,6 @@
 # TODO and ideas
 
-- Suggest in `coach/COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
+- Suggest in `references/coach/COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
 
 ## Pending tests
 
@@ -13,7 +13,7 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
 - Practice my own mistakes: show the position from my game with the next moves hidden, the least recently practiced lesson first. That needs a record of what I practiced and when: `lessons.md` can hold dated notes, but is that enough?
 - Play against me and explain at the same time (tried on 2026-12-27, from a position in one of my games)
   - What should the opponent play once Lichess has too few games at my level? Stockfish plays too well, and random mistakes to make it weaker don't feel like a person's (maybe Maia-3: `eval_position.py --engine maia3 --elo ...`)
-  - See which of the ideas in `coach/PRACTICE.md` work best: waiting after a mistake so that I can take it back, speaking more or less often, going back to an earlier move and playing on from there
+  - See which of the ideas in `references/coach/PRACTICE.md` work best: waiting after a mistake so that I can take it back, speaking more or less often, going back to an earlier move and playing on from there
 - Analyze my openings over my whole history (tried on 2026-12-27; it worked, but with one-off scripts): where do I score worse or better than expected, and which better moves do I keep missing? What we learned:
   - Compare each score with what the ratings, the color and the time control predict, not with 50%, and give the margin. Whole ECO volumes showed nothing, while single openings did. With about 100 groups, one or two will stand out by luck
   - The evaluation after move 10 helps to tell whether the opening itself goes wrong or what comes after it
@@ -54,15 +54,15 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
 
 Should we reorganize the skill so that the coach reads less, at the start of a session or during it? It would save tokens and keep the context cleaner. Or would it be counter-productive, because the coach would have less context? Ideas to explore, none decided:
 
-- Shorter coaching guides, the ones in `coach/` (on hold)
+- Shorter coaching guides, the ones in `references/coach/` (on hold)
   - For: a review reads two of them. In a small test (2026-12-23, 3 games), a shorter draft of what was then one `COACH.md` did as well as the full one
   - Against: a cut can change how it coaches in ways that a small test doesn't show, and what is lost is hard to notice
 - Not reading all of `data/knowledge/lessons.md`: for example, `lessons.py list` could show each lesson's rule and counts, and the coach would open a lesson's games only when it comes up
   - For: the file grows with every game
   - Against: the games are the examples of each lesson, so with only the rule the coach may not notice when a new game repeats it, and it wouldn't know that it missed something
-- Coaching playbooks (or routines), to explore: for each kind of session, which tools help, some ways to run it and what went wrong when we tried it (some of this already exists in `coach/`!). "Ways to practice" in `coach/PRACTICE.md` and "More than one game" in `coach/REVIEW.md` are already a short version
+- Coaching playbooks (or routines), to explore: for each kind of session, which tools help, some ways to run it and what went wrong when we tried it (some of this already exists in `references/coach/`!). "Ways to practice" in `references/coach/PRACTICE.md` and "More than one game" in `references/coach/REVIEW.md` are already a short version
   - For: the coach would start from what worked before, so it has less to work out by itself in each session
-  - For: the guides in `coach/` would grow less, because the rules and ideas for one kind of session can stay in its playbook. With each one in a separate file, the coach only reads the one it needs
+  - For: the guides in `references/coach/` would grow less, because the rules and ideas for one kind of session can stay in its playbook. With each one in a separate file, the coach only reads the one it needs
   - Against: a playbook can turn into a script, and one written before trying the session only says what the coach already knows
   - Whatever form they take, present them clearly as IDEAS: a ledger of what worked, open to interpretation, that the player or the coach can override at will. Never steps to follow
   - Players can create their own routines too. To explore: where they are kept (in the player's own files, not in the skill, so that an update doesn't touch them) and how the coach finds them
@@ -79,8 +79,3 @@ My games, notes and preferences should follow me to other computers and to Claud
 - For me: should the study data be in the same folder as the skill's development, or not? For now it stays there (2026-12-28), until we get to the rest of this section. Together, the coach can fix the skill while we use it (`AGENTS.md`). Apart, I'd use it as everyone else does, and my data wouldn't sit inside a public repo's folder. `folders.py --save` changes it
 - A folder per tool, for example only Maia on another drive. `--dest` already installs an engine elsewhere, but then the engine tools don't find it. What works today: replacing `engines/<engine>` in the cache with a link to the other folder (a junction on Windows), as I have with Maia on E: since 2026-12-28. Would explaining that be enough?
 - Maybe Git submodules, but also other sync solutions like rsync or cloud storage could be considered for keeping the study data consistent across machines.
-
-## Packaging
-
-- The skill is split into guides (`FILES.md`, and `coach/` for coaching). What is left:
-  - Maybe moving into subskills/ or skills/ or something folder?

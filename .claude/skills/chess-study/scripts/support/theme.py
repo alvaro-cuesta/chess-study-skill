@@ -1,4 +1,4 @@
-"""The user's theme for the diagrams and the live board (not a command-line tool; THEMING.md says how
+"""The user's theme for the diagrams and the live board (not a command-line tool; references/THEMING.md says how
 to make one). It's the folder data/theme/, with any of these:
 
   theme.json   colors, board image, font (the keys are below)

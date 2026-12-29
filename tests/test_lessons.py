@@ -103,7 +103,7 @@ class Lessons(TempDirTest):
     def test_old_opening_lines_are_updated_and_your_own_are_kept(self):
         self.new("Look first")
         now = self.text()
-        old = (now.replace("= not learned yet", "= not learnt yet").replace("`coach/REVIEW.md`", "`COACH.md`")
+        old = (now.replace("= not learned yet", "= not learnt yet").replace("`references/coach/REVIEW.md`", "`COACH.md`")
                .replace("# Lessons\n", "# Lessons\n\nMy own line about `COACH.md`.\n", 1))
         Path("data/knowledge/lessons.md").write_text(old, encoding="utf-8")
         self.ok("recount")

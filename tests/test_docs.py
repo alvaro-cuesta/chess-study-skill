@@ -17,8 +17,7 @@ SUBCOMMANDS = {"cqli": ["status", "install", "search", "remove"], "player_games"
                "live_board": ["open", "show", "go", "play", "setup", "back", "point", "note", "pause", "confirm", "watch",
                               "close"]}
 DOCS = {p.relative_to(SKILL).as_posix(): p.read_text(encoding="utf-8")
-        for p in (SKILL / "SKILL.md", *sorted(SKILL.glob("coach/*.md")), SKILL / "SETUP.md", SKILL / "THEMING.md",
-                  SKILL / "FILES.md")}
+        for p in (SKILL / "SKILL.md", *sorted(SKILL.glob("references/**/*.md")))}
 OPTION = re.compile(r"(?<![\w-])--[a-z][a-z-]*")
 
 
@@ -61,6 +60,15 @@ class Docs(unittest.TestCase):
             for path in re.findall(r"\bscripts/[\w/]+\.py", p.read_text(encoding="utf-8")):
                 with self.subTest(p.name, path=path):
                     self.assertTrue((SKILL / path).is_file())
+
+    def test_guides_named_exist(self):
+        """From the skill's folder, or in a guide, from its own."""
+        guides = {p.name for p in SKILL.glob("references/**/*.md")}
+        for p in [SKILL / "SKILL.md", *SKILL.glob("references/**/*.md"), *SCRIPTS.glob("*/*.py")]:
+            for path in re.findall(r"(?<![\w/])[\w/]*[A-Z]+\.md", p.read_text(encoding="utf-8")):
+                if path.split("/")[-1] in guides and not (p.name == "lessons.py" and path == "COACH.md"):  # an old line
+                    with self.subTest(p.name, path=path):
+                        self.assertTrue((SKILL / path).is_file() or (p.parent / path).is_file())
 
     def test_scripts_named_in_the_docs_exist(self):
         texts = {**DOCS, **{t: sys.modules[t].__doc__ for t in TOOLS}}

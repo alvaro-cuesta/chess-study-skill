@@ -79,7 +79,7 @@ Notes:
 - A diagram's title is the heading above it. With a sign of yours, it takes the
   sign's color. Titles written with live_board.py are used when you give none.
 - Orientation follows the game's meta.json by default.
-- The colors, the pieces and so on are the user's, if they have a theme (THEMING.md).
+- The colors, the pieces and so on are the user's, if they have a theme (references/THEMING.md).
 - To look at a position yourself, render a .png and Read it: easier to check than ASCII. To
   show the user positions, prefer an .html sheet, and tell them the file path.
 - Only write notes you have checked. Verify tactics with python-chess (attackers, legal

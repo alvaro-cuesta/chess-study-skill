@@ -46,7 +46,7 @@ the chat when they want you to look, and run `show`.
 What is saved, and where:
 - For a PGN in data/games/<id>/: data/games/<id>/board.pgn, or board-2.pgn and so on if there is one
   already. The PGN you open is never changed, except a board*.pgn, which is carried on.
-- For another PGN or a position: the folder in data/games/ that FILES.md gives it.
+- For another PGN or a position: the folder in data/games/ that references/FILES.md gives it.
 - For a what-if (`setup`): what-if.pgn, what-if-2.pgn..., in the same folder.
 - Nothing is saved until something is added. The user's drawings aren't saved, yours are.
 
@@ -90,7 +90,7 @@ Notes:
   Lines added with `play` can be seen, except from a hidden move: those stay hidden too, and the
   board doesn't move. Opening a PGN shows all its moves at once: for an
   exercise, use `open --hide`.
-- Its colors, pieces and so on are the user's, if they have a theme (THEMING.md). An open page shows a
+- Its colors, pieces and so on are the user's, if they have a theme (references/THEMING.md). An open page shows a
   change in it within a second or two.
 - The page shows no evals. Check what you say with the engine tools, as always.
 - It only answers on this computer, and only to a page or tool with its key. It stops after 2
@@ -310,7 +310,7 @@ def sha(data: str | bytes) -> str:
 
 
 def save_folder(path: Path | None, text: str | None, fen: str) -> Path:
-    """The folder for this material, by the rules in FILES.md ("Where output goes")."""
+    """The folder for this material, by the rules in references/FILES.md ("Where output goes")."""
     games = GAMES
     if path is not None:
         with contextlib.suppress(ValueError):

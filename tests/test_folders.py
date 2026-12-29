@@ -257,7 +257,7 @@ class Folders(TempDirTest):
             with self.subTest(how), mock.patch.object(folders, "documents", return_value=self.home), \
                     mock.patch.object(paths, "HOW", how):
                 out = run(folders.main)[1]
-                self.assertIn("read FILES.md", out)
+                self.assertIn("read references/FILES.md", out)
                 self.assertEqual("how to choose the folders" in out, choose)
 
     def test_a_folder_that_cannot_be_written(self):
