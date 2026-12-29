@@ -1,6 +1,5 @@
 # TODO and ideas
 
-- CQLi (`cqli.py`): see whether Claude reaches for it when it helps, and writes searches that work, in real sessions. Nobody has tried the macOS version. A search for missed mates in two ran for over a minute and was never checked
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
 - Render themes: let the player customize the colors etc. of the diagrams, and maybe of the live board
 
@@ -8,6 +7,7 @@
 
 Kinds of session to explore, by trying them for real: is the skill missing any tools or affordances for them? What we learn could also go into a playbook (see "Coaching playbooks")
 
+- CQLi (`cqli.py`): see whether Claude reaches for it when it helps, and writes searches that work, in real sessions. Nobody has tried the macOS version. A search for missed mates in two ran for over a minute and was never checked
 - Collections of other people's games (`game_databases.py`, since 2026-12-29): see in real sessions whether the coach reaches for them by itself, and for what. If it searches for the same things again and again, that could go in `toolkit.py` or a playbook
 - Practice openings on the live board: go on with the Scotch (tried briefly on 2026-12-25, up to move 5), to see what it needs. For example, should the coach remember which openings I play, and which lines I've practiced?
   - Maybe: list the common replies at my level that I don't have an answer to yet
