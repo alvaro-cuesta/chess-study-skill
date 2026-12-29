@@ -1,4 +1,5 @@
 import json
+import os
 import threading
 import time
 import unittest
@@ -597,6 +598,25 @@ class Served(BoardTest):
 
 
 class Process(BoardTest):
+    def test_the_state_survives_being_read_and_written_at_once(self):
+        """On Windows a file can't be replaced while it's being read, nor read while it's being replaced. A board that
+        met that when it closed never said that it had gone."""
+        live_board.write_state({"pid": 0})
+        real, calls = {"replace": os.replace, "read": Path.read_text}, {"replace": 0, "read": 0}
+
+        def busy(name):
+            def call(*args, **kwargs):
+                calls[name] += 1
+                if calls[name] < 3:
+                    raise PermissionError(13, "in use")
+                return real[name](*args, **kwargs)
+            return call
+
+        with mock.patch("os.replace", busy("replace")):
+            live_board.write_state({"pid": 1})
+        with mock.patch.object(Path, "read_text", busy("read")):
+            self.assertEqual(live_board.read_state(), {"pid": 1})
+
     def test_no_board_and_another_program_on_its_port(self):
         self.assertIn("live_board.py open", run(live_board.main, "show")[2])
         with RawServer(b"HTTP/1.1 400 Bad Request\r\n\r\n") as other:
@@ -612,8 +632,7 @@ class Process(BoardTest):
             self.assertEqual(code, 0, err)
             urls.append(out.splitlines()[0])
             self.assertEqual(run(live_board.main, "close")[0], 0)
-            while live_board.read_state()["pid"]:
-                time.sleep(0.05)
+            self.assertIsNone(live_board.read_state()["pid"])  # `close` waits for it
             for _ in range(100):  # the process ends a moment later, and Windows keeps its log until then
                 try:
                     Path(".cache/board/log.txt").unlink(missing_ok=True)

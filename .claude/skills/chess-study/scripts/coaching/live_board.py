@@ -385,6 +385,17 @@ def changed_board(board: chess.Board, req: dict) -> chess.Board:
 
 # --------------------------------------------------------------------------- the board
 
+def when_free(action):
+    """Do something with a file, and try again for a moment if another program has it: on Windows, a file can't be
+    replaced while somebody reads it, nor read while it's being replaced."""
+    for _ in range(20):
+        try:
+            return action()
+        except PermissionError:
+            time.sleep(0.05)
+    return action()
+
+
 class Live:
     """What is on the board. Every method that changes it holds the lock and wakes the pages."""
 
@@ -683,14 +694,7 @@ class Live:
         self.file.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.file.with_suffix(".tmp")
         tmp.write_text(f"{self.tree.game}\n\n", encoding="utf-8", newline="\n")
-        for attempt in range(5):
-            try:
-                os.replace(tmp, self.file)
-                return
-            except PermissionError:  # Windows, while another program has the file open
-                if attempt == 4:
-                    raise
-                time.sleep(0.1)
+        when_free(lambda: os.replace(tmp, self.file))
 
     # ---- the agent listening
 
@@ -1071,7 +1075,7 @@ def serve() -> int:
 
 def read_state() -> dict | None:
     try:
-        return json.loads(STATE.read_text(encoding="utf-8"))
+        return json.loads(when_free(lambda: STATE.read_text(encoding="utf-8")))
     except (OSError, ValueError):
         return None
 
@@ -1080,7 +1084,7 @@ def write_state(state: dict) -> None:
     FOLDER.mkdir(parents=True, exist_ok=True)
     tmp = STATE.with_suffix(".tmp")
     tmp.write_text(json.dumps(state), encoding="utf-8", newline="\n")
-    os.replace(tmp, STATE)
+    when_free(lambda: os.replace(tmp, STATE))
 
 
 class NotOpen(ChessError):
