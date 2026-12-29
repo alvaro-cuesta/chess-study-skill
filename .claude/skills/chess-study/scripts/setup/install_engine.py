@@ -21,7 +21,7 @@ something we measured (small trials of our own are noted):
                 but judges each better: known for positional play and long-term plans, and weaker
                 than Stockfish at short tactics. In a trial on 37 balanced, quiet positions, its
                 move was Stockfish's first choice in 21 and among its top five in the rest, both
-                on a CPU and with an NVIDIA card
+                on a CPU and with an NVIDIA card: don't count on it for plans that Stockfish misses
 
 Examples:
   install_engine.py stockfish               # the latest release

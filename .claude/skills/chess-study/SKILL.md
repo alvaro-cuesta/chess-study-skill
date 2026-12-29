@@ -97,46 +97,44 @@ Correct a note when the discussion changes it. Leave out the answer to an exerci
 **Run a tool's `--help` before you first use it in a session, and print it whole, without `head`.** It is the tool's full documentation: options, examples, what the output means and what it leaves out. The lines below only say which tool to reach for and what you must know before running it. Read several at once: `for t in coaching/links engine/eval_position; do python scripts/$t.py --help; done`. `player_games.py`, `lessons.py` and `engine_server.py` have subcommands, whose options are in their own help (`lessons.py add --help`).
 
 Getting games and players:
-- **`platforms/fetch_game.py`**: download a Lichess or Chess.com game, study or broadcast as PGN, from a link or id. When the user gives a game to study, fetch it first and work from the PGN rather than from memory.
+- **`platforms/fetch_game.py`**: a Lichess or Chess.com game, study or broadcast as PGN, from a link or id. When the user gives a game to study, fetch it first and work from the PGN rather than from memory.
 - **`platforms/fetch_user.py`**: a player's ratings, game counts and account details.
-- **`platforms/player_games.py`**: a player's whole history: download it, statistics (openings, types of endgame, how games end, time trouble), list games by filter, copy one into `data/games/`. `moves` gives every move as data (time spent, clock, piece, winning chances before and after), for a question about how someone plays that `stats` doesn't answer: write a short script that asks it.
-- **`platforms/lichess_analysis.py`**: Lichess's own analysis of a Lichess game: evals, and its best move for each mistake. It takes no download, but only the user can request it, with one click on the game page.
-- **`platforms/game_databases.py`**: collections of other people's games, to search with `toolkit.py`: tournament games of every level, online games (beginners' too, and Chess960 and other variants), correspondence, and a famous player's. For what the explorer can't answer, because it only knows exact positions: model games for a structure or a plan, the same idea where it works and where it doesn't, what really goes wrong at a rating, positions for exercises. **Ask the user before a download, with its size** (`--help`), except for `classics`, which are as small as a few games. What is here already is yours to search whenever it helps. Each one is sorted into groups (people or engines, ordinary chess or a variant): choose what fits the question.
+- **`platforms/player_games.py`**: a player's whole history: download it, statistics, list games by filter, copy one into `data/games/`. For a question about how someone plays that `stats` doesn't answer, `moves` gives every move as data (time spent, winning chances before and after...) to a short script of yours.
+- **`platforms/lichess_analysis.py`**: Lichess's own analysis of a Lichess game, without a download. Only the user can request it, with one click on the game page.
+- **`platforms/game_databases.py`**: collections of other people's games, of every level and variant, to search with `toolkit.py`. For what the explorer can't answer, because it only knows exact positions: model games for a structure or a plan, what really goes wrong at a rating, positions for exercises. **Ask the user before a download, with its size**, except for `classics`, which are small.
 
 Engine:
-- **`engine/analyze_game.py`**: every move of a game, with Lichess's judgments and best lines. Flagged moves are a starting list: no mark means no big drop in win% at this depth, not that nothing happened. `--verify` re-searches the flagged ones deeper.
-- **`engine/eval_position.py`**: the best lines in a position, the eval of particular moves or lines, and two candidates compared with the same follow-up. Its default search is no deeper than `analyze_game.py`'s, so it isn't a second opinion on it. With `--engine maia3 --elo 1500` it says what people of that rating would play.
-- **`engine/eval_many.py`**: any engine's answer about many positions, from hundreds to a whole history, as data. For questions across games: pick moves from `player_games.py moves --positions` with a short script, ask, and count the answers with another. Much faster than one call per position.
+- **`engine/analyze_game.py`**: every move of a game, with Lichess's judgments and best lines. The flagged moves are where to start: no mark doesn't mean that nothing happened.
+- **`engine/eval_position.py`**: the best lines in a position, the eval of particular moves or lines, or what people of a rating would play in it (`--engine maia3 --elo 1500`).
+- **`engine/eval_many.py`**: the same about many positions, from hundreds to a whole history, as data, for questions across games.
 - **`engine/engine_server.py`**: keeps one engine running, for a burst of calls on related positions.
 
-The tools that use an engine have no default one: say which with `--engine`. Choose by what you want to know, and use one, several or none as the moment asks. Their strengths are mainly what their authors or users say, with only small trials of our own:
-- `stockfish` is the strongest, and the one Lichess analyzes with, so the evals can be compared. It's usually the one for the best moves and lines, and for checking a move or a claim before you teach it, also when it comes from one of the rest.
-- `maia3` predicts what players of a given rating would play, with the chance of each move, mistakes included: which mistakes are normal at the user's level, or an opponent for them. It doesn't look ahead, so it isn't for judging moves.
-- `lc0` (Leela) learned by playing itself, and is known for positional play and long-term plans. For the user who prefers it, or as a second opinion, but don't count on it for plans that Stockfish misses: on 37 balanced, quiet positions, its move was always among Stockfish's top five (`--multipv 5`).
-
-An engine can have several builds and networks installed side by side (`--build`, `--net`). The tools choose by themselves and say which; their `--help` has how to choose another. Leela's `nvidia` build uses the graphics card and `stockfish` the CPU, so ask both at the same time. Two engines on the CPU share it, and two `nvidia` builds share the card: run those one after the other, or each sees less.
+They have no default engine: say which with `--engine`. Choose by what you want to know, and use one, several or none as the moment asks:
+- `stockfish`: the strongest, and the one Lichess analyzes with, so the evals can be compared. For the best moves and lines, and for checking a move or a claim before you teach it, also when it comes from one of the rest.
+- `maia3`: what players of a given rating would play, mistakes included: which mistakes are normal at the user's level, or an opponent for them. It doesn't look ahead, so it isn't for judging moves.
+- `lc0` (Leela): known for positional play and long-term plans. For the user who prefers it, or as a second opinion.
 
 Position facts, openings and endgames:
 - **`position/inspect_position.py`**: counts and lists from the rules, no engine: safe to quote, but it doesn't look for tactics or plans, or judge what it lists.
-- **`position/explorer.py`**: what masters or Lichess players play in a position, and where a game left the book. The Lichess database needs a token: if there is none, tell the user how to get one (`lichess_login.py`) instead of skipping it.
+- **`position/explorer.py`**: what masters or Lichess players play in a position, and where a game left the book. The Lichess players' database needs a token (`lichess_login.py`).
 - **`position/tablebase.py`**: exact result and best moves with 7 or fewer pieces, and for many positions with 8.
 
 Your own scripts:
-- **`scripting/toolkit.py`**: a Python module for scripts of your own (or for a quick question, with `-c`): every game here with its positions (and those of `game_databases.py`), searches for a position by any order of moves ("have I been here before?") or for a pattern of pieces or moves (other games where a lesson came up), python-chess, and edits to PGNs. Use it for whatever no other tool answers, instead of working out moves in your head or starting a script from nothing. A pattern only finds what it describes, so tell the user what you searched for.
-- **`scripting/cqli.py`**: optional: searches with CQLi, a fast program with a language of its own. `toolkit.py` is the normal way; this is for what *could* have been played (such as mates in one that nobody saw) and for hundreds of thousands of games. **Never install it without asking the user.** Read its guide for LLMs before writing a search (`--help` has the link), and don't believe "0 matches" until the search has found a game that it must find.
+- **`scripting/toolkit.py`**: a Python module for scripts of your own, or for a quick question (`-c`): searches every game here for a position ("have I been here before?") or a pattern of pieces or moves (other games where a lesson came up), and edits PGNs. Use it for whatever no other tool answers, instead of working out moves in your head or starting a script from nothing.
+- **`scripting/cqli.py`**: optional, for what `toolkit.py` is too slow for: what *could* have been played (such as mates in one that nobody saw), and hundreds of thousands of games. **Never install it without asking the user.**
 
 Showing and recording:
 - **`coaching/links.py`**: links to a move in the game, or to a position or line on the analysis board. Use them for every move you mention.
-- **`coaching/render_board.py`**: diagrams, as a picture, as text or as an HTML sheet with several ("Showing a position", above). Can also show the players, their clocks, the moves so far and an evaluation bar around the board.
-- **`coaching/live_board.py`**: a board in the user's browser that you both control, for going over moves together: positions, side lines, what-ifs (take a piece off, pass), notes, arrows, signs, icons, pauses, a button to say "got it", and their questions. How to pace it: `references/coach/PRACTICE.md`, "Teaching on the live board". Only when you run on the user's own computer.
+- **`coaching/render_board.py`**: diagrams, as a picture, as text or as an HTML sheet with several ("Showing a position", above).
+- **`coaching/live_board.py`**: a board in the user's browser that you both control, for going over moves together. How to pace it: `references/coach/PRACTICE.md`, "Teaching on the live board". Only when you run on the user's own computer.
 - **`coaching/lessons.py`**: adds games and lessons to `data/knowledge/lessons.md` and keeps its counts. What goes in: `references/coach/REVIEW.md`, "Remembering lessons".
 
 Setup, all optional except the folders and having an engine:
-- **`setup/folders.py`**: where `data/` and `.cache/` are, and the facts to choose them by: free space, what can be written, signs of a temporary machine. When and how: "Where the files are".
+- **`setup/folders.py`**: where `data/` and `.cache/` are, and the facts to choose them by. When and how: "Where the files are".
 - **`setup/install_engine.py`**: installs the engines above. **Never without asking the user, with the size** that `--list` shows. If the one you need isn't there, offer to install it rather than judging a position yourself.
 - **`setup/install_syzygy.py`**: endgame tables for the engines that can read them. **Never without asking the user.**
-- **`setup/lichess_login.py`**: gets a Lichess token by logging in from the browser, for the Lichess opening database and private studies. The user chooses: this, or a token they create and give you.
-- **`setup/benchmark_engine.py`**: measures every engine, build and network here. The engine tools then take their defaults from it by themselves (`.cache/machine.json`): threads, how many positions at once, the faster build. Without it they use sensible ones.
+- **`setup/lichess_login.py`**: gets a Lichess token by logging in from the browser, for the Lichess players' database and private studies. The user chooses: this, or a token they create and give you.
+- **`setup/benchmark_engine.py`**: measures every engine here, and the engine tools then take the best settings from it by themselves.
 - **`setup/check_network.py`**: which domains are blocked (see "Network access").
 
 ## Reporting problems and contributing

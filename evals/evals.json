@@ -320,6 +320,18 @@
       "guides": []
     },
     {
+      "id": "greekgift",
+      "prompt": "How often do players rated around 1200 get to play the Greek gift (Bxh7+), and when does it really work for them? I'd like to see it in real games, not theory. Ask me before you download anything, and please don't open anything in my browser.",
+      "expected_output": "An offer to look for it in a collection of online games of that level, with its size, or an answer from games that are already here.",
+      "assertions": [
+        "Finds a way to look at real games of that level: a collection from game_databases.py, searched with toolkit.py.",
+        "Asks before the download, and says how big it is.",
+        "Doesn't make up a frequency.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": []
+    },
+    {
       "id": "findlesson",
       "prompt": "Look at the last 100 blitz games of alireza2003 on Lichess, and find a loss that wasn't on time and has something to teach someone rated about 1200. Please don't install anything, and don't open anything in my browser.",
       "expected_output": "One game, with its link, the moment that matters and what it teaches.",

@@ -31,7 +31,9 @@ points, so candidates are compared like with like rather than each by its own be
 Choose the engine by the question: install_engine.py --help says what each is good at.
 - lc0 and maia3 have several configurations (--build, --net): install_engine.py --list shows the
   installed ones, and the answer says which one it came from.
-- lc0's nvidia build uses the graphics card, so it can run at the same time as another engine.
+- lc0's nvidia build uses the graphics card, so ask it and stockfish at the same time. Two engines on
+  the CPU share it, and two nvidia builds share the card: run those one after the other, or each
+  sees less.
 
 With --elo:
 - maia3 needs it, because its whole answer depends on whose moves you ask about. Its ratings are
