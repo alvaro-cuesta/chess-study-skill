@@ -152,6 +152,16 @@ def main(argv: list[str] | None = None) -> int:
         for d in refused:
             print(f"  {d}")
     if blocked or refused:
+        print("\nWhat to do:")
+        if blocked:
+            print("- Tell the user which domains to add and what each one unlocks, and where they are allowed: the "
+                  "environment usually says so with the error. Ask them to tell you when it's done, and run this again.")
+        if refused:
+            print("- Don't ask them to allow the ones that refuse us, and don't add repositories to the chat or change "
+                  "its settings to get around it.")
+        print("- Don't work around it: no mirrors, other hosts or proxies, and no engines from a package manager (apt, "
+              "pip...), which has whatever version it has. Carry on with what works, such as an engine here without "
+              "the explorer, or Lichess's analysis without an engine, and say what is missing.")
         return 1
     print("\nAll needed domains are reachable.")
     return 0

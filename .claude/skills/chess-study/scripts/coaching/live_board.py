@@ -46,7 +46,7 @@ the chat when they want you to look, and run `show`.
 What is saved, and where:
 - For a PGN in data/games/<id>/: data/games/<id>/board.pgn, or board-2.pgn and so on if there is one
   already. The PGN you open is never changed, except a board*.pgn, which is carried on.
-- For another PGN or a position: the folder in data/games/ that SKILL.md gives it.
+- For another PGN or a position: the folder in data/games/ that FILES.md gives it.
 - For a what-if (`setup`): what-if.pgn, what-if-2.pgn..., in the same folder.
 - Nothing is saved until something is added. The user's drawings aren't saved, yours are.
 
@@ -310,7 +310,7 @@ def sha(data: str | bytes) -> str:
 
 
 def save_folder(path: Path | None, text: str | None, fen: str) -> Path:
-    """The folder for this material, by the rules in SKILL.md ("Where output goes")."""
+    """The folder for this material, by the rules in FILES.md ("Where output goes")."""
     games = GAMES
     if path is not None:
         with contextlib.suppress(ValueError):

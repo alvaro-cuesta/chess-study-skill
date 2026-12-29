@@ -26,6 +26,8 @@ class Probe(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("BLOCKED Opening explorer", out)
             self.assertIn("try again:\n  explorer.lichess.org\n", out)
+            self.assertIn("Don't work around it", out)  # said here, where it can't be missed
+            self.assertIn("which domains to add", out)
             self.assertEqual(run(check_network.main, "--only", "lichess")[0], 0)
             data = json.loads(run(check_network.main, "--json")[1])
         self.assertEqual(data["blocked"], ["explorer.lichess.org"])
@@ -41,6 +43,8 @@ class Probe(unittest.TestCase):
         self.assertIn("OK      Installing Stockfish", out)  # it has a known release, so it does without the list
         self.assertIn("no way", out)
         self.assertNotIn("Allow these domains", out)  # it may be allowed already
+        self.assertNotIn("which domains to add", out)
+        self.assertIn("Don't ask them to allow the ones that refuse us", out)
         self.assertEqual((data["blocked"], data["refused"], data["features"]["lc0"]["ok"]), ([], ["api.github.com"], False))
 
     def test_a_failure_after_a_redirect_is_of_the_other_domain(self):

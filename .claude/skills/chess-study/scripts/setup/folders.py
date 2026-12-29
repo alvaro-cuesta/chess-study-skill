@@ -14,7 +14,7 @@ Examples:
   folders.py --ignore                         # don't use the chess in the current folder: keep the settings
 
 It only shows facts: which folders to use is for you to weigh, with the user or without
-(SKILL.md, "Where the files are"). What it says:
+(FILES.md, "Choosing the folders"). What it says:
 - "can't write there" comes from trying to. In a sandbox it may only mean that nobody has
   allowed that folder yet.
 - The signs of a temporary machine are only signs: a container can be permanent, and having seen
@@ -204,6 +204,9 @@ def report() -> None:
     if not can_write(Path.cwd()):
         said.append("can't write there")
     print(f"Current folder: {Path.cwd()} ({'; '.join(said)})")
+    print("\nBefore you save anything in this session, read FILES.md: "
+          + ("the names and formats of what is saved" if paths.HOW in ("environment", "settings") else
+             "how to choose the folders, and the names and formats of what is saved"))
 
 
 # --------------------------------------------------------------------------- settling it

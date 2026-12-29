@@ -17,7 +17,8 @@ SUBCOMMANDS = {"cqli": ["status", "install", "search", "remove"], "player_games"
                "live_board": ["open", "show", "go", "play", "setup", "back", "point", "note", "pause", "confirm", "watch",
                               "close"]}
 DOCS = {p.relative_to(SKILL).as_posix(): p.read_text(encoding="utf-8")
-        for p in (SKILL / "SKILL.md", SKILL / "COACH.md", SKILL / "SETUP.md", SKILL / "THEMING.md")}
+        for p in (SKILL / "SKILL.md", *sorted(SKILL.glob("coach/*.md")), SKILL / "SETUP.md", SKILL / "THEMING.md",
+                  SKILL / "FILES.md")}
 OPTION = re.compile(r"(?<![\w-])--[a-z][a-z-]*")
 
 
@@ -132,13 +133,19 @@ class Docs(unittest.TestCase):
         for page in ("AGENTS.md", "CONTRIBUTING.md"):
             self.assertIn("docs-llm/DEVELOPING.md", (root / page).read_text(encoding="utf-8"))
 
+    def test_each_guide_can_be_read_in_one_go(self):
+        """Claude Code cuts a command's output at about 30 KB, and agents carried on with what was left."""
+        for name, text in DOCS.items():
+            with self.subTest(name):
+                self.assertLess(len(text.encode()), 28_000)
+
     def test_sections_referred_to_by_name_exist(self):
         headings = set(re.findall(r"^#+ (.+)$", "\n".join(DOCS.values()), re.M))
         titles = {h.split(":")[0].strip("` ") for h in headings}
         titles |= {" ".join(b.split()).rstrip(".") for b in re.findall(r"\*\*([^*]+)\*\*", "\n".join(DOCS.values()))}
         texts = {**DOCS, **{t: sys.modules[t].__doc__ for t in TOOLS}}
         for name, text in texts.items():
-            for title in re.findall(r'(?:COACH\.md`?|SKILL\.md`?),\s+"([^"]+)"', text):
+            for title in re.findall(r'(?:COACH|REVIEW|PRACTICE|SKILL|FILES)\.md`?,\s+"([^"]+)"', text):
                 with self.subTest(name, section=title):
                     self.assertIn(" ".join(title.split()), titles)
 

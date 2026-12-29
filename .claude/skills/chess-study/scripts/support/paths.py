@@ -143,7 +143,7 @@ def need(chess: bool = True) -> None:
         check()
     if not HOW:
         sys.exit("error: it isn't settled yet where to keep the user's chess and the downloads. Run "
-                 "scripts/setup/folders.py: it shows the choices, and its --help says how to choose")
+                 "scripts/setup/folders.py, which shows the choices, and read FILES.md, which says how to choose")
 
 
 GAMES = DATA / "games"

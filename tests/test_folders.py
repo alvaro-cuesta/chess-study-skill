@@ -135,6 +135,7 @@ class Folders(TempDirTest):
                 code, _, err = self.tool(tool, *args)
                 self.assertEqual(code, 1)
                 self.assertIn("folders.py", err)
+                self.assertIn("FILES.md", err)
         self.assertEqual(list(self.work.iterdir()), [])
 
     def test_saved_folders_are_found_from_anywhere(self):
@@ -249,6 +250,15 @@ class Folders(TempDirTest):
         self.assertIn(f"{self.home / 'Chess Study Skill'} (doesn't exist yet", out)
         self.assertIn("GB free of", out)
         self.assertEqual(list(self.home.iterdir()) + list(self.work.iterdir()), [])
+
+    def test_the_report_leads_to_the_guide_for_saving(self):
+        """Every session runs it, so the guide can't be missed as it could be in SKILL.md alone."""
+        for how, choose in ((None, True), ("here", True), ("settings", False)):
+            with self.subTest(how), mock.patch.object(folders, "documents", return_value=self.home), \
+                    mock.patch.object(paths, "HOW", how):
+                out = run(folders.main)[1]
+                self.assertIn("read FILES.md", out)
+                self.assertEqual("how to choose the folders" in out, choose)
 
     def test_a_folder_that_cannot_be_written(self):
         with mock.patch("folders.tempfile.TemporaryFile", side_effect=PermissionError):
