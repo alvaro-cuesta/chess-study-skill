@@ -630,6 +630,14 @@ def _opening_index() -> dict[str, tuple[str, str]]:
     return _openings
 
 
+def openings_by_position() -> tuple[dict[str, tuple[str, str]], int]:
+    """EPD -> (ECO, name) for all the named openings, and how many moves of both sides the longest one has."""
+    with open(OPENINGS_FILE, encoding="utf-8") as f:
+        next(f)
+        longest = max(sum(not token.endswith(".") for token in line.split("\t")[2].split()) for line in f)
+    return _opening_index(), longest
+
+
 def opening_name(board: chess.Board) -> dict | None:
     """The named opening of this position, offline (Lichess's list of named openings,
     data/openings.tsv). Matches the position itself, so transpositions count; when the

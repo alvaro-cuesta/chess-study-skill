@@ -151,6 +151,7 @@ KNOWLEDGE = DATA / "knowledge"
 PLAYERS = DATA / "players"
 ENGINES = CACHE / "engines"
 BOARD = CACHE / "board"
+DATABASES = CACHE / "databases"
 # Next to the settings, which only this user can read: the cache may be on a shared drive.
 SECRETS = (SETTINGS.parent if HOW == "settings" else CACHE) / "secrets"
 

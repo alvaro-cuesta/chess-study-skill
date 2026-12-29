@@ -145,6 +145,7 @@ Getting games and players:
 - **`platforms/fetch_user.py`**: a player's ratings, game counts and account details.
 - **`platforms/player_games.py`**: a player's whole history: download it, statistics (openings, types of endgame, how games end, time trouble), list games by filter, copy one into `data/games/`. `moves` gives every move as data (time spent, clock, piece, winning chances before and after), for a question about how someone plays that `stats` doesn't answer: write a short script that asks it.
 - **`platforms/lichess_analysis.py`**: Lichess's own analysis of a Lichess game: evals, and its best move for each mistake. It takes no download, but only the user can request it, with one click on the game page.
+- **`platforms/game_databases.py`**: collections of other people's games, to search with `toolkit.py`: tournament games of every level, online games (beginners' too, and Chess960 and other variants), correspondence, and a famous player's. For what the explorer can't answer, because it only knows exact positions: model games for a structure or a plan, the same idea where it works and where it doesn't, what really goes wrong at a rating, positions for exercises. **Ask the user before a download, with its size** (`--help`), except for `classics`, which are as small as a few games. What is here already is yours to search whenever it helps. Each one is sorted into groups (people or engines, ordinary chess or a variant): choose what fits the question.
 
 Engine:
 - **`engine/analyze_game.py`**: every move of a game, with Lichess's judgments and best lines. Flagged moves are a starting list: no mark means no big drop in win% at this depth, not that nothing happened. `--verify` re-searches the flagged ones deeper.
@@ -167,7 +168,7 @@ Position facts, openings and endgames:
 - **`position/tablebase.py`**: exact result and best moves with 7 or fewer pieces, and for many positions with 8.
 
 Your own scripts:
-- **`scripting/toolkit.py`**: runs a short Python script of yours with what it needs ready: every game here with its positions, searches for a position by any order of moves ("have I been here before?") or for a pattern of pieces or moves (other games where a lesson came up), python-chess, and edits to PGNs. Use it for whatever no other tool answers, instead of working out moves in your head or starting a script from nothing. A pattern only finds what it describes, so tell the user what you searched for.
+- **`scripting/toolkit.py`**: runs a short Python script of yours with what it needs ready: every game here with its positions (and those of `game_databases.py`), searches for a position by any order of moves ("have I been here before?") or for a pattern of pieces or moves (other games where a lesson came up), python-chess, and edits to PGNs. Use it for whatever no other tool answers, instead of working out moves in your head or starting a script from nothing. A pattern only finds what it describes, so tell the user what you searched for.
 
 Showing and recording:
 - **`coaching/links.py`**: links to a move in the game, or to a position or line on the analysis board. Use them for every move you mention.

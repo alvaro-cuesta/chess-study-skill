@@ -1,9 +1,6 @@
 # TODO and ideas
 
-- Local game databases, as another tool for the coach where the files stay (not in chat apps). Never shipped with the skill, and ask before downloading
-  - Ajedrez Data - Correspondence (ajedrezdata.com, 1.5 million games, also as PGN; its author offers it for free): what holds up in an opening when both sides have days per move
-  - Lumbra's Gigabase (10 million games, free for non-commercial use): only if Lichess's masters database isn't enough
-- Maybe CQLi (cql64.com, a search language for chess games, free), only if `toolkit.py` is too slow. Not for my own games (about 20 s for all of them), but maybe for the local databases (see "Local game databases"): at that speed, 1.5 million games would take over an hour
+- Maybe CQLi (cql64.com, a search language for chess games, free), only if `toolkit.py` is too slow. Not for my own games (about 20 s for all of them), but maybe for the collections of `game_databases.py`: at some 200 games a second, 1.5 million would take about two hours, or 20 minutes with six processes
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
 - Render themes: let the player customize the colors etc. of the diagrams, and maybe of the live board
 
@@ -11,6 +8,7 @@
 
 Kinds of session to explore, by trying them for real: is the skill missing any tools or affordances for them? What we learn could also go into a playbook (see "Coaching playbooks")
 
+- Collections of other people's games (`game_databases.py`, since 2026-12-29): see in real sessions whether the coach reaches for them by itself, and for what. If it searches for the same things again and again, that could go in `toolkit.py` or a playbook
 - Practice openings on the live board: go on with the Scotch (tried briefly on 2026-12-25, up to move 5), to see what it needs. For example, should the coach remember which openings I play, and which lines I've practiced?
   - Maybe: list the common replies at my level that I don't have an answer to yet
 - Practice my own mistakes: show the position from my game with the next moves hidden, the least recently practiced lesson first. That needs a record of what I practiced and when: `lessons.md` can hold dated notes, but is that enough?

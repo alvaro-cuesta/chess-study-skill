@@ -28,7 +28,10 @@ Games: games(*sources, **filters) gives them one by one. Sources, one or several
 - "me": the user's whole history. "lichess:<name>", "chesscom:<name>": that player's.
 - "library": every history here and every game in data/games/, each game once.
 - a PGN file, with any number of games.
-Filters are those of player_games.py list, for histories only: speed="blitz,rapid", color="white",
+- "db:<name>/<group>": other people's games (game_databases.py), such as "db:broadcasts/standard".
+headers=lambda h: ... leaves out the games whose PGN headers don't pass, without reading their moves:
+headers=lambda h: h.get("Opening", "").startswith("Scotch"). It works with every source.
+The other filters are those of player_games.py list, for histories only: speed="blitz,rapid", color="white",
 result="loss", since="2026-06-01", opening="Sicilian", rated_only=True, last=200... At the end it says
 on stderr how many games it went through and what it left out: say so with your answer.
 
@@ -111,11 +114,12 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from chesskit import (PIECE_VALUES, ChessError, comments_of, find_node, line_san, line_tokens,  # noqa: E402
                       load_game, move_label, opening_name, parse_move, play_line, set_comment, user_color, win_percent)
+import game_databases  # noqa: E402
 from fetch_user import PLAYERS_DIR, my_accounts, parse_user, player_dir  # noqa: E402
 from inspect_position import RAYS, doubled_pawns, isolated_pawns, passed_pawns  # noqa: E402
 from links import analysis_link, game_link, game_meta  # noqa: E402
 from network import FetchError  # noqa: E402
-from paths import GAMES  # noqa: E402
+from paths import DATABASES, GAMES  # noqa: E402
 from player_games import History, add_filters, apply_filters, find_pgns, move_rows  # noqa: E402
 
 import chess  # noqa: E402
@@ -257,6 +261,17 @@ def _after(board: chess.Board, move: chess.Move) -> chess.Board:
 
 
 class _Reader(chess.pgn.GameBuilder):
+    wanted: Callable[[chess.pgn.Headers], object] | None = None
+    skipped = False
+
+    def end_headers(self):
+        self.skipped = self.wanted is not None and not self.wanted(self.game.headers)
+        return chess.pgn.SKIP if self.skipped else super().end_headers()
+
+    def result(self) -> chess.pgn.Game:
+        self.game.skipped = self.skipped
+        return super().result()
+
     def handle_error(self, error: Exception) -> None:
         self.game.errors.append(error)  # without writing each one to the log: games() counts them
 
@@ -278,9 +293,9 @@ def _filters(given: dict) -> argparse.Namespace:
     return ap.parse_args(args)
 
 
-def games(*sources: str, **filters) -> Iterator[Game]:
+def games(*sources: str, headers: Callable[[chess.pgn.Headers], object] | None = None, **filters) -> Iterator[Game]:
     if not sources:
-        raise ChessError('which games? "me", "library", "lichess:<name>", "chesscom:<name>" or a PGN file')
+        raise ChessError('which games? "me", "library", "lichess:<name>", "chesscom:<name>", "db:<name>/<group>" or a PGN file')
     options = _filters(filters)  # now, not when the first game is asked for
     histories, files = [], []
     for source in sources:
@@ -294,6 +309,11 @@ def games(*sources: str, **filters) -> Iterator[Game]:
             others = [History(*folder.name.split("-", 1)) for folder in sorted(Path(PLAYERS_DIR).glob("*-*"))]
             histories += [h for h in others if h.records]
             files += sorted(GAMES.glob("*/source.pgn"))
+        elif source.startswith("db:"):
+            try:
+                files += game_databases.files(source[3:])
+            except game_databases.DatabaseError as e:
+                raise ChessError(str(e)) from None
         elif source != "me":
             if os.path.isfile(source):
                 files.append(Path(source))
@@ -308,13 +328,18 @@ def games(*sources: str, **filters) -> Iterator[Game]:
                     raise ChessError(f"no history of {source} here: player_games.py sync {source}")
     if filters and (files or "library" in sources):
         raise ChessError("filters only work on histories (\"me\", \"lichess:<name>\"...), because PGN files don't "
-                         "say whose games they are. Filter those in your script, by g.pgn.headers")
+                         "say whose games they are. For those, use headers=")
     histories = list({player_dir(h.site, h.username): h for h in histories}.values())
-    return _read(histories, files, options)
+    return _read(histories, files, options, headers)
 
 
-def _read(histories: list[History], files: list[Path], options: argparse.Namespace) -> Iterator[Game]:
-    seen, cut, count = set(), 0, 0
+def _read(histories: list[History], files: list[Path], options: argparse.Namespace, wanted) -> Iterator[Game]:
+    seen, cut, count, skipped = set(), 0, 0, 0
+
+    def reader() -> _Reader:
+        builder = _Reader()
+        builder.wanted = wanted
+        return builder
 
     def new(game: Game) -> Game:
         nonlocal cut, count
@@ -328,7 +353,10 @@ def _read(histories: list[History], files: list[Path], options: argparse.Namespa
         before = count
         for r in rows:
             if r["id"] in pgns:
-                pgn = chess.pgn.read_game(io.StringIO(pgns[r["id"]]), Visitor=_Reader)
+                pgn = chess.pgn.read_game(io.StringIO(pgns[r["id"]]), Visitor=reader)
+                if pgn.skipped:
+                    skipped += 1
+                    continue
                 yield new(Game(r["game_id"], pgn, r["color"] == "white", r, r["url"].removesuffix("/black"), pgns[r["id"]]))
         notes = [f"{len(rows) - len(pgns)} left out, without a PGN"] if len(pgns) < len(rows) else []
         others = sum(r["result"] != "aborted" and r.get("variant") != options.variant for r in h.records.values())
@@ -340,18 +368,25 @@ def _read(histories: list[History], files: list[Path], options: argparse.Namespa
     before = count
     for path in files:
         name = path.parent.name if path.name == "source.pgn" else path.name
+        if DATABASES in path.parents:  # two of them can have files with the same name
+            name = path.relative_to(DATABASES).as_posix()
         if name in seen:
             continue
         seen.add(name)
         url = game_meta(str(path)).get("url")
         with open(path, encoding="utf-8-sig", errors="replace") as f:
             for n in itertools.count(1):
-                pgn = chess.pgn.read_game(f, Visitor=_Reader)
+                pgn = chess.pgn.read_game(f, Visitor=reader)
                 if pgn is None:
                     break
+                if pgn.skipped:
+                    skipped += 1
+                    continue
                 yield new(Game(name if n == 1 else f"{name}#{n}", pgn, user_color(pgn), url=url if n == 1 else None))
     if files:
         _say(f"PGN files: {count - before} games" + (" that weren't in a history" if histories else ""))
+    if skipped:
+        _say(f"{skipped} more games only by their headers, which didn't pass")
     if cut:
         _say(f"{cut} of the games have a move that can't be read: only what comes before it was looked at")
 

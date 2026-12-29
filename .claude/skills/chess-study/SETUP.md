@@ -21,7 +21,7 @@ Someone who asks for the setup would usually rather answer a few questions now, 
 
 Make one short proposal, in terms of their chess rather than of programs: what you would set up, what each thing gives them, its size, and what you would leave for later. Give times only where a tool's `--help` has them: how long a download takes depends on their connection. Have a recommendation for everything, so that they can just say yes, or change only what they care about. Ask what changes what you'd set up, such as their usernames and what they want from this, and recommend the rest.
 
-- **Who they are:** their usernames on Lichess and Chess.com. Their level comes from there, so don't ask for it.
+- **Who they are:** their usernames on Lichess and Chess.com. Their level comes from there, so ask for it only if that says little: they have no account, hardly play online, or also play over the board, where a FIDE or club rating is another scale.
 - **What they want from this:** going over their games, openings, someone to play against... It decides most of what follows. Keep it in `data/knowledge/preferences.md`, in their words. Leave how they like to be coached for the first review, where it means something (`COACH.md`).
 - **Where their chess lives:** two folders, one for their games and notes and one for the downloads. Settle them before anything else is saved, and Maia above all, which has to be installed again if its folder moves. How to weigh it is in `SKILL.md`, "Where the files are". Also:
   - The proposed one for their chess is in Documents, where they can find it, read it and back it up. If a program such as OneDrive or iCloud syncs it, that is a good backup, but tell them: it has notes about them and the people they play.
@@ -32,6 +32,13 @@ Make one short proposal, in terms of their chess rather than of programs: what y
   - If they want Leela and have an NVIDIA card, on Windows, propose its `nvidia` build: it sees much more, and leaves the CPU to Stockfish. Without a card, Leela works but is slow. Maia's `nvidia` build is several GB and only pays off for thousands of positions at once: on the CPU, one answer takes about a second or less.
 - **Endgame tables:** the engines judge the simplest endgames exactly with them. Useful, not necessary, and larger than Stockfish.
 - **Their past games:** with their history here, you can look for what they keep getting wrong, not only at one game. Propose all of it: a first download that starts from a date can't add the older games later. With tens of thousands of games it takes a while (`player_games.py --help`), so say how long. It doesn't have to hold them up: you can start with their latest games while the rest downloads in the background.
+- **Other people's games:** collections that you search for examples and exercises (`game_databases.py --help` has the sizes). From what they want and their level, think whether one would really help, and propose only that, or none: going over their own games doesn't need them, and they can be added any day. For example:
+  - to learn plans, structures or endings: some recent months of tournament games between strong players;
+  - a club player, or one who plays over the board: tournament games around their rating and a bit above;
+  - under 1400 or so: online games around their rating, with evals, for exercises and for the mistakes that people like them make;
+  - opening questions that go deep: correspondence games;
+  - Chess960 or another variant: Lichess's games of that one;
+  - a player they admire: that one's games. They are tiny, so there is nothing to settle.
 - **Access to Lichess with their account:** what players at their level play in an opening, and faster downloads of their games. Propose logging in, unless they'd rather give you a token of their own. Ask about private studies only if they use them.
 - **When to start:** with everything ready first, large downloads included, while they do something else, or as soon as the least is there, with the rest downloading in the background while you go over a game or talk.
 - **Measuring the engines on this computer:** optional, and it takes some minutes in which the computer should do nothing else. With it they get more done in the same time; without it they work fine. If they are going to leave you to it, that's the best moment for it.

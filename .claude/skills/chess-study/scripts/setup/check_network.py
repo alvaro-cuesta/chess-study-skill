@@ -52,6 +52,9 @@ PROBES = {
     "download-r2.pytorch.org": "https://download-r2.pytorch.org/",
     "pypi.org": "https://pypi.org/simple/chess/",
     "files.pythonhosted.org": "https://files.pythonhosted.org/",
+    "database.lichess.org": "https://database.lichess.org/broadcast/list.txt",
+    "usc1.contabostorage.com": "https://usc1.contabostorage.com/",
+    "www.pgnmentor.com": "https://www.pgnmentor.com/files.html",
 }
 
 FEATURES = {
@@ -69,6 +72,8 @@ FEATURES = {
     "lc0": ("Installing Leela (install_engine.py lc0)",
             ["api.github.com", "github.com", "release-assets.githubusercontent.com",
              "storage.lczero.org", "raw.githubusercontent.com"]),
+    "databases": ("Collections of games (game_databases.py): from Lichess, correspondence and classics, in that order",
+                  ["database.lichess.org", "usc1.contabostorage.com", "www.pgnmentor.com"]),
 }
 
 

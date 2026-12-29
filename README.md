@@ -47,6 +47,7 @@ Anything you'd ask a coach sitting next to you. There are no commands to learn, 
 - "Find a recent rapid game that I lost because of my plans, not a blunder or the clock, and teach me its lesson."
 - "Castling into the pawn storm was fine in this game, but bad in the last one. What's the difference?"
 - "Which openings and endgames do I do worst in?"
+- "Show me how strong players win with this pawn structure." (needs [other people's games](#optional-extras))
 - "Have I had this position before? How did it go?"
 - "Why do I play worse on Chess.com than on Lichess?"
 - "What do people at my level play in this position?" (needs your [Lichess account](#optional-extras))
@@ -145,6 +146,7 @@ The agent chooses the engine for each question, and asks you before it downloads
   - **Use your own token:** [create one](https://lichess.org/account/oauth/token) with no permissions, and give it to the agent or ask it in which file to save it yourself.
 - **Chrome, Edge or cairosvg**, for diagrams as PNG images. SVG and HTML work without them.
 - **Endgame tables** (about 400 MB), for more exact engine analysis of endgames. The agent asks before downloading them.
+- **Other people's games**, so that the agent can look for examples and exercises at your level: tournament games since 2020 and online games (Chess960 and other variants too), both from Lichess, correspondence games from [Ajedrez Data](https://ajedrezdata.com/), and the games of famous players from [PGN Mentor](https://www.pgnmentor.com/). From under 1 MB for one player to a few hundred MB, and the agent proposes what fits you. You can also give it a collection of your own, as a PGN file.
 
 ## Your files
 
@@ -164,6 +166,7 @@ You can choose others, on another drive for example: ask the agent. If you alrea
 | The downloads | What's in it |
 |---|---|
 | `engines/` | The chess engines and endgame tables you downloaded |
+| `databases/` | The collections of other people's games you downloaded |
 | `board/` | The live board's address and log |
 | `machine.json` | How fast the engines are on this computer, if you measured them |
 
