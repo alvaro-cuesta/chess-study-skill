@@ -23,6 +23,7 @@ import chess
 import chess.svg
 
 FOLDER = DATA / "theme"
+TEXT_BOARDS = ("narrow-letters", "narrow-symbols", "wide-letters", "wide-symbols")  # for the board as text
 COORDINATES = (True, False, "outside", "squares")  # as in Lichess's settings: inside, no, outside, all squares
 ARROWS = ("green", "red", "blue", "yellow")
 # For everything that isn't the board: the live board's page, the HTML sheets, and what goes around a picture.
@@ -32,7 +33,8 @@ SQUARES = ("light", "dark", "last-move")
 LICHESS = {"light": "#f0d9b5", "dark": "#b58863", "last-move": "#9bc70069",
            "background": ["#edebe9", "#11100e"], "panel": ["#ffffff", "#1b1a18"], "text": ["#4c4c4c", "#bababa"],
            "dim": ["#787878", "#949494"], "line": ["#d9d9d9", "#363636"], "accent": ["#1b78d0", "#3692e7"]}
-KEYS = ("about", *SQUARES, "selected", *(f"arrow-{c}" for c in ARROWS), "board", "coordinates", *PAGE, "font")
+KEYS = ("about", *SQUARES, "selected", *(f"arrow-{c}" for c in ARROWS), "board", "coordinates",
+        "text-board", "white-pieces", "black-pieces", *PAGE, "font")
 IMAGES = {".svg": "svg+xml", ".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp"}
 PIECES = {("w" if p.color else "b") + p.symbol().upper(): p for p in
           (chess.Piece(kind, color) for color in chess.COLORS for kind in chess.PIECE_TYPES)}
@@ -130,9 +132,16 @@ class Theme:
         if key in ("about", "board"):
             return "" if isinstance(value, str) else "should be text"
         if key == "coordinates":
-            values = list(value.values()) if isinstance(value, dict) and value.keys() == {"diagrams", "live"} else [value]
+            values = [value]
+            if isinstance(value, dict) and value.keys() - {"text"} == {"diagrams", "live"}:
+                values = [value["diagrams"], value["live"]]
+                if not isinstance(value.get("text", True), bool):
+                    return 'should have true or false for "text", where they can only be around the board'
             return "" if all(isinstance(v, (bool, str)) and v in COORDINATES for v in values) else \
-                'should be true, false, "outside" or "squares", or {"diagrams": one of them, "live": another}'
+                'should be true, false, "outside" or "squares", or {"diagrams": one of them, "live": another, ' \
+                '"text": true or false}'
+        if key == "text-board":
+            return "" if value in TEXT_BOARDS else f"should be one of {', '.join(TEXT_BOARDS)}"
         if key == "font":
             return "" if isinstance(value, str) and re.fullmatch(r"[\w ,'\"-]+", value) else \
                 "should be a list of font names, as in CSS"
@@ -140,14 +149,15 @@ class Theme:
             two = isinstance(value, list) and len(value) == 2
             return "" if all(is_color(x, "") for x in (value if two else [value])) else \
                 "should be a color like #1a2b3c, or two: [for light mode, for dark mode]"
-        if key in ("light", "dark"):
+        if key in ("light", "dark", "white-pieces", "black-pieces"):
             return "" if is_color(value, "") else "should be a color like #1a2b3c"
         return "" if is_color(value) else "should be a color like #1a2b3c, or #1a2b3c80 to see through it"
 
     def coordinates(self, board: str) -> bool | str:
-        """On the "diagrams" or the "live" board: at its edges (True), "outside" it, on all its "squares", or none (False)."""
+        """On the "diagrams" or the "live" board: at its edges (True), "outside" it, on all its "squares", or none (False).
+        The board as "text" only has them around it, or not."""
         value = self.keys.get("coordinates", True)
-        return value[board] if isinstance(value, dict) else value
+        return value.get(board, True) if isinstance(value, dict) else value
 
     def get(self, key: str) -> str | list:
         return self.keys.get(key, LICHESS[key])
@@ -183,6 +193,21 @@ class Theme:
         c = {k: v if isinstance(v := self.get(k), str) else v[1] for k in PAGE}
         return c | {"on-accent": ink_on(c["accent"]), "now": over(c["accent"] + "d9", c["panel"]),
                     "running": over(c["accent"] + "4d", c["panel"])}
+
+    # ---- for a terminal
+
+    def terminal_squares(self) -> dict[tuple[bool, bool], str]:
+        """The colors by (light square, last move). If the theme has no color for the white pieces, squares too pale
+        for plain white ones without an outline, as Lichess's are, are made darker."""
+        colors = self.svg_colors()
+        shade = 0 if "white-pieces" in self.keys else next(
+            a for a in range(256) if contrast("#ffffff", over(f"#000000{a:02x}", colors["square light"])) >= 2.2)
+        return {(light, last): over(f"#000000{shade:02x}", colors[f"square {'light' if light else 'dark'}{' lastmove' * last}"])
+                for light in (True, False) for last in (True, False)}
+
+    def terminal_piece(self, color: chess.Color) -> str:
+        """The pieces in pieces/ are images, so their colors have to be in theme.json too."""
+        return self.keys.get("white-pieces", "#ffffff") if color else self.keys.get("black-pieces", "#000000")
 
     # ---- for the pages
 

@@ -102,6 +102,30 @@ class Diagrams(ThemeTest):
         self.assertIn("right: -15px", css)
         self.assertNotIn("coord-light", css)  # they aren't on the squares, so all have one color
 
+    def test_coordinates_of_the_board_as_text(self):
+        for value, shown in ((True, True), ("outside", True), (False, False), ({"diagrams": False, "live": False}, True),
+                             ({"diagrams": True, "live": True, "text": False}, False)):
+            with self.subTest(value):
+                self.write({"coordinates": value})
+                self.assertEqual(bool(theme.current().coordinates("text")), shown)
+
+    def test_white_pieces_can_be_seen_on_the_squares_of_a_terminal(self):
+        for light, dark in (("#f0d9b5", "#b58863"), ("#656565", "#515151"), ("#ffffff", "#eeeeee")):
+            with self.subTest(light):
+                self.write({"light": light, "dark": dark})
+                squares = theme.current().terminal_squares()
+                self.assertGreaterEqual(theme.contrast("#ffffff", squares[True, False]), 2.2)
+        self.write({"light": "#656565", "dark": "#515151"})
+        self.assertEqual(theme.current().terminal_squares()[True, False], "#656565")  # dark enough: left alone
+
+    def test_the_colors_of_the_pieces_in_a_terminal(self):
+        self.write({"light": "#f0d9b5", "dark": "#b58863"})
+        self.assertEqual([theme.current().terminal_piece(c) for c in (True, False)], ["#ffffff", "#000000"])
+        self.write({"light": "#f0d9b5", "dark": "#b58863", "white-pieces": "#884422", "black-pieces": "#112233"})
+        look = theme.current()
+        self.assertEqual([look.terminal_piece(c) for c in (True, False)], ["#884422", "#112233"])
+        self.assertEqual(look.terminal_squares()[True, False], "#f0d9b5")  # as the theme says
+
     def test_coordinates_on_all_squares(self):
         self.write({"coordinates": "squares"})
         self.assertIn("--coordinates: squares", theme.current().board_css())
@@ -170,7 +194,11 @@ class Mistakes(ThemeTest):
         for keys, words in (("{", "theme.json"), ("[]", "object"), ({"lite": "#ffffff"}, "'lite' isn't one of the keys"),
                             ({"light": "white"}, "#1a2b3c"), ({"light": "#ffffff80"}, "#1a2b3c"),
                             ({"last-move": "#fff"}, "see through"), ({"coordinates": "no"}, "true, false, "), ({"coordinates": 1}, "true, false, "),
-                            ({"coordinates": {"live": True}}, "true, false, "), ({"coordinates": {"diagrams": [], "live": True}}, "true, false, "),
+                            ({"coordinates": {"live": True}}, "true, false, "),
+                            ({"coordinates": {"diagrams": True, "live": True, "text": "squares"}}, 'true or false for "text"'),
+                            ({"white-pieces": "white"}, "a color like"), ({"black-pieces": "#00000080"}, "a color like"),
+                            ({"text-board": "wide"}, "narrow-letters, "), ({"text-board": ["wide-letters"]}, "narrow-letters, "),
+                            ({"coordinates": {"diagrams": [], "live": True}}, "true, false, "),
                             ({"font": "a;}"}, "font"), ({"text": "#ffffff"}, "lacks background, panel, dim, line, accent"),
                             ({**PAGE, "text": ["#ffffff"]}, "light mode"), ({"board": "no.png"}, "image"),
                             ({"board": "theme.json"}, "image")):

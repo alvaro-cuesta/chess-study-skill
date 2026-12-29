@@ -1,7 +1,11 @@
 import html
 import io
 import json
+import os
 import re
+import subprocess
+import sys
+import unicodedata
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -68,7 +72,7 @@ class Render(TempDirTest):
             "4  . . . . . . . .",
             "3  . . . . . . . .",
             "2  P P P P . P P P",
-            "1  R N B Q K B N R",
+            "1  R N B Q K B N R", "",
             "   a b c d e f g h", "",
             "Black to move",
             "FEN: rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2", ""]))
@@ -77,10 +81,127 @@ class Render(TempDirTest):
         args = ("game.pgn", "--at", "1w", "--at", "end", "--flip")
         out = run(render_board.main, *args)[1]
         self.assertIn("1  R N B K Q B N R\n2  P P P . P P P P\n", out)
-        self.assertIn("8  r n b k q b n r\n   h g f e d c b a\n", out)
+        self.assertIn("8  r n b k q b n r\n\n   h g f e d c b a\n", out)
         self.assertEqual(out.count("FEN: "), 2)
         self.ok(*args, "-o", "a/boards.txt")
         self.assertEqual(Path("a/boards.txt").read_text(encoding="utf-8"), out)
+
+    def test_text_with_symbols(self):
+        out = run(render_board.main, "game.pgn", "--at", "1w", "--text", "narrow-symbols")[1]
+        self.assertIn("8  ♜ ♞ ♝ ♛ ♚ ♝ ♞ ♜\n7  ♟ ♟", out)
+        self.assertIn("4  · · · · ♙ · · ·\n", out)
+        self.assertIn("1  ♖ ♘ ♗ ♕ ♔ ♗ ♘ ♖\n\n   a b c d e f g h\n", out)
+
+    def test_wide_text_has_only_full_width_characters_and_the_same_spaces(self):
+        for style, first, fifth in (("wide-symbols", "８  ♜ ♞ ♝ ♛ ♚ ♝ ♞ ♜", "４  ・ ・ ・ ・ ♙ ・ ・ ・"),
+                                    ("wide-letters", "８  ｒ ｎ ｂ ｑ ｋ ｂ ｎ ｒ", "４  ・ ・ ・ ・ Ｐ ・ ・ ・")):
+            with self.subTest(style):
+                out = run(render_board.main, "game.pgn", "--at", "1w", "--text", style)[1]
+                rows = out.split("\n\n")[1].splitlines() + [out.split("\n\n")[2]]
+                self.assertEqual((rows[0], rows[4]), (first, fifth))
+                self.assertEqual(rows[8], "\u3000  ａ ｂ ｃ ｄ ｅ ｆ ｇ ｈ")
+                for row in rows:
+                    self.assertEqual([i for i, c in enumerate(row) if c == " "], [1, 2, 4, 6, 8, 10, 12, 14, 16])
+                    self.assertFalse(re.search("[!-~]", row))
+                bare = run(render_board.main, "game.pgn", "--at", "1w", "--text", style, "--no-coords")[1]
+                self.assertIn("\n\n" + first[3:] + "\n", bare)
+
+    def test_symbols_can_be_printed_to_a_pipe_on_windows(self):
+        env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+        done = subprocess.run([sys.executable, render_board.__file__, "game.pgn", "--text", "narrow-symbols"],
+                              env=env, capture_output=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("♔", done.stdout.decode("utf-8"))
+
+    def test_spaced_text(self):
+        for style, eighth, names in (("narrow-letters", "8    r     n     b     q     k     b     n     r", "     a     b     c     d     e     f     g     h"),
+                                     ("wide-symbols", "８  \u3000♜\u3000 \u3000♞\u3000 \u3000♝\u3000 \u3000♛\u3000 \u3000♚\u3000 \u3000♝\u3000 \u3000♞\u3000 \u3000♜",
+                                      "\u3000  \u3000ａ\u3000 \u3000ｂ\u3000 \u3000ｃ\u3000 \u3000ｄ\u3000 \u3000ｅ\u3000 \u3000ｆ\u3000 \u3000ｇ\u3000 \u3000ｈ")):
+            with self.subTest(style):
+                rows = run(render_board.main, "game.pgn", "--at", "1w", "--spaced", "--text", style)[1].splitlines()[2:]
+                self.assertEqual(rows[0], eighth)
+                self.assertEqual([bool(row) for row in rows[:22]], [y % 3 == 0 for y in range(22)])
+                self.assertEqual(rows[22:24], ["", names])
+
+    def paint(self, *args):
+        """What it prints, and for each square from a8, its lines: lists of (color, color of the piece or "", text)."""
+        code, out, err = run(render_board.main, "game.pgn", "--at", "1w", *args)
+        self.assertEqual(code, 0, err)
+        rows = []
+        for line in out.splitlines():
+            if "\x1b" in line:
+                self.assertTrue(line.endswith("\x1b[0m"))
+                row, wide = [[] for _ in range(8)], 0
+                size = 8 if "--big" in args else 2 if "--text" in args and "--spaced" not in args else 6
+                for back, ink, text in re.findall(r"\x1b\[48;2;(\d+;\d+;\d+)(?:;38;2;(\d+;\d+;\d+))?m([^\x1b]+)", line):
+                    row[wide // size].append((back, ink, text))
+                    wide += sum(2 if unicodedata.east_asian_width(c) in "FW" else 1 for c in text)
+                self.assertEqual(wide, 8 * size)
+                rows.append(row)
+        height = len(rows) // 8
+        return out, [[[rows[r + y][f] for y in range(height)] for f in range(8)] for r in range(0, len(rows), height)]
+
+    def check_painted(self, args, pieces, names):
+        board = chess.Board()
+        board.push_san("e4")
+        out, white = self.paint(*args)
+        squares = [[square[0][0][0] for square in row] for row in white]  # the color at the top left of each
+        light, dark = squares[7][7], squares[7][0]
+        self.assertGreater(int(light.split(";")[0]), int(dark.split(";")[0]))
+        self.assertEqual({squares[r][f] for r in range(8) for f in range(8) if (r, f) not in ((4, 4), (6, 4))}, {light, dark})
+        self.assertFalse({squares[4][4], squares[6][4]} & {light, dark})  # e2 and e4: the last move
+        for r, row in enumerate(white):
+            for f, lines in enumerate(row):
+                piece = board.piece_at(chess.square(f, 7 - r))
+                inked = [(ink, text) for line in lines for _, ink, text in line if ink]
+                self.assertEqual(inked, [(("255;255;255" if piece.color else "0;0;0"), text) for text in pieces(piece)]
+                                 if piece else [])
+        self.assertIn(names, out)
+        self.assertEqual(self.paint(*args, "--flip")[1], [row[::-1] for row in white[::-1]])
+        self.assertNotIn("ａ", self.paint(*args, "--no-coords")[0])
+
+    def test_painted_boards(self):
+        filled = dict(zip("kqrbnp", "♚♛♜♝♞♟"))
+        close, spaced, big = "\n   ａｂｃ", "\n     ａ    ｂ    ｃ", "\n      ａ      ｂ      ｃ"
+        for args, pieces, names in (
+                (["--color"], lambda p: ["  " + filled[p.symbol().lower()] + "   "], spaced),
+                (["--color", "--text", "narrow-symbols"], lambda p: [filled[p.symbol().lower()] + " "], close),
+                (["--color", "--text", "wide-letters"], lambda p: [chr(ord(p.symbol()) + 0xFEE0)], close),
+                (["--color", "--text", "wide-letters", "--spaced"], lambda p: ["  " + chr(ord(p.symbol()) + 0xFEE0) + "  "], spaced),
+                (["--big"], lambda p: render_board.drawing(render_board.DRAWINGS[p.symbol().lower()]), big)):
+            with self.subTest(args):
+                self.check_painted(args, pieces, names)
+        self.assertIn("leave out --spaced", run(render_board.main, "game.pgn", "--big", "--spaced")[2])
+        self.assertIn("leave out --text", run(render_board.main, "game.pgn", "--big", "--text", "wide-letters")[2])
+
+    def test_painted_pieces_have_the_colors_of_the_theme(self):
+        Path("mine").mkdir()
+        Path("mine/theme.json").write_text('{"white-pieces": "#0a0b0c", "black-pieces": "#010203"}')
+        for how in ("--color", "--big"):
+            with self.subTest(how):
+                inks = {ink for row in self.paint(how, "--theme", "mine")[1] for square in row for line in square for _, ink, _ in line}
+                self.assertEqual(inks - {""}, {"10;11;12", "1;2;3"})
+
+    def test_the_drawings_are_all_of_one_size_and_in_blocks(self):
+        for kind, dots in render_board.DRAWINGS.items():
+            with self.subTest(kind):
+                self.assertEqual([len(line) for line in dots.split()], [16] * 8)
+                self.assertLessEqual(set("".join(render_board.drawing(dots))), set(render_board.BLOCKS))
+
+    def test_text_as_the_theme_says(self):
+        Path("mine").mkdir()
+        Path("mine/theme.json").write_text('{"text-board": "narrow-symbols", "coordinates": {"diagrams": true, "live": true, "text": false}}')
+        out = run(render_board.main, "game.pgn", "--theme", "mine")[1]
+        self.assertIn("\n♖ ♘ ♗ ♕ ♔ ♗ · ♖\n", out)
+        self.assertNotIn("a b c", out)
+        self.assertIn("\nR N B Q K B . R\n", run(render_board.main, "game.pgn", "--theme", "mine", "--text", "narrow-letters")[1])
+
+    def test_text_styles_are_only_for_text(self):
+        for args in (["--text", "wide-symbols"], ["--color"], ["--spaced"], ["--big"]):
+            with self.subTest(args):
+                code, _, err = run(render_board.main, "game.pgn", *args, "-o", "x.svg")
+                self.assertEqual(code, 1)
+                self.assertIn(f"{args[0]} is for", err)
 
     def test_text_refuses_what_it_cannot_show(self):
         for args in (["--arrow", "e2e4"], ["--sign", "??"], ["--show", "moves"], ["--mark", "f7", "-o", "x.txt"]):

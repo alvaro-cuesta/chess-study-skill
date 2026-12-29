@@ -48,7 +48,7 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
   | Claude Chat on the phone | a temporary machine | no | file | no |
 
   - The coach can't always tell where I'm reading: when I moved from the computer to the phone via Claude Code Remote Control (2026-12-27), nothing told it until I did. Find out whether it can, or have it show things in a way that works in all of them
-  - Maybe render boards inline in the conversation, as text (unicode) or as pictures, and tell the coach to use them more. The coach can already write one as text without a tool (only tried in VS Code, on 2026-12-27); it should work everywhere, phone included
+  - Boards in the conversation: `render_board.py` has pictures, text with letters or chess symbols, and painted ones for a terminal (2026-12-29). Left: trying the narrow symbols in Claude Code's terminal, trying all of it on the phone, and maybe telling the coach to show boards more
 
 ## Context efficiency
 
@@ -65,7 +65,7 @@ Should we reorganize the skill so that the coach reads less, at the start of a s
   - For: the guides in `references/coach/` would grow less, because the rules and ideas for one kind of session can stay in its playbook. With each one in a separate file, the coach only reads the one it needs
   - Against: a playbook can turn into a script, and one written before trying the session only says what the coach already knows
   - Whatever form they take, present them clearly as IDEAS: a ledger of what worked, open to interpretation, that the player or the coach can override at will. Never steps to follow
-  - Players can create their own routines too. To explore: where they are kept (in the player's own files, not in the skill, so that an update doesn't touch them) and how the coach finds them
+  - Players can create their own routines too. To explore: where they are kept (in the player's own files, not in the skill, so that an update doesn't touch them) and how the coach finds them. The first one (2026-12-29) is in `data/knowledge/routines/`, linked from `data/knowledge/routine.md`: see whether later sessions find it
   - Say in the README that this is possible: some example routines, and that you can make your own
 
 ## Online persistence

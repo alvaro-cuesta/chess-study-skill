@@ -15,6 +15,8 @@ Position-based tools (`eval_position`, `inspect_position`, `links`, `tablebase`,
 
 **Never draw or track a position in your head.** Take it from a tool every time, also after each move when you play with the user: `render_board.py` without `-o` prints the board and its FEN as text, and `--line` plays the moves first. A board worked out by hand looks right even when a pawn is missing, and everything said about it is then wrong too.
 
+**Showing a position** to the user is another matter, and how depends on them and on where they are now. Go by what they have said they prefer (`data/knowledge/preferences.md`), and by what this app can show. If they have never said, send a picture (`render_board.py -o <file>.png`), and use text where pictures can't be seen. For text with chess symbols, it matters where you are: `--text wide-symbols` lines up only in apps and browsers, and `narrow-symbols` only in terminals, your own included if you run in one. If you can't tell, letters line up in both. The same person may want something else in another app, on the phone or in a terminal, so when you note a preference, say where it was.
+
 ## Guides
 
 This file is for every session. These are for particular ones: when one applies, read it and follow it.
@@ -125,7 +127,7 @@ Your own scripts:
 
 Showing and recording:
 - **`coaching/links.py`**: links to a move in the game, or to a position or line on the analysis board. Use them for every move you mention.
-- **`coaching/render_board.py`**: diagrams: text for the chat, PNG to look at yourself, HTML sheet for the user. Can also show the players, their clocks, the moves so far and an evaluation bar around the board.
+- **`coaching/render_board.py`**: diagrams, as a picture, as text or as an HTML sheet with several ("Showing a position", above). Can also show the players, their clocks, the moves so far and an evaluation bar around the board.
 - **`coaching/live_board.py`**: a board in the user's browser that you both control, for going over moves together: positions, side lines, what-ifs (take a piece off, pass), notes, arrows, signs, icons, pauses, a button to say "got it", and their questions. How to pace it: `references/coach/PRACTICE.md`, "Teaching on the live board". Only when you run on the user's own computer.
 - **`coaching/lessons.py`**: adds games and lessons to `data/knowledge/lessons.md` and keeps its counts. What goes in: `references/coach/REVIEW.md`, "Remembering lessons".
 

@@ -1,6 +1,6 @@
 # Changing how the boards look
 
-For when the user wants other colors, pieces or anything else about the look of the diagrams and the live board. They can ask for something exact ("dark squares #739552"), vague ("something calmer"), or send a screenshot to copy. Do your best with any of them.
+For when the user wants other colors, pieces or anything else about the look of the diagrams, the live board and the board as text. They can ask for something exact ("dark squares #739552"), vague ("something calmer"), or send a screenshot to copy. Do your best with any of them.
 
 A theme is a folder, `data/theme/`, that you write by hand and both boards read. All of it is optional, and what it doesn't say is as on Lichess by default:
 
@@ -15,7 +15,8 @@ A theme is a folder, `data/theme/`, that you write by hand and both boards read.
   "last-move": "#ffff3380", "selected": "#ffff3380",
   "arrow-green": "#15781b", "arrow-red": "#882020", "arrow-blue": "#003088", "arrow-yellow": "#e68f00",
   "board": "wood4.jpg",
-  "coordinates": {"diagrams": true, "live": "outside"},
+  "coordinates": {"diagrams": true, "live": "outside", "text": true},
+  "text-board": "wide-symbols", "white-pieces": "#f8f8f8", "black-pieces": "#565352",
   "background": "#302e2b", "panel": "#262522", "text": "#e8e8e6", "dim": "#a3a19e", "line": "#45423e", "accent": "#81b64c",
   "font": "Georgia, serif"
 }
@@ -24,7 +25,9 @@ A theme is a folder, `data/theme/`, that you write by hand and both boards read.
 - **`about`** is for you: what they asked for, in their words, and what they turned down. Read it before you change the theme in a later session, and keep it up to date.
 - **`last-move`** and **`selected`** (the piece they pick up on the live board, and where it can go) are painted over the square, so give them some transparency: the last two digits.
 - **`board`** is an image of the whole board, in the theme's folder. Set `light` and `dark` close to it anyway: the coordinates use them.
-- **`coordinates`**, as in Lichess's settings: `true` (at the edges, inside the board: the default), `"outside"` (at its right and below it), `"squares"` (on all the squares) or `false`. One value is for both boards. The diagrams (and sheets) and the live board can also have their own, as in the example.
+- **`coordinates`**, as in Lichess's settings: `true` (at the edges, inside the board: the default), `"outside"` (at its right and below it), `"squares"` (on all the squares) or `false`. One value is for both boards. The diagrams (and sheets) and the live board can also have their own, as in the example, and so can the board as text, with `true` or `false` (it can only have them around it).
+- **`text-board`** is how `render_board.py` prints the board as text, without color: `"narrow-letters"` (the default), `"narrow-symbols"`, `"wide-letters"` or `"wide-symbols"`. The symbols (♔ ♞) line up in apps and browsers when wide, and in terminals when narrow. How they look depends on the font and the colors of the user's app, so ask them. `--spaced` leaves more room around the pieces. In a terminal, `--color` and `--big` paint the board, with `light`, `dark` and `last-move`.
+- **`white-pieces`** and **`black-pieces`** are for those painted boards, where the pieces can't be images: one color for each side. If you change `pieces/`, take them from there. There is no outline, so make sure that they can be told apart from both squares and from the last move. Without them, the pieces are white and black, and squares too pale for white ones are painted darker.
 - **`background`** to **`accent`** are for everything around the board, and go together: all six or none. Each can be one color, or two, `["#for light mode", "#for dark mode"]`, to follow the user's system. Pictures can't follow it, so they take the second.
 - **Arrow colors keep their names.** You will go on saying "the red arrow", so red should still look red. If the user can't tell some of them apart, choose others that they can, and note in `about` which name looks like what.
 

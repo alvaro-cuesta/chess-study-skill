@@ -2,8 +2,11 @@
 """Render chess positions as text, SVG, PNG, or a self-contained HTML sheet.
 
 Read first:
-- To show a position in the chat, leave out --out: it prints the board as text. To look at it yourself,
-  render a .png and Read it. To show the user several, prefer an .html sheet, and tell them its path.
+- To show the user a position: a picture (.png), unless they prefer something else or can't see pictures
+  where they are now (SKILL.md, "Showing a position"). To show them several, prefer an .html sheet, and
+  tell them its path. To look at one yourself, render a .png and Read it.
+- Without --out, it prints the board as text. --color and --big are only for a terminal with RGB colors: in
+  a chat's messages, their codes would show instead of the colors.
 - In an exercise, leave out the eval and the signs: they give it away.
 - Only write notes that you have checked: tactics with python-chess (attackers, legal moves), and
   evaluations from the PGN or an engine. Nothing checks that your signs and icons fit, either.
@@ -46,7 +49,19 @@ board's.
 
 Output, chosen by the extension of --out:
   (none) one or more positions as text, printed, to copy into the chat: after which move, the board
-         (capitals are White's, a dot is an empty square), whose move it is and the FEN
+         (a dot is an empty square), whose move it is and the FEN. --text chooses how it looks:
+           narrow-letters  capitals are White's (what you get if the user's theme doesn't say)
+           narrow-symbols  chess symbols, for a terminal: White's are outlines, Black's are filled
+           wide-letters    all in full-width characters, for a wider board
+           wide-symbols    chess symbols for an app or a browser, where they are as wide as a full-width
+                           character. With the narrow ones the rows don't line up there, nor with these
+                           in a terminal
+         --spaced leaves more room: a square is 3 by 3, with the piece, no bigger, in the middle
+         --color paints the board in the theme's colors, with the last move and filled symbols: spaced,
+         or as --text and --spaced say. The pieces have the theme's two colors for them, or white and
+         black. Terminals that change colors with little contrast, such as VS Code's, can make a piece
+         look like the other side's: --big doesn't have that problem
+         --big paints it in 67 columns by 33 lines, with the pieces drawn in blocks
   .txt   the same, in a file
   .svg   one position
   .png   one position (needs cairosvg, or Chrome / Edge for headless rendering)
@@ -838,21 +853,152 @@ def write_html(diagrams: list[Diagram], out: Path, *, title: str, intro: str,
     out.write_text(page, encoding="utf-8", newline="\n")
 
 
-# --------------------------------------------------------------------------- main
+# --------------------------------------------------------------------------- text
 
-def board_text(d: Diagram, orientation: bool, coords: bool) -> str:
-    """The board as text, for a chat or a terminal."""
-    rows = str(d.board).splitlines()
-    ranks, files = "87654321", "a b c d e f g h"
-    if orientation == chess.BLACK:
-        rows, ranks, files = [r[::-1] for r in rows[::-1]], ranks[::-1], files[::-1]
+WIDE = {ord(c): ord(c) + 0xFEE0 for c in "12345678abcdefghKQRBNPkqrnp"} | {ord(" "): "\u3000", ord("·"): "・", ord("."): "・"}
+
+
+# The pieces for --big: 16 by 8 dots, about twice as high as they are wide. Four make a character.
+DRAWINGS = {
+    "p": """................
+            ................
+            ......####......
+            .....######.....
+            ......####......
+            .....######.....
+            ...##########...
+            ................""",
+    "r": """................
+            ...##..##..##...
+            ...##########...
+            .....######.....
+            .....######.....
+            ....########....
+            ..############..
+            ................""",
+    "n": """.......#.#......
+            .....#######....
+            ...##.#######...
+            ..############..
+            ..####.#######..
+            ......########..
+            ....##########..
+            ................""",
+    "b": """.......##.......
+            ......####......
+            ....#####.##....
+            ....########....
+            ......####......
+            .....######.....
+            ..############..
+            ................""",
+    "q": """.......##.......
+            ..#....##....#..
+            ..##..####..##..
+            ...##########...
+            ....########....
+            .....######.....
+            ...##########...
+            ................""",
+    "k": """.......##.......
+            .....######.....
+            .......##.......
+            ..############..
+            ..############..
+            ....########....
+            ...##########...
+            ................""",
+}
+BLOCKS = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█"  # by their dots: 1 top left, 2 top right, 4 bottom left, 8 bottom right
+
+
+def drawing(dots: str) -> list[str]:
+    """A piece in blocks, with a line for each two of its lines."""
+    on = [[c == "#" for c in line] for line in dots.split()]
+    return ["".join(BLOCKS[a + 2 * b + 4 * c + 8 * d] for a, b, c, d in zip(top[::2], top[1::2], low[::2], low[1::2]))
+            for top, low in zip(on[::2], on[1::2])]
+
+
+def painted_board(d: Diagram, ranks, files, coords: bool, kind: str, spaced: bool) -> list[str]:
+    """For a terminal, with pieces that are "symbols", "letters" or "drawings"."""
+    big = kind == "drawings"
+    width, height = (8, 4) if big else (6, 3) if spaced else (2, 1)  # two columns are about as wide as a line is high
+    side = " " * (width // 2 - 1)
+    colors = LOOK.terminal_squares()
+    last = {d.lastmove.from_square, d.lastmove.to_square} if d.lastmove else set()
+
+    def paint(back: str, text: str, ink: str = "") -> str:
+        r, g, b = theme.rgb(back)
+        front = ";38;2;{};{};{}".format(*theme.rgb(ink)) if ink else ""
+        return f"\x1b[48;2;{r};{g};{b}{front}m{text}"
+
+    def lines(square: int) -> list[str]:
+        back = colors[bool(chess.BB_SQUARES[square] & chess.BB_LIGHT_SQUARES), square in last]
+        piece = d.board.piece_at(square)
+        if piece is None:
+            return [paint(back, " " * width)] * height
+        ink = LOOK.terminal_piece(piece.color)
+        if big:
+            return [paint(back, line, ink) for line in drawing(DRAWINGS[piece.symbol().lower()])]
+        # A full-width letter fills the two columns in the middle, and a symbol is drawn over the space after it. The
+        # filled symbols are for both sides: their color tells them apart.
+        text = piece.symbol().translate(WIDE) if kind == "letters" else chess.UNICODE_PIECE_SYMBOLS[piece.symbol().lower()] + " "
+        empty = [paint(back, " " * width)] * (height // 2)
+        return [*empty, paint(back, side + text + side, ink), *empty]
+
+    rows = []
+    for r in ranks:
+        for y, parts in enumerate(zip(*(lines(chess.square(f, r)) for f in files))):
+            label = f"{chess.RANK_NAMES[r] if y == (height - 1) // 2 else ' '}  " if coords else ""
+            rows.append(label + "".join(parts) + "\x1b[0m")
     if coords:
-        rows = [f"{n}  {r}" for n, r in zip(ranks, rows)] + [f"   {files}"]
+        rows.append("   " + "".join(side + chess.FILE_NAMES[f].translate(WIDE) + side for f in files).rstrip())
+    return rows
+
+
+def letters_board(d: Diagram, ranks, files, coords: bool, style: str, spaced: bool) -> list[str]:
+    """For anywhere: the pieces are letters or symbols, with no colors."""
+    width, kind = style.split("-")
+    side = "" if not spaced else "\u3000" if width == "wide" else "  "
+
+    def char(c: str) -> str:
+        return c.translate(WIDE) if width == "wide" else c
+
+    def cell(square: int) -> str:
+        piece = d.board.piece_at(square)
+        if piece is None:
+            return char("." if kind == "letters" else "·")
+        return char(piece.symbol()) if kind == "letters" else piece.unicode_symbol()
+
+    def line(label: str, cells) -> str:
+        return ((char(label) + "  " if coords else "") + " ".join(side + c + side for c in cells)).rstrip()
+
+    rows = []
+    for r in ranks:
+        rows += ["", ""] if spaced and rows else []
+        rows.append(line(chess.RANK_NAMES[r], (cell(chess.square(f, r)) for f in files)))
+    if coords:  # the gap keeps the letters apart from the pieces
+        rows += ["", line(" ", (char(chess.FILE_NAMES[f]) for f in files))]
+    return rows
+
+
+def board_text(d: Diagram, orientation: bool, coords: bool, style: str = "narrow-letters", spaced: bool = False,
+               painted: str = "") -> str:
+    """The board as text. Painted, with "symbols", "letters" or "drawings", it's for a terminal."""
+    ranks, files = range(7, -1, -1), range(8)
+    if orientation == chess.BLACK:
+        ranks, files = ranks[::-1], files[::-1]
+    rows = painted_board(d, ranks, files, coords, painted, spaced) if painted else \
+        letters_board(d, ranks, files, coords, style, spaced)
     title = [d.title, ""] if d.lastmove else []
     return "\n".join([*title, *rows, "", f"{'White' if d.board.turn else 'Black'} to move", f"FEN: {d.board.fen()}"])
 
 
+# --------------------------------------------------------------------------- main
+
 def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")  # on Windows a pipe can't take the chess symbols
     ap = argparse.ArgumentParser(**from_docstring(__doc__))
     ap.add_argument("pgn", nargs="?", help="PGN file ('-' for stdin)")
     ap.add_argument("--fen", help="render this FEN instead of a PGN position")
@@ -873,6 +1019,11 @@ def main(argv: list[str] | None = None) -> int:
                     help="board orientation; 'auto' = side to move in the first diagram")
     ap.add_argument("--no-lastmove", action="store_true", help="don't highlight the last move")
     ap.add_argument("--no-coords", action="store_true", help="hide coordinates")
+    ap.add_argument("--text", choices=theme.TEXT_BOARDS,
+                    help="how the board as text looks (default: the theme's, or narrow-letters)")
+    ap.add_argument("--spaced", action="store_true", help="more room around the pieces in the board as text")
+    ap.add_argument("--color", action="store_true", help="paint the board as text, for a terminal with RGB colors")
+    ap.add_argument("--big", action="store_true", help="the same as --color, but bigger, with the pieces drawn in blocks")
     ap.add_argument("--theme", metavar="FOLDER", help="try this theme instead of the user's; 'none' for no theme")
     ap.add_argument("--size", type=int, default=480, help="pixel size for SVG/PNG (default 480)")
     ap.add_argument("-o", "--out", help="output file: .svg, .png, .html or .txt; without it, prints the board as text")
@@ -919,17 +1070,29 @@ def main(argv: list[str] | None = None) -> int:
             orientation = diagrams[0].board.turn
         else:
             orientation = chess.WHITE if orient_name == "white" else chess.BLACK
-        coords = bool(LOOK.coordinates("diagrams")) and not opts.no_coords
+        as_text = not opts.out or Path(opts.out).suffix.lower() == ".txt"
+        coords = bool(LOOK.coordinates("text" if as_text else "diagrams")) and not opts.no_coords
         for d in diagrams:
             if d.ply is not None:
                 d.game_url = game_link(game, d.ply, orientation, meta.get("url")) or ""
 
-        if not opts.out or Path(opts.out).suffix.lower() == ".txt":
+        if opts.big and (opts.text or opts.spaced):
+            raise RenderError(f"--big has its own pieces and squares: leave out {'--text' if opts.text else '--spaced'}")
+        unused = [f"--{k}" for k in ("text", "color", "spaced", "big") if getattr(opts, k)]
+        if unused and not as_text:
+            raise RenderError(f"{unused[0]} is for the board as text: leave out --out, or use .txt")
+        if as_text:
             asked = [k for it in items for k in ("arrows", "marks", "sign", "icons", "show", "eval") if it.get(k)]
             if asked:
                 raise RenderError(f"text can't show {', '.join(dict.fromkeys(asked))}: use .svg, .png or .html")
+            style = opts.text or LOOK.keys.get("text-board", "narrow-letters")
+            spaced = opts.spaced or (opts.color and not opts.text)
+            painted = "drawings" if opts.big else (opts.text or "symbols").split("-")[-1] if opts.color else ""
+            boards = "\n\n".join(board_text(d, orientation, coords, style, spaced, painted) for d in diagrams)
         if not opts.out:
-            print("\n\n".join(board_text(d, orientation, not opts.no_coords) for d in diagrams))
+            if painted and os.name == "nt" and sys.stdout.isatty():
+                os.system("")  # the old Windows console only understands the colors after this
+            print(boards)
             return 0
 
         out = Path(opts.out)
@@ -940,8 +1103,7 @@ def main(argv: list[str] | None = None) -> int:
             write_html(diagrams, out, title=opts.title or spec.get("title", ""),
                        intro=spec.get("intro", ""), game=game, orientation=orientation, coords=coords)
         elif ext == ".txt":
-            out.write_text("\n\n".join(board_text(d, orientation, not opts.no_coords) for d in diagrams) + "\n",
-                           encoding="utf-8", newline="\n")
+            out.write_text(boards + "\n", encoding="utf-8", newline="\n")
         elif ext in (".svg", ".png"):
             if len(diagrams) != 1:
                 raise RenderError(f"{ext} holds one position; use .html for {len(diagrams)} diagrams")
