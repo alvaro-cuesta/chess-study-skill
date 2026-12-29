@@ -106,6 +106,19 @@ class Docs(unittest.TestCase):
             with self.subTest(tool):
                 self.assertLessEqual({"--fen", "--at", "--line"}, self.options[tool])
 
+    def test_the_install_guide_names_what_exists(self):
+        root = SKILL.parents[2]
+        readme = (root / "README.md").read_text(encoding="utf-8")
+        guide = root / "docs-llm" / "INSTALLING.md"
+        self.assertIn(f"/main/{guide.relative_to(root).as_posix()} ", readme)
+        text = guide.read_text(encoding="utf-8")
+        self.assertIn(f"`{SKILL.relative_to(root).as_posix()}/`", text)
+        for path in re.findall(r"`(scripts/[\w/]+\.py)`", text):
+            with self.subTest(path):
+                self.assertTrue((SKILL / path).is_file())
+        python = re.search(r"Needs Python ([\d.]+)\+", DOCS["SKILL.md"]).group(1)
+        self.assertIn(f"Python {python} or later", text)
+
     def test_sections_referred_to_by_name_exist(self):
         headings = set(re.findall(r"^#+ (.+)$", "\n".join(DOCS.values()), re.M))
         titles = {h.split(":")[0].strip("` ") for h in headings}

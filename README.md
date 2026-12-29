@@ -92,11 +92,10 @@ The skill then runs on the app's servers, on a temporary machine:
 
 ### On your computer (Claude Code, Codex, Gemini CLI, Cursor...)
 
-**The easy way:** paste this into your agent.
+**The easy way:** paste this into your agent. It checks what you already have, and asks you before it installs anything.
 
 ```text
-Install the chess-study skill for me from https://github.com/alvaro-cuesta/chess-study-skill
-Read "On your computer" in its README and follow the steps for the agent you are. Check first what I already have, and ask me before you install anything. When you finish, tell me how to start using it and how to update it.
+Install the chess-study skill for me: read https://raw.githubusercontent.com/alvaro-cuesta/chess-study-skill/main/docs-llm/INSTALLING.md and follow it.
 ```
 
 **By hand:** you need [Python](https://www.python.org/) 3.11 or later. Then get the skill.
