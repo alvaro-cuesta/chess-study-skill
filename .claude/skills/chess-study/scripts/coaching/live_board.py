@@ -90,6 +90,8 @@ Notes:
   Lines added with `play` can be seen, except from a hidden move: those stay hidden too, and the
   board doesn't move. Opening a PGN shows all its moves at once: for an
   exercise, use `open --hide`.
+- Its colors, pieces and so on are the user's, if they have a theme (THEMING.md). An open page shows a
+  change in it within a second or two.
 - The page shows no evals. Check what you say with the engine tools, as always.
 - It only answers on this computer, and only to a page or tool with its key. It stops after 2
   hours with no page open. State and log: .cache/board/.
@@ -122,6 +124,7 @@ from chesskit import (ChessError, comments_of, find_node, load_game, move_label,
                       parse_move, set_comment, user_color)
 from links import analysis_link, game_meta  # noqa: E402
 from paths import BOARD, GAMES, need  # noqa: E402
+import theme  # noqa: E402
 from render_board import (SIGNS, SYMBOLS, Arrow, clean_comment, ending, glyphs, node_icons,  # noqa: E402
                           node_signs, node_title, parse_annotation, parse_icon, parse_signs, split_list)
 
@@ -790,7 +793,7 @@ class Live:
         signs = node_signs(node)
         arrows, icons = self.pointed
         return {
-            "rev": self.rev, "title": self.title(), "behind": bool(self.behind),
+            "rev": self.rev, "theme": theme.version(), "title": self.title(), "behind": bool(self.behind),
             "current": name, "moves": moves, "orientation": self.orientation,
             "fen": board.fen(), "turn": "white" if board.turn else "black", "check": board.is_check(),
             "last": [chess.square_name(s) for s in (node.move.from_square, node.move.to_square)] if node.move else [],
@@ -893,8 +896,12 @@ class Server(ThreadingHTTPServer):
     def tick(self) -> None:
         """Tell the pages when the agent stops listening, and stop when nobody needs this."""
         was, shown, steady = False, False, 0
+        look = theme.version()
         while not self.stopping.wait(1):
             now = self.live.watching()
+            if look != (look := theme.version()):  # the page shows it at once
+                with self.live.changed:
+                    self.live.bump()
             # Only after a few seconds, so that reloading the page isn't closing it.
             steady = steady + 1 if bool(self.pages) != shown else 0
             if steady >= 3:
@@ -964,6 +971,10 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in FILES:
             name, kind = FILES[url.path]
             self.answer(200, (WEB / name).read_bytes(), kind)
+        elif url.path == "/theme.css":
+            look = theme.current(note=False)
+            css = "\n".join((look.page_css(), look.board_css(), look.style))
+            self.answer(200, css.encode("utf-8"), "text/css; charset=utf-8")
         elif url.path == "/stream":
             if self.allowed(urllib.parse.parse_qs(url.query).get("key", [""])[0]):
                 self.stream()
@@ -1127,6 +1138,7 @@ def start_server() -> None:
 
 def cmd_open(opts) -> int:
     need()
+    theme.current()  # if it has a mistake, this says so
     if opts.pgn and opts.fen:
         raise ChessError("give a PGN file or --fen, not both")
     req = {"path": os.path.abspath(opts.pgn) if opts.pgn else None, "fen": opts.fen, "game": opts.game,
@@ -1295,6 +1307,9 @@ def main(argv: list[str] | None = None) -> int:
                   + (" (hidden: the user sees it when they find the move)" if answer["hidden"] else ""))
         elif opts.cmd == "close":
             file = call("close")["file"]
+            deadline = time.time() + 5  # until it has gone: an `open` right after this would clash with it
+            while (read_state() or {}).get("pid") and time.time() < deadline:
+                time.sleep(0.1)
             print(f"closed; saved in {file}" if file else "closed; nothing had been added")
     except ChessError as e:
         print(f"error: {e}", file=sys.stderr)

@@ -34,6 +34,35 @@ const ground = Chessground($("board"), {
   drawable: { onChange: drew },
 });
 
+// ---- the user's theme
+
+const BRUSHES = structuredClone(ground.state.drawable.brushes);
+let themed = null;
+
+/** Arrows are drawn with colors that Chessground is given, not with CSS. */
+function brushes() {
+  const style = getComputedStyle(document.documentElement);
+  for (const name of ["green", "red", "blue", "yellow"]) {
+    const color = style.getPropertyValue(`--arrow-${name}`).trim();
+    ground.state.drawable.brushes[name] = color ? {
+      ...BRUSHES[name], key: name + color.slice(1), color: color.slice(0, 7),
+      opacity: color.length > 7 ? parseInt(color.slice(7), 16) / 255 : 1,
+    } : BRUSHES[name];
+  }
+  ground.redrawAll();
+}
+
+function dress(version) {
+  if (version === themed) return;
+  themed = version;
+  const old = $("theme"), next = old.cloneNode();
+  next.href = `/theme.css?${version}`;
+  next.onload = () => { old.remove(); brushes(); };
+  old.after(next);
+}
+
+// ---- the board
+
 function parseShape(text) {
   const [squares, brush] = text.split(":");
   const shape = { orig: squares.slice(0, 2), brush };
@@ -161,6 +190,7 @@ function drawMoves() {
 function show(next) {
   const old = state;
   state = next;
+  dress(state.theme);
   document.title = $("title").textContent = state.title;
   $("opening").textContent = state.ended || state.opening;
   $("note").hidden = !state.note && !state.heading;

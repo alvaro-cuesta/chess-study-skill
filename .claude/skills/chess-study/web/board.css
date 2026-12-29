@@ -1,12 +1,4 @@
-:root {
-  color-scheme: light dark;
-  --bg: light-dark(#edebe9, #161512);
-  --box: light-dark(#fff, #262421);
-  --text: light-dark(#3d3d3d, #cfcfcf);
-  --dim: light-dark(#6b6b6b, #999);
-  --line: light-dark(#d5d2cd, #3d3a36);
-  --accent: light-dark(#1b6fb5, #56a5e8);
-}
+/* The colors (--bg, --accent...) and the squares come from /theme.css: support/theme.py. */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Noto Sans", system-ui, sans-serif; }
@@ -15,9 +7,12 @@ main { display: flex; gap: 20px; justify-content: center; padding: 16px; height:
 .right { flex: 0 1 420px; min-width: 300px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .frame { position: relative; }
 #board { width: 100%; aspect-ratio: 1; }
-/* Chessground's own row of letters sticks out 24 px, which makes a narrow page scroll sideways. */
-#board coords.files { left: 0; text-align: right; }
-#board coords.files coord { padding-right: 3px; }
+/* The coordinates where Lichess has them, which is also what Chessground's colors for them expect. */
+#board coords { font-family: inherit; font-size: clamp(8px, 1.8vmin, 12px); font-weight: 700; line-height: 1.4; opacity: 1; }
+#board coords.ranks { left: auto; right: 0; top: 1px; width: .9em; }
+#board coords.ranks coord { transform: none; }
+#board coords.files { left: 0; bottom: 0; height: 1.4em; text-align: left; text-transform: none; }
+#board coords.files coord { padding-left: 4px; }
 
 button, #lichess {
   font: inherit; color: var(--text); background: var(--box); border: 1px solid var(--line);
@@ -34,15 +29,15 @@ header p { margin: 0; color: var(--dim); font-size: 13px; }
 #note { border-left: 4px solid var(--sign); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; flex: none; }
 #heading { font-weight: 700; color: color-mix(in srgb, var(--sign) 75%, var(--text)); }
 #return { flex: none; }
-#confirm { flex: none; padding: 9px; font-weight: 700; background: var(--accent); border-color: var(--accent); color: light-dark(#fff, #161512); }
-#confirm:hover { color: light-dark(#fff, #161512); filter: brightness(1.12); }
+#confirm { flex: none; padding: 9px; font-weight: 700; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#confirm:hover { color: var(--on-accent); filter: brightness(1.12); }
 #moves { flex: 1 1 0; min-height: 90px; overflow-y: auto; }
 #moves .move {
   display: inline-block; padding: 0 4px; border: 0; border-radius: 3px; background: none; font-weight: 600;
 }
 #moves .side { margin: 2px 0 2px 10px; padding-left: 8px; border-left: 2px solid var(--line); font-size: 14px; }
 #moves .side .move { font-weight: 400; }
-#moves .now { background: var(--accent); color: light-dark(#fff, #161512) !important; }
+#moves .now { background: color-mix(in srgb, var(--accent) 85%, var(--box)); color: var(--on-accent) !important; }
 #moves .noted::after { content: "•"; color: var(--accent); }
 #moves .now.noted::after { color: inherit; }
 #moves .number { color: var(--dim); }

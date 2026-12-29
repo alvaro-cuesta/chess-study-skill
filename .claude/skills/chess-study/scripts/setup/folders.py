@@ -26,7 +26,7 @@ isn't the one in the settings. Ask the user which one is theirs, and it's rememb
 - the one here, from now on: --save --data data (the other one is ignored from then on)
 - the one in the settings: --ignore
 - both: settle first which one stays, as above. Then copy into it what it lacks: whole folders of
-  games/ and players/, and the notes in knowledge/ by hand, because each side may have its own.
+  games/, players/ and theme/, and the notes in knowledge/ by hand, because each side may have its own.
   After that, lessons.py recount, and player_games.py sync for what the histories lack. Don't delete
   the other one without asking.
 

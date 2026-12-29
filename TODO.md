@@ -1,7 +1,6 @@
 # TODO and ideas
 
 - Suggest in `COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
-- Render themes: let the player customize the colors etc. of the diagrams, and maybe of the live board
 
 ## Pending tests
 

@@ -39,6 +39,7 @@ Make one short proposal, in terms of their chess rather than of programs: what y
   - opening questions that go deep: correspondence games;
   - Chess960 or another variant: Lichess's games of that one;
   - a player they admire: that one's games. They are tiny, so there is nothing to settle.
+- **How the boards look:** as on Lichess, unless they want something else. Ask it with the rest, as the small thing it is: a few words or a screenshot of the board they are used to is enough, and so is "leave it". How to do it is in `THEMING.md`.
 - **Access to Lichess with their account:** what players at their level play in an opening, and faster downloads of their games. Propose logging in, unless they'd rather give you a token of their own. Ask about private studies only if they use them.
 - **When to start:** with everything ready first, large downloads included, while they do something else, or as soon as the least is there, with the rest downloading in the background while you go over a game or talk.
 - **Measuring the engines on this computer:** optional, and it takes some minutes in which the computer should do nothing else. With it they get more done in the same time; without it they work fine. If they are going to leave you to it, that's the best moment for it.

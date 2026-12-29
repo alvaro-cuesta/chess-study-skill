@@ -441,8 +441,9 @@ class Served(BoardTest):
         for path in live_board.FILES:
             with self.subTest(path):
                 self.assertEqual(self.request(path)[0], 200)
+        self.assertIn(b"#b58863 0 25%, #f0d9b5 0 50%", self.request("/theme.css")[1])  # no theme: Lichess's
         page = self.request("/")[1].decode()
-        for name in ("/icon.svg", "/board.js", "/board.css", *(f"/chessground.{n}.css" for n in ("base", "brown", "cburnett"))):
+        for name in ("/theme.css", "/icon.svg", "/board.js", "/board.css", *(f"/chessground.{n}.css" for n in ("base", "brown", "cburnett"))):
             self.assertIn(f'"{name}"', page)
         self.assertEqual(self.request("/../SKILL.md")[0], 404)
 
@@ -465,6 +466,16 @@ class Served(BoardTest):
             self.request("/user/play", {"moves": "e2e4"})
             second = json.loads(r.readline()[6:])
         self.assertEqual((first["moves"], second["moves"][0]["san"]), ([], "e4"))
+
+    def test_close_waits_until_the_server_has_gone(self):
+        """An `open` right after it failed, because both wrote the state at once."""
+        live_board.write_state({"port": 1, "key": "k", "pid": 1})
+        gone = threading.Timer(0.3, live_board.write_state, [{"port": 1, "key": "k", "pid": None}])
+        gone.start()
+        with mock.patch("live_board.call", return_value={"file": ""}):
+            self.cli("close")
+        self.assertIsNone(live_board.read_state()["pid"])
+        gone.join()
 
     def test_the_commands(self):
         out = self.cli("open", self.game, "--at", "1w")

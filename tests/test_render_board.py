@@ -130,12 +130,12 @@ class Signs(unittest.TestCase):
                 svg = self.svg({"fen": chess.STARTING_FEN, "line": move, "sign": "!!"},
                                orientation=white, coords=coords)
                 size = float(re.search(r'viewBox="0 0 ([\d.]+)', svg).group(1))
-                x, y = map(float, re.search(r'translate\(([\d.-]+) ([\d.-]+)\) scale', svg).groups())
+                x, y = map(float, re.search(r'<g transform="translate\(([\d.-]+) ([\d.-]+)\) scale', svg).groups())
                 self.assertTrue(0 <= x <= size - 18 and 0 <= y <= size - 18, (x, y))
 
     def test_several_go_side_by_side(self):
         svg = self.svg({"at": "end", "sign": ["zugzwang", "?"], "icons": ["e2:trapped", "f7:undefended"]})
-        found = [tuple(map(float, m)) for m in re.findall(r"translate\(([\d.]+) ([\d.]+)\) scale", svg)]
+        found = [tuple(map(float, m)) for m in re.findall(r'<g transform="translate\(([\d.]+) ([\d.]+)\) scale', svg)]
         self.assertEqual(len(found), 4)
         self.assertEqual({y for _, y in found[:3]}, {found[0][1]})
         self.assertEqual([round(a[0] - b[0], 2) for a, b in zip(found, found[1:3])], [12.6, 12.6])
@@ -270,7 +270,7 @@ class AroundTheBoard(TempDirTest):
     def white_share(self, orientation=True, **item):
         svg = render_board.board_svg(self.diagram(**item), orientation, None, False)
         height = float(re.search(r'viewBox="0 0 [\d.]+ ([\d.]+)', svg).group(1))
-        y, white = map(float, re.search(r'y="([\d.]+)" width="20" height="([\d.]+)" fill="#f0f0f0"', svg).groups())
+        y, white = map(float, re.search(r'y="([\d.]+)" width="20" height="([\d.]+)" fill="#c0c0c0"', svg).groups())
         self.assertEqual(y, height - white if orientation else 0)  # White's part is on White's side
         return white / height
 

@@ -72,6 +72,7 @@ Notes:
 - A diagram's title is the heading above it. With a sign of yours, it takes the
   sign's color. Titles written with live_board.py are used when you give none.
 - Orientation follows the game's meta.json by default.
+- The colors, the pieces and so on are the user's, if they have a theme (THEMING.md).
 - To look at a position yourself, render a .png and Read it: easier to check than ASCII. To
   show the user positions, prefer an .html sheet, and tell them the file path.
 - Only write notes you have checked. Verify tactics with python-chess (attackers, legal
@@ -96,6 +97,7 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from chesskit import ChessError, find_node, load_game, play_line, win_percent  # noqa: E402
 from links import analysis_link, game_link, game_meta  # noqa: E402
+import theme  # noqa: E402
 
 import chess  # noqa: E402
 import chess.engine  # noqa: E402
@@ -106,19 +108,15 @@ Arrow = chess.pgn.Arrow
 
 ARROW_COLORS = {"green", "red", "blue", "yellow"}
 
-# Lichess-like board.
+# Lichess's. The other colors are in theme.py, which both boards use.
 BOARD_COLORS = {
-    "square light": "#f0d9b5",
-    "square dark": "#b58863",
-    "square light lastmove": "#cdd26a",
-    "square dark lastmove": "#aaa23a",
-    "margin": "#262421",
-    "coord": "#bababa",
     "arrow green": "#15781b99",
     "arrow red": "#88202099",
     "arrow yellow": "#e68f0099",
     "arrow blue": "#00308899",
 }
+PIECES = dict(chess.svg.PIECES)
+LOOK = theme.Theme()  # main() puts the user's here
 
 
 # The signs that Lichess shows for a move, by the name you type, with their numbers in PGN (NAGs):
@@ -468,44 +466,48 @@ def glyphs(board: chess.Board, move: chess.Move | None, signs: list, icons: list
     return out
 
 
-def glyphs_svg(d: Diagram, orientation: bool, margin: float) -> str:
+def glyphs_svg(d: Diagram, orientation: bool) -> str:
     side = chess.svg.SQUARE_SIZE
     out = []
     for square, name, place in glyphs(d.board, d.lastmove, d.signs, d.icons, d.ending):
         file, rank = chess.square_file(square), chess.square_rank(square)
-        x = margin + side * (file if orientation else 7 - file)
-        y = margin + side * (7 - rank if orientation else rank)
-        x = min(x + 0.71 * side, margin + 7.6 * side) - 0.28 * side * place  # inside the board at its edges
-        y = max(y - 0.12 * side, margin)
+        x = side * (file if orientation else 7 - file)
+        y = side * (7 - rank if orientation else rank)
+        x = min(x + 0.71 * side, 7.6 * side) - 0.28 * side * place  # inside the board at its edges
+        y = max(y - 0.12 * side, 0)
         color, drawing = glyph(name)
-        out.append(f'<g transform="translate({max(x, margin):g} {y:g}) scale({0.004 * side:g})">'
+        out.append(f'<g transform="translate({max(x, 0):g} {y:g}) scale({0.004 * side:g})">'
                    f'<circle cx="50" cy="50" r="50" fill="{color}"/>{drawing}</g>')
     return "".join(out)
 
 
-BACK, INK, DIM, BOX = "#262421", "#dadada", "#999", "#3a3733"  # as Lichess's dark theme
 ROW, BAR, LIST = 26, 20, 132  # heights and widths around a board of 360
 
 
-def text_svg(x: float, y: float, text: str, size: float, color: str = INK, extra: str = "") -> str:
-    return (f'<text x="{x:g}" y="{y:g}" font-family="Noto Sans, Segoe UI, Arial, sans-serif" font-size="{size:g}" '
-            f'fill="{color}" {extra}>{text}</text>')
+def ink(name: str) -> str:
+    return LOOK.picture()[name]
+
+
+def text_svg(x: float, y: float, text: str, size: float, color: str = "", extra: str = "") -> str:
+    font = LOOK.keys.get("font", "Noto Sans, Segoe UI, Arial, sans-serif").replace('"', "'")
+    return (f'<text x="{x:g}" y="{y:g}" font-family="{font}" font-size="{size:g}" '
+            f'fill="{color or ink("text")}" {extra}>{text}</text>')
 
 
 def player_svg(d: Diagram, color: bool, y: float, width: float) -> str:
     title, name, rating = d.players[color]
     e = html.escape
-    out = [f'<circle cx="11" cy="{y + ROW / 2:g}" r="4" fill="{"#fff" if color else "#000"}" stroke="{DIM}"/>',
+    out = [f'<circle cx="11" cy="{y + ROW / 2:g}" r="4" fill="{"#fff" if color else "#000"}" stroke="{ink("dim")}"/>',
            text_svg(21, y + 17, (f'<tspan fill="#bf811d" font-weight="bold">{e(title)} </tspan>' if title else "")
                     + e(name if len(name) <= 20 else name[:19] + "…")
-                    + (f'<tspan fill="{DIM}"> {e(rating)}</tspan>' if rating else ""), 12)]
+                    + (f'<tspan fill="{ink("dim")}"> {e(rating)}</tspan>' if rating else ""), 12)]
     right = width - 4
     if d.clocks.get(color):
         w = 7.2 * len(d.clocks[color]) + 12
         turn = d.board.turn == color
         out.append(f'<rect x="{right - w:g}" y="{y + 4:g}" width="{w:g}" height="{ROW - 8}" rx="3" '
-                   f'fill="{"#384722" if turn else BOX}"/>')
-        out.append(text_svg(right - w / 2, y + 17, d.clocks[color], 12, INK if turn else DIM,
+                   f'fill="{ink("running" if turn else "panel")}"/>')
+        out.append(text_svg(right - w / 2, y + 17, d.clocks[color], 12, ink("text" if turn else "dim"),
                             'text-anchor="middle" font-weight="bold"'))
         right -= w + 6
     # The pieces that this side has more of, as on Lichess, and how far ahead it is.
@@ -513,7 +515,7 @@ def player_svg(d: Diagram, color: bool, y: float, width: float) -> str:
     more = {k: len(d.board.pieces(k, color)) - len(d.board.pieces(k, not color)) for k in values}
     ahead = sum(values[k] * n for k, n in more.items())
     if ahead > 0:
-        out.append(text_svg(right, y + 17, f"+{ahead}", 10, DIM, 'text-anchor="end"'))
+        out.append(text_svg(right, y + 17, f"+{ahead}", 10, ink("dim"), 'text-anchor="end"'))
         right -= 7 * len(str(ahead)) + 8
     pieces = [k for k in values for _ in range(more[k])]
     step = min(10, 90 / max(len(pieces), 1))
@@ -535,11 +537,11 @@ def eval_svg(d: Diagram, orientation: bool, x: float, y: float, height: float) -
     white = share * height
     top = y + height - white if orientation else y
     low = (share >= 0.5) == orientation  # the number goes at the end of the side that is better
-    return (f'<rect x="{x:g}" y="{y:g}" width="{BAR}" height="{height:g}" fill="#403d39"/>'
-            f'<rect x="{x:g}" y="{top:g}" width="{BAR}" height="{white:g}" fill="#f0f0f0"/>'
+    return (f'<rect x="{x:g}" y="{y:g}" width="{BAR}" height="{height:g}" fill="#444444"/>'
+            f'<rect x="{x:g}" y="{top:g}" width="{BAR}" height="{white:g}" fill="#c0c0c0"/>'
             f'<rect x="{x:g}" y="{y + height / 2 - 0.5:g}" width="{BAR}" height="1" fill="#d85000"/>'
             + text_svg(x + BAR / 2, y + height - 5 if low else y + 11, text, 8.5,
-                       "#262421" if share >= 0.5 else "#f0f0f0", 'text-anchor="middle" font-weight="bold"'))
+                       "#11100e" if share >= 0.5 else "#f0f0f0", 'text-anchor="middle" font-weight="bold"'))
 
 
 def moves_svg(d: Diagram, x: float, y: float, height: float) -> str:
@@ -554,41 +556,43 @@ def moves_svg(d: Diagram, x: float, y: float, height: float) -> str:
         rows[-1].append(move)
     line = 18
     fit = int((height - 8) // line)
-    out = [f'<rect x="{x:g}" y="{y:g}" width="{LIST}" height="{height:g}" rx="3" fill="#302e2c"/>']
+    out = [f'<rect x="{x:g}" y="{y:g}" width="{LIST}" height="{height:g}" rx="3" fill="{ink("panel")}"/>']
     for i, row in enumerate(rows[-fit:]):
         base = y + 17 + line * i
-        out.append(text_svg(x + 22, base, str(row[0][0]), 10, "#777", 'text-anchor="end"'))
+        out.append(text_svg(x + 22, base, str(row[0][0]), 10, ink("dim"), 'text-anchor="end"'))
         for move in row:
             _, color, san, signs, played = move
             left = x + (28 if color else 80)
             if move is moves[-1]:
-                out.append(f'<rect x="{left - 3:g}" y="{base - 13:g}" width="52" height="{line}" rx="2" fill="#2c4d6e"/>')
+                out.append(f'<rect x="{left - 3:g}" y="{base - 13:g}" width="52" height="{line}" rx="2" fill="{ink("now")}"/>')
             text = html.escape(san + signs)
             style = "" if played else 'font-style="italic"'
             if len(san + signs) > 7:
                 style += ' textLength="47" lengthAdjust="spacingAndGlyphs"'
-            out.append(text_svg(left, base, text, 11.5, INK if played else "#9cc3ee", style))
+            out.append(text_svg(left, base, text, 11.5,
+                                ink("on-accent" if move is moves[-1] else "text" if played else "accent"), style))
     return "".join(out)
 
 
 def framed(board: str, d: Diagram, orientation: bool, size: int | None) -> str:
     """The board with the players above and below it, and the evaluation and the moves at its right."""
     side = float(re.search(r'viewBox="0 0 ([\d.]+)', board).group(1))
+    squares = 8 * chess.svg.SQUARE_SIZE  # less than `side` if the coordinates are outside
     top = ROW if "players" in d.show else 0
     width, out = side, []
     out.append(board.replace("<svg ", f'<svg x="0" y="{top}" width="{side:g}" height="{side:g}" ', 1))
     if "eval" in d.show:
-        out.append(eval_svg(d, orientation, width + 4, top, side))
+        out.append(eval_svg(d, orientation, width + 4, top, squares))
         width += 4 + BAR
     if "moves" in d.show:
-        out.append(moves_svg(d, width + 6, top, side))
+        out.append(moves_svg(d, width + 6, top, squares))
         width += 6 + LIST
     if "players" in d.show:
         out += [player_svg(d, not orientation, 0, side), player_svg(d, orientation, top + side, side)]
     height = side + 2 * top
     pixels = f'width="{round(width * size / side)}" height="{round(height * size / side)}" ' if size else ""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" '
-            f'viewBox="0 0 {width:g} {height:g}" {pixels}><rect width="{width:g}" height="{height:g}" fill="{BACK}"/>'
+            f'viewBox="0 0 {width:g} {height:g}" {pixels}><rect width="{width:g}" height="{height:g}" fill="{ink("background")}"/>'
             f'{"".join(out)}</svg>')
 
 
@@ -598,9 +602,42 @@ def board_svg(d: Diagram, orientation: bool, size: int | None, coords: bool) -> 
     return plain_svg(d, orientation, size, coords)
 
 
+def on_image(svg: str) -> str:
+    """The theme's image under the squares, which keep only the color of the last move."""
+    side, last = 8 * chess.svg.SQUARE_SIZE, LOOK.get("last-move")
+    svg = re.sub(r'(class="square (?:light|dark)( lastmove)? \w\w" stroke="none") fill="[^"]*"',
+                 lambda m: f'{m[1]} fill="{last[:7]}" fill-opacity="{theme.alpha(last) if m[2] else 0:.3g}"', svg)
+    first = svg.index("<rect", svg.index("</defs>") if "</defs>" in svg else 0)
+    return (f'{svg[:first]}<image width="{side}" height="{side}" preserveAspectRatio="none" '
+            f'href="{theme.data_url(LOOK.board)}"/>{svg[first:]}')
+
+
+MARGIN = 11  # for the coordinates outside the board, at its right and below it
+
+
+def coordinates_svg(orientation: bool, outside: bool) -> str:
+    """Where Lichess has them: the ranks at the right, the files at the left of their squares."""
+    side, out = chess.svg.SQUARE_SIZE, []
+    for i in range(8):
+        n = i if orientation else 7 - i
+        if outside:
+            for name, x, y in ((chess.RANK_NAMES[n], 8 * side + 0.6, (7 - i) * side + 11.5),
+                               (chess.FILE_NAMES[n], i * side + 10.9, 8 * side + 1)):
+                out.append(f'<g class="coordinate outside" transform="translate({x:g} {y:g}) scale(.5)" fill="{ink("dim")}" '
+                           f'stroke="{ink("dim")}">{chess.svg.COORDS[name]}</g>')
+            continue
+        for name, x, y, light in ((chess.RANK_NAMES[n], 7 * side + 36.5, (7 - i) * side - 4.5, i % 2 == 0),
+                                  (chess.FILE_NAMES[n], i * side - 7.5, 7 * side + 34, i % 2 == 1)):
+            color = LOOK.label(light)
+            out.append(f'<g class="coordinate" transform="translate({x:g} {y:g}) scale(.5)" fill="{color}" '
+                       f'stroke="{color}">{chess.svg.COORDS[name]}</g>')
+    return "".join(out)
+
+
 def plain_svg(d: Diagram, orientation: bool, size: int | None, coords: bool) -> str:
     board = d.board
     check = board.king(board.turn) if board.is_check() else None
+    chess.svg.PIECES.update(PIECES | LOOK.svg_pieces())
     svg = str(chess.svg.board(
         board,
         orientation=orientation,
@@ -608,12 +645,17 @@ def plain_svg(d: Diagram, orientation: bool, size: int | None, coords: bool) -> 
         check=check,
         arrows=d.arrows,
         size=size,
-        coordinates="inside" if coords else False,
-        colors=BOARD_COLORS,
+        coordinates=False,
+        colors=BOARD_COLORS | LOOK.svg_colors(),
     ))
-    # The margin depends on the coordinates.
-    margin = (float(re.search(r'viewBox="0 0 ([\d.]+)', svg).group(1)) - 8 * chess.svg.SQUARE_SIZE) / 2
-    return svg.removesuffix("</svg>") + glyphs_svg(d, orientation, margin) + "</svg>"
+    if LOOK.board:
+        svg = on_image(svg)
+    outside = coords and LOOK.coordinates == "outside"
+    if outside:
+        side = 8 * chess.svg.SQUARE_SIZE + MARGIN
+        svg = re.sub(r'viewBox="[^"]*"([^>]*>)', f'viewBox="0 0 {side} {side}"\\1<rect class="margin" width="{side}" height="{side}" '
+                     f'fill="{ink("background")}"/>', svg, count=1)
+    return svg.removesuffix("</svg>") + (coordinates_svg(orientation, outside) if coords else "") + glyphs_svg(d, orientation) + "</svg>"
 
 
 # --------------------------------------------------------------------------- output
@@ -687,37 +729,35 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <style>
-  :root {{ --bg:#f6f5f3; --card:#fff; --ink:#1d1d1b; --muted:#6b6862; --line:#e4e1dc; --accent:#7a5a2f; }}
-  @media (prefers-color-scheme: dark) {{
-    :root {{ --bg:#161512; --card:#22201d; --ink:#e8e6e3; --muted:#9a968f; --line:#38352f; --accent:#d4a35a; }}
-  }}
   * {{ box-sizing:border-box; }}
-  body {{ margin:0; background:var(--bg); color:var(--ink);
-         font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }}
+  body {{ margin:0; background:var(--bg); color:var(--text);
+         font:15px/1.5 "Noto Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }}
   main {{ max-width:1200px; margin:0 auto; padding:32px 24px 64px; }}
   h1 {{ font-size:24px; margin:0 0 4px; }}
   .players {{ margin:0; font-weight:600; }}
-  .meta {{ margin:0 0 8px; color:var(--muted); font-size:13px; }}
+  .meta {{ margin:0 0 8px; color:var(--dim); font-size:13px; }}
   .intro {{ max-width:70ch; margin:12px 0 0; }}
   .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:20px; margin-top:24px; }}
-  .card {{ background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px;
+  .card {{ background:var(--box); border:1px solid var(--line); border-radius:10px; padding:14px;
           display:flex; flex-direction:column; gap:8px; }}
   .card h2 {{ font-size:15px; margin:0; }}
-  .card h2.sign {{ color:color-mix(in srgb, var(--sign) 70%, var(--ink)); }}
-  .card .move {{ color:var(--muted); font-size:13px; font-weight:500; }}
+  .card h2.sign {{ color:color-mix(in srgb, var(--sign) 70%, var(--text)); }}
+  .card .move {{ color:var(--dim); font-size:13px; font-weight:500; }}
   .board svg {{ width:100%; height:auto; display:block; border-radius:4px; }}
-  .stats {{ display:flex; gap:12px; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }}
-  .stats b {{ color:var(--ink); font-weight:600; }}
+  .board .margin {{ fill:none; }}
+  .board .outside {{ fill:var(--dim); stroke:var(--dim); }}
+  .stats {{ display:flex; gap:12px; font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums; }}
+  .stats b {{ color:var(--text); font-weight:600; }}
   .note {{ margin:0; }}
-  .comment {{ margin:0; color:var(--muted); font-style:italic; font-size:14px; }}
+  .comment {{ margin:0; color:var(--dim); font-style:italic; font-size:14px; }}
   .fen {{ display:flex; gap:8px; align-items:center; margin-top:auto; padding-top:6px;
          border-top:1px solid var(--line); font-size:12px; }}
-  .fen code {{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); }}
+  .fen code {{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dim); }}
   .fen a, .meta a {{ color:var(--accent); text-decoration:none; white-space:nowrap; }}
   .fen a:hover, .meta a:hover {{ text-decoration:underline; }}
-  button {{ font:inherit; font-size:12px; border:1px solid var(--line); background:transparent; color:var(--ink);
+  button {{ font:inherit; font-size:12px; border:1px solid var(--line); background:transparent; color:var(--text);
            border-radius:5px; padding:1px 7px; cursor:pointer; }}
-</style></head>
+</style>{theme}</head>
 <body><main>
 <h1>{title}</h1>
 {summary}
@@ -775,7 +815,7 @@ def write_html(diagrams: list[Diagram], out: Path, *, title: str, intro: str,
         if game is not None:
             title = f"{game.headers.get('White', '?')} vs {game.headers.get('Black', '?')}"
     page = HTML_TEMPLATE.format(
-        title=html.escape(title),
+        title=html.escape(title), theme=f"\n<style>\n{LOOK.page_css()}\n{LOOK.style}</style>",
         summary=game_summary(game),
         intro=f'<p class="intro">{html.escape(intro)}</p>' if intro else "",
         cards="\n".join(card_html(d, orientation, coords) for d in diagrams),
@@ -810,11 +850,14 @@ def main(argv: list[str] | None = None) -> int:
                     help="board orientation; 'auto' = side to move in the first diagram")
     ap.add_argument("--no-lastmove", action="store_true", help="don't highlight the last move")
     ap.add_argument("--no-coords", action="store_true", help="hide coordinates")
+    ap.add_argument("--theme", metavar="FOLDER", help="try this theme instead of the user's; 'none' for no theme")
     ap.add_argument("--size", type=int, default=480, help="pixel size for SVG/PNG (default 480)")
     ap.add_argument("-o", "--out", required=True, help="output file: .svg, .png or .html")
     opts = ap.parse_args(argv)
 
+    global LOOK
     try:
+        LOOK = theme.current() if not opts.theme else theme.Theme(None if opts.theme == "none" else Path(opts.theme))
         spec: dict = {}
         base = Path.cwd()
         if opts.spec:
@@ -853,7 +896,7 @@ def main(argv: list[str] | None = None) -> int:
             orientation = diagrams[0].board.turn
         else:
             orientation = chess.WHITE if orient_name == "white" else chess.BLACK
-        coords = not opts.no_coords
+        coords = LOOK.coordinates and not opts.no_coords
         for d in diagrams:
             if d.ply is not None:
                 d.game_url = game_link(game, d.ply, orientation, meta.get("url")) or ""

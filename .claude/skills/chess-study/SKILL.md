@@ -19,6 +19,7 @@ This file is for every session. These are for particular ones: when one applies,
 
 - **`SETUP.md`**, setting up: when the user wants to set up, install or change something. It isn't needed to start ("What this person needs now").
 - **`COACH.md`**, coaching: when the user wants to learn rather than just see (review a game of theirs, "what did I do wrong", "why is this move bad", patterns across their games, opening or opponent prep). It covers working out whose moves to focus on (or asking), choosing between full explanations and pointers to explore (or asking), pitching explanations to the user's level, picking and explaining key moments, links for every move discussed, naming themes and the Lichess puzzles that train them, and recording lessons and how often they're missed.
+- **`THEMING.md`**, the look of the diagrams and the live board: when the user wants other colors, pieces, a font, or a board like one in a screenshot.
 
 ## Where the files are
 

@@ -163,6 +163,7 @@ You can choose others, on another drive for example: ask the agent. If you alrea
 | `games/` | One folder per game: the PGN, engine analysis, diagrams and review |
 | `knowledge/` | What the agent has learned about you: your accounts, lessons, strengths and preferences |
 | `players/` | Profiles and game histories, yours and other players' |
+| `theme/` | The colors and pieces of your boards, if you asked for others |
 
 | The downloads | What's in it |
 |---|---|
