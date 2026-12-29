@@ -103,6 +103,15 @@ class Folders(TempDirTest):
                     shutil.rmtree(folder)
                 self.settings.unlink()
 
+    def test_a_new_folder_does_not_pass_for_one_with_chess(self):
+        self.tool("setup/folders.py", "--save", "--data", self.home / "d", "--cache", self.home / "c")
+        said = self.tool("setup/folders.py")[1]
+        self.assertIn("nothing saved in it yet", said)
+        self.assertNotIn("has chess data", said)
+        (self.home / "d/knowledge").mkdir()
+        (self.home / "d/knowledge/lessons.md").write_text("# Lessons")
+        self.assertIn("has chess data", self.tool("setup/folders.py")[1])
+
     def test_the_folder_left_behind_is_not_asked_about(self):
         self.chess("data")
         self.save("--data", self.dir / "new", "--cache", self.dir / "big")

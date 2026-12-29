@@ -137,7 +137,9 @@ def ignored(path: Path) -> bool:
 def about(path: Path) -> str:
     said = [] if os.path.isdir(path) else ["doesn't exist yet"]
     if paths.has_chess(path):
-        said.append("has chess data")
+        # The mark alone means that it was settled, not that there is anything about the user in it.
+        said.append("has chess data" if any(p.name != paths.MARK and p.is_file() for p in path.rglob("*"))
+                    else "nothing saved in it yet")
     if not can_write(path):
         said.append("can't write there")
     if (repo := repository(path)) and repo == path:
