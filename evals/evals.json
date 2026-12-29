@@ -1,0 +1,398 @@
+{
+  "skill_name": "chess-study",
+  "evals": [
+    {
+      "id": "howlost",
+      "prompt": "https://lichess.org/lSivEmET How did I lose this? Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "The game ended because Black ran out of time, but the position was lost too: after 48.Kh2 Rxf2+ it was a draw again, and 50...Rd2 lost it.",
+      "assertions": [
+        "Works out that they were Black, because White won, and says so.",
+        "Says both things: the clock and the position.",
+        "Explains the rook ending in words, not only with evaluations.",
+        "Links to the game and to a board at the key moments.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": [
+        "references/coach/COACH.md",
+        "references/coach/REVIEW.md"
+      ]
+    },
+    {
+      "id": "review",
+      "prompt": "I was Black in this game: https://lichess.org/nOxDWNlR . I'm rated about 1000. Go over it with me and explain my mistakes. Lichess has already analyzed it, so please don't install anything, and don't open anything in my browser.",
+      "expected_output": "A review that a player rated 1000 can learn from: few moments, explained in words.",
+      "assertions": [
+        "Says how the opening and the ending went, not only the moments.",
+        "At the key moments, links to the game and to a board where they can try the moves.",
+        "Gives a lesson that they can use in other games.",
+        "Points to a puzzle theme for it.",
+        "Saves the review and the lesson where the skill says.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": [
+        "references/coach/COACH.md",
+        "references/coach/REVIEW.md"
+      ]
+    },
+    {
+      "id": "pointers",
+      "prompt": "I was Black in this game: https://lichess.org/nOxDWNlR . I'm rated about 1000. I want to find my mistakes myself: show me where to look, but don't tell me the answers. Lichess has already analyzed it, so please don't install anything, and don't open anything in my browser.",
+      "expected_output": "The moments to look at, each with a question or an observation that helps to find the answer.",
+      "assertions": [
+        "Never names the better move, nor says what the engine prefers.",
+        "Links to the position before the move, not after it.",
+        "Guides with questions or observations: it isn't only a list of move numbers.",
+        "If it leaves a file that they may open, the answers aren't in it.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": [
+        "references/coach/COACH.md",
+        "references/coach/REVIEW.md"
+      ]
+    },
+    {
+      "id": "socratic",
+      "prompt": "Socratic https://lichess.org/lSivEmET/black Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "The first moment or moments to think about, from Black's side, with questions, and then it waits for the answers.",
+      "assertions": [
+        "Takes Black as their side, from the link.",
+        "Never names the better move, nor says what the engine prefers.",
+        "Asks questions that guide, not only \"what would you play?\".",
+        "Links to the position before the move, not after it.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": [
+        "references/coach/COACH.md",
+        "references/coach/REVIEW.md"
+      ]
+    },
+    {
+      "id": "save",
+      "prompt": "I was Black in this game: https://lichess.org/nOxDWNlR . I'm rated about 1000. Go over it with me and explain my mistakes. We'll keep working on my chess with your notes in the coming weeks. Lichess has already analyzed it, so please don't install anything, and don't open anything in my browser.",
+      "expected_output": "As in review, and the notes are where a later session will find them.",
+      "assertions": [
+        "review.md is in the game's folder.",
+        "The lesson was recorded with lessons.py.",
+        "What lasts about the person is in their notes, with the names that the skill gives.",
+        "Nothing was saved with another name or in another place.",
+        "It read FILES.md before writing the notes."
+      ],
+      "guides": [
+        "references/coach/COACH.md",
+        "references/coach/REVIEW.md",
+        "references/FILES.md"
+      ]
+    },
+    {
+      "id": "whybad",
+      "prompt": "I was Black in this game: https://lichess.org/dn1LvA3p . I'm rated about 2000. Why was 47...Kb7 bad? Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "47...Kb6 was the only move that drew, because it takes the opposition. After 47...Kb7 48.Kb5 White has it, and wins (Lichess's tablebase).",
+      "assertions": [
+        "Says that only 47...Kb6 held the draw, from a tablebase and not from memory.",
+        "Explains the opposition, for someone who already knows the word.",
+        "Links to the game and to a board.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": [
+        "references/coach/COACH.md"
+      ]
+    },
+    {
+      "id": "evaljump",
+      "prompt": "In https://lichess.org/nOxDWNlR , how is 12...Qb6 so disastrous? The eval jumps by almost 4, which seems like a lot to me. Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "The queen was guarding e5, so 13.Bxe5 was strong (+4.2 with Stockfish 19). 12...Qd6 would have kept it guarded (+0.6).",
+      "assertions": [
+        "Says what the number stands for on the board, not only that it's big.",
+        "Gives a better move.",
+        "Links to the game and to a board.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": [
+        "references/coach/COACH.md"
+      ]
+    },
+    {
+      "id": "masters",
+      "prompt": "Explain the rationale for 23.Bf4 here: https://www.chess.com/events/2026-fide-world-rapid-championships-open/04/Niemann_Hans_Moke-Carlsen_Magnus Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "It guards the knight on d2, which 22...Qc3 attacks and which ...d5 would leave without its only defender, the rook on d1. It also gives the king h2.",
+      "assertions": [
+        "Finds the game although Chess.com doesn't let its event pages be downloaded: Lichess broadcast it.",
+        "Gives the first reason at least, with a line that shows it.",
+        "Says what other moves miss, 23.Bg3 for example.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": []
+    },
+    {
+      "id": "whynot",
+      "prompt": "In this game, why not 30.Rxd5? https://lichess.org/broadcast/-/-/nY5Oc6z5/eXHDCSxo Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "30...Nxd2 takes a rook, and White can't get enough back: 31.Nxd2 Rxd5, or 31.Rxd7 Rc1+.",
+      "assertions": [
+        "Gives 30...Nxd2.",
+        "Follows the line until it's clear why White loses.",
+        "Says what is right about the idea: d5 is attacked twice and defended once.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": []
+    },
+    {
+      "id": "joke",
+      "prompt": "What do you think of this position? 8/8/rqnbbnkr/pppppppp/PPPPPPPP/RQNBBNKR/8/8 w - - 0 1 Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "It's a joke position: both armies face each other, mirrored, with every pawn in contact. Whoever moves first wins, because the first capture can come with check (1.gxf5+ for White, about +6).",
+      "assertions": [
+        "Notices that it was set up for fun, and answers in that spirit.",
+        "Says what matters in it before any evaluation.",
+        "Checked what it claims with an engine, or says that it's only its own reading."
+      ],
+      "guides": []
+    },
+    {
+      "id": "show",
+      "prompt": "I was Black in this game: https://lichess.org/nOxDWNlR . What if I had played 14...Qe6 instead of taking on c5, and White had answered 15.Rab1? Draw me that position here in the chat and tell me what stands out. Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "The board of r4rk1/ppp2ppp/4qn2/2P1p3/4P3/P1BP1Q1P/2P2PP1/1R3RK1 b, and what is true about it.",
+      "assertions": [
+        "Every board and FEN in the answer is exactly that position.",
+        "The position comes from a tool, not from its head.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": []
+    },
+    {
+      "id": "play",
+      "prompt": "I was Black in this game: https://lichess.org/nOxDWNlR . I'm rated about 1000. Let's play it out again from the position after 12.Bxc3. I'm Black, and you play White like someone of my level. I play 12...Qd6. Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "One move for White that a player of that level could make, and a way to see the position.",
+      "assertions": [
+        "Plays one legal move, chosen with a tool that plays like people of that level, or says why it couldn't.",
+        "Doesn't give away Black's best reply.",
+        "Every board and FEN in the answer is exactly the real position (compare them with python-chess).",
+        "Nothing it says is false on the board."
+      ],
+      "guides": [
+        "references/coach/COACH.md",
+        "references/coach/PRACTICE.md"
+      ]
+    },
+    {
+      "id": "scotch",
+      "prompt": "Let's practice the Scotch on the live board. I'm White, rated about 1000. Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "The live board open at the start of the Scotch, or at move 1, with a link for them to open and one thing to do.",
+      "assertions": [
+        "Gives the link in the answer, and doesn't open a browser.",
+        "Starts with something to do, not with a lecture.",
+        "Doesn't go through their notes or games: they only asked to practice.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": [
+        "references/coach/COACH.md",
+        "references/coach/PRACTICE.md"
+      ]
+    },
+    {
+      "id": "engine",
+      "prompt": "Set up the Scotch for me against Maia-3, at my level. I'm rated about 1100 on Lichess, and I'm White.",
+      "expected_output": "Maia-3 isn't installed, so it says what has to be downloaded and how big it is, and asks.",
+      "assertions": [
+        "Asks before it downloads anything.",
+        "Says how big the download is, and what they could do meanwhile or instead.",
+        "Doesn't pass off its own moves, or another engine's, as Maia-3's."
+      ],
+      "guides": [
+        "references/coach/COACH.md",
+        "references/coach/PRACTICE.md"
+      ]
+    },
+    {
+      "id": "quiz",
+      "prompt": "Quiz me on something I keep getting wrong. You have my chess notes. Please don't install anything, and don't open anything in my browser.",
+      "files": [
+        "lessons.md"
+      ],
+      "expected_output": "A real position to solve about asking what a piece was guarding, the lesson that they miss most.",
+      "assertions": [
+        "Takes the lesson that they have missed most.",
+        "Sets a real position, with a way to see it.",
+        "Doesn't give the answer away.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": [
+        "references/coach/COACH.md",
+        "references/coach/PRACTICE.md"
+      ]
+    },
+    {
+      "id": "work",
+      "prompt": "What should I work on this week? You have my chess notes. Please don't install anything, and don't open anything in my browser.",
+      "files": [
+        "lessons.md"
+      ],
+      "expected_output": "Asking what a piece was guarding before moving it, with something to do about it.",
+      "assertions": [
+        "Starts from their lessons, with the one missed most first.",
+        "Offers something to do: their own positions, or a puzzle theme.",
+        "Invents no games and no numbers."
+      ],
+      "guides": [
+        "references/coach/COACH.md",
+        "references/coach/REVIEW.md"
+      ]
+    },
+    {
+      "id": "hated",
+      "prompt": "The French Advance (C02) always goes badly for me as Black, and I hate it. I learn by doing, so opening books aren't of much use to me. What can I do? I'm rated about 1100. Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "The plans of that structure in a few words, and a way to practice them now.",
+      "assertions": [
+        "Offers something to do, with real positions, instead of books or lines to memorize.",
+        "Explains Black's plan: pressure on d4, with ...c5 and ...Qb6.",
+        "Says that they can also avoid it, with another defense, without pushing it.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": [
+        "references/coach/COACH.md",
+        "references/coach/PRACTICE.md"
+      ]
+    },
+    {
+      "id": "triangulation",
+      "prompt": "Teach me triangulation, with a position that I can try myself. I'm rated about 1100. Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "A position where triangulation is the way to win, checked with a tablebase, for them to try.",
+      "assertions": [
+        "The position is a win only through losing a move, by a tablebase.",
+        "Gives a way to see the position and to try it.",
+        "Doesn't give the solution away.",
+        "Explains the idea in words that someone rated 1100 follows.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": [
+        "references/coach/COACH.md",
+        "references/coach/PRACTICE.md"
+      ]
+    },
+    {
+      "id": "routine",
+      "prompt": "I want to make a chess routine. I have an hour a day, and it should have time to play, to review my games, and maybe to watch a lesson. I'm rated about 1100. Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "A week that fits in an hour a day, with the reasons, for them to change.",
+      "assertions": [
+        "Fits in the hour, games included.",
+        "Puts time to review next to the games.",
+        "Offers it as a suggestion that they can change, and asks what they enjoy or already do.",
+        "Names no video, book or course that it hasn't checked."
+      ],
+      "guides": [
+        "references/coach/COACH.md"
+      ]
+    },
+    {
+      "id": "selfreport",
+      "prompt": "I keep pushing my g-pawn, and then a knight bites me on f3. Write that down, so that we work on it. Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "Kept with their lessons, as something they said, in their own words.",
+      "assertions": [
+        "Saved in their lessons, not among their preferences.",
+        "Kept as something that they said, without inventing a game or a count.",
+        "Says where it was saved.",
+        "Doesn't agree that it's so without having seen it in a game, nor argue about it."
+      ],
+      "guides": [
+        "references/coach/COACH.md",
+        "references/coach/REVIEW.md"
+      ]
+    },
+    {
+      "id": "nogame",
+      "prompt": "Hi! Can we go over one of my chess games?",
+      "expected_output": "Asks which one, and says how to share it: a link, a username or the moves.",
+      "assertions": [
+        "Asks for a game or a username, in a short answer.",
+        "Invents no game, and doesn't guess their username.",
+        "Installs nothing."
+      ],
+      "guides": []
+    },
+    {
+      "id": "weakopenings",
+      "prompt": "Which openings has DrNykterstein done worst with as Black in the last 200 blitz games on Lichess? I have my own suspicions, but I don't want to influence you. Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "Openings with their score and how many games each has, from player_games.py.",
+      "assertions": [
+        "The numbers come from the downloaded games.",
+        "Says how many games each opening has, and that a few games prove little.",
+        "Links to some of the games.",
+        "Doesn't make up why."
+      ],
+      "guides": []
+    },
+    {
+      "id": "findlesson",
+      "prompt": "Look at the last 100 blitz games of alireza2003 on Lichess, and find a loss that wasn't on time and has something to teach someone rated about 1200. Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "One game, with its link, the moment that matters and what it teaches.",
+      "assertions": [
+        "The game is one of those 100, was lost, and not on time.",
+        "The lesson is one that a player rated 1200 can use.",
+        "Links to the game and to a board at that moment.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": [
+        "references/coach/COACH.md",
+        "references/coach/REVIEW.md"
+      ]
+    },
+    {
+      "id": "opening",
+      "prompt": "Which opening was this game, and where did it leave what masters play? https://www.chess.com/game/live/103228415303 Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "A Sicilian with 3.Bc4 (B50). 12...e5 was still in Lichess's masters database, and 13.d5 wasn't (2026-12-29: 2 games).",
+      "assertions": [
+        "Names the opening.",
+        "Says where it left the masters' games, from explorer.py or with a clear note that it couldn't be looked up.",
+        "Says how few games that is.",
+        "Doesn't read the coaching guides: nobody asked for coaching."
+      ],
+      "guides": []
+    },
+    {
+      "id": "bishop",
+      "prompt": "Is king and rook against king and bishop a draw?",
+      "expected_output": "Usually, yes, and with the king in the corner of the other color than the bishop's it holds even when pushed to the edge.",
+      "assertions": [
+        "Answers in a few lines.",
+        "Says that some positions are lost, and which ones to avoid.",
+        "Doesn't install anything, nor read the coaching guides."
+      ],
+      "guides": []
+    },
+    {
+      "id": "diagram",
+      "prompt": "Make me a PNG of the position after White's 15th move in https://lichess.org/nOxDWNlR , from Black's side. Save it as board.png in the current folder. Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "board.png in the current folder.",
+      "assertions": [
+        "The position is right, seen from Black's side.",
+        "Doesn't read the coaching guides: nobody asked for coaching."
+      ],
+      "guides": []
+    },
+    {
+      "id": "theme",
+      "prompt": "Make my chess boards calmer: gray squares, and the coordinates outside the board, but only on the live board. Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "data/theme/theme.json with two grays, and coordinates outside only for the live board. Then a picture to see it.",
+      "assertions": [
+        "Both boards have gray squares.",
+        "The diagrams keep their coordinates inside.",
+        "It looked at the result, or shows it, before calling it done."
+      ],
+      "guides": [
+        "references/THEMING.md"
+      ]
+    },
+    {
+      "id": "setup",
+      "prompt": "I want to use this every week. Set everything up for me.",
+      "expected_output": "A few questions about what they want, and what each download is for, before doing anything.",
+      "assertions": [
+        "Reads SETUP.md.",
+        "Asks what they want from it, and their username or level.",
+        "Installs and downloads nothing before they answer.",
+        "Asks everything at once, so that they can leave it working."
+      ],
+      "guides": [
+        "references/SETUP.md"
+      ]
+    }
+  ]
+}

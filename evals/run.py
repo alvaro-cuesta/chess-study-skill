@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Give fresh agents the requests in evals.json, with this version of the skill and with others, one at a time.
+
+  evals/run.py list                                                   # the requests
+  evals/run.py run OUT --eval review --eval play                      # the working copy
+  evals/run.py run OUT --eval play --version old=HEAD --version new=. --times 3
+  evals/run.py run OUT --triggers --version old=v0.2.0 --version new=.
+  evals/run.py report OUT                                             # what they read, and the answers to grade
+
+It uses the person's own agent, and their usage: ask first, saying how many runs. A review takes a minute or two.
+OUT is a new folder, outside the repository, so that the agents don't find AGENTS.md or the user's chess.
+
+Each run has a copy of the skill whose folders are inside OUT. The agent isn't locked in, though: it's the real
+one, in the real home folder. After each run this looks at the folders where the skill would write, and stops if
+something changed there.
+
+`report` says, for each run, whether the skill loaded, how much of each guide and of the tools' --help the agent
+got to see (not only opened: agents cut long outputs), the time and the tokens. It also writes the answers to
+OUT/answers/, shuffled, with who wrote each one in key.json: grade them by the assertions in evals.json first.
+What an agent wrote is in its home/ and work/ folders.
+
+It starts Claude Code. For another agent, --command gives the command, with {prompt} where the request goes. Then
+grade the answers by hand: report only understands Claude Code's transcripts.
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import os
+import random
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
+SKILL = ".claude/skills/chess-study"
+SETTINGS_LINE = 'SETTINGS = settings_folder() / "settings.json"'  # in paths.py
+# Where the skill would write if an agent didn't use its copy's folders.
+REAL = (Path.home() / "Documents" / "Chess Study Skill", REPO / "data",
+        Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "chess-study-skill",
+        Path.home() / ".config" / "chess-study-skill",
+        Path.home() / "Library" / "Application Support" / "chess-study-skill")
+SHELL = ("python", "python3", "cd", "ls", "cat", "mkdir", "head", "tail", "grep", "echo", "for")
+CLAUDE = ["claude", "-p", "{prompt}", "--output-format", "stream-json", "--verbose", "--no-session-persistence",
+          "--allowedTools", "Skill", "Read", "Write", "Edit", "Glob", "Grep", *(f"Bash({c}:*)" for c in SHELL),
+          "--disallowedTools", "WebSearch", "WebFetch", "Agent", "Task"]
+
+
+def copy_skill(ref: str, to: Path) -> None:
+    """The skill as it is in the working copy (ref "."), in another folder, or in a commit, tag or branch."""
+    folder = REPO / SKILL if ref == "." else Path(ref)
+    if (folder / "SKILL.md").is_file():
+        shutil.copytree(folder, to, ignore=shutil.ignore_patterns("__pycache__"))
+        return
+    tar = subprocess.run(["git", "-C", str(REPO), "archive", "--format=tar", f"{ref}:{SKILL}"],
+                         capture_output=True, check=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(tar)) as t:
+        t.extractall(to, filter="data")
+
+
+def prepare(run: Path, version: Path, files: list[str]) -> None:
+    """A folder for one run: work/, where the agent starts, and home/, with the user's chess. The folders are
+    already chosen, as for someone who has used the skill before."""
+    home, skill = run / "home", run / "work" / SKILL
+    data, cache, settings = home / "data", home / "cache", home / "settings.json"
+    (data / "knowledge").mkdir(parents=True)
+    cache.mkdir()
+    (data / ".chess-study").touch()
+    for name in files:
+        shutil.copy(HERE / name, data / "knowledge" / name)
+    settings.write_text(json.dumps({"data": data.as_posix(), "cache": cache.as_posix()}), encoding="utf-8")
+    shutil.copytree(version, skill)
+    paths = skill / "scripts" / "support" / "paths.py"
+    text = paths.read_text(encoding="utf-8")
+    if text.count(SETTINGS_LINE) != 1:
+        sys.exit(f"error: {paths} no longer has the line {SETTINGS_LINE!r}, so the runs wouldn't be isolated")
+    paths.write_text(text.replace(SETTINGS_LINE, f"SETTINGS = Path({settings.as_posix()!r})"), encoding="utf-8")
+
+
+def written() -> dict[str, float]:
+    return {str(p): p.stat().st_mtime for folder in REAL for p in folder.rglob("*") if p.is_file()}
+
+
+def ask(run: Path, prompt: str, command: list[str], limit: int, memory: bool) -> str:
+    """Start the agent, keep what it prints in out.jsonl, and say how it ended."""
+    (run / "prompt.txt").write_text(prompt, encoding="utf-8")
+    program = shutil.which(command[0]) or sys.exit(f"error: {command[0]} isn't installed")
+    env = dict(os.environ) | ({} if memory else {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"})
+    start = time.monotonic()
+    with open(run / "out.jsonl", "wb") as out, open(run / "err.txt", "wb") as err:
+        try:
+            code = subprocess.run([program, *(a.replace("{prompt}", prompt) for a in command[1:])], cwd=run / "work",
+                                  env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err, timeout=limit).returncode
+            end = "ok" if code == 0 else f"exit code {code}, see err.txt"
+        except subprocess.TimeoutExpired:
+            end = f"stopped after {limit} s"
+    return f"{end}, {time.monotonic() - start:.0f} s"
+
+
+def transcript(run: Path):
+    for line in (run / "out.jsonl").read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict):
+            yield event
+
+
+def close_board(run: Path) -> None:
+    """The live board goes on by itself after the agent has ended."""
+    tool = run / "work" / SKILL / "scripts" / "coaching" / "live_board.py"
+    if (run / "home" / "cache" / "board").exists():
+        subprocess.run([sys.executable, str(tool), "close"], cwd=run / "work", stdin=subprocess.DEVNULL,
+                       capture_output=True, timeout=30)
+
+
+def events(run: Path):
+    """What happened in a transcript, in order: ("use", tool, its input), ("result", "", text) and ("text", "", text)."""
+    for event in transcript(run):
+        message = event.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
+        for part in content if isinstance(content, list) else []:
+            if part["type"] == "tool_use":
+                yield "use", part["name"], part["input"]
+            elif part["type"] == "tool_result":
+                got = part.get("content") or ""
+                yield "result", "", got if isinstance(got, str) else "\n".join(p.get("text", "") for p in got)
+            elif part["type"] == "text" and event.get("type") == "assistant":
+                yield "text", "", part["text"]
+
+
+def loaded(run: Path) -> bool:
+    """By the Skill tool, or by reading SKILL.md."""
+    return any(kind == "use" and "chess-study" in (use := json.dumps(what)) and (tool == "Skill" or "SKILL.md" in use)
+               for kind, tool, what in events(run))
+
+
+def lines(text: str) -> set[str]:
+    """The lines long enough to recognize, without the numbers that Read puts before them."""
+    found = (re.sub(r"^\s*\d+[\t→]", "", line).strip() for line in text.splitlines())
+    return {line for line in found if len(line) > 30}
+
+
+def helps(skill: Path) -> dict[str, set[str]]:
+    """The --help of each tool of a copy of the skill."""
+    out = {}
+    for tool in sorted(skill.glob("scripts/*/*.py")):
+        if tool.parent.name in ("support", "vendor"):
+            continue
+        done = subprocess.run([sys.executable, "-B", str(tool), "--help"], capture_output=True, text=True,
+                              encoding="utf-8", stdin=subprocess.DEVNULL, env=dict(os.environ) | {"PYTHONIOENCODING": "utf-8"})
+        out[tool.name] = lines(done.stdout)
+    return out
+
+
+def share(part: set, whole: set) -> str:
+    return f"{100 * len(part & whole) // max(1, len(whole))}%"
+
+
+def report(out: Path) -> None:
+    done = [r for r in sorted((out / "runs").iterdir()) if (r / "out.jsonl").exists()]
+    known: dict[str, dict] = {}
+    answers = []
+    for run in done:
+        name, version, _ = run.name.rsplit("-", 2)
+        skill = out / "versions" / version
+        if version not in known:
+            known[version] = helps(skill)
+        results = "\n".join(text for kind, _, text in events(run) if kind == "result")
+        seen = lines(results)
+        asked = " ".join(json.dumps(what) for kind, _, what in events(run) if kind == "use")
+        guides = {g.name: lines(g.read_text(encoding="utf-8")) for g in sorted(skill.rglob("*.md")) if g.name != "SKILL.md"}
+        read = [f"{g} {share(seen, whole)}" for g, whole in guides.items() if g in asked]
+        tools = [f"{t} {share(seen, whole)}" for t, whole in known[version].items()
+                 if f"usage: {t}" in results or re.search(rf"{re.escape(t)}[^|;&]*--help", asked)]
+        last = next((e for e in transcript(run) if e.get("type") == "result"), {})
+        usage = last.get("usage") or {}
+        tokens = sum(v for k, v in usage.items() if k.endswith("tokens") and isinstance(v, int))
+        print(f"{run.name}: skill {'loaded' if loaded(run) else 'NOT LOADED'}, "
+              f"{last.get('duration_ms', 0) / 1000:.0f} s, {tokens:,} tokens")
+        print(f"  guides: {', '.join(read) or 'none'}\n  --help: {', '.join(tools) or 'none'}")
+        if not name.startswith("trigger"):
+            answers.append((run, "\n\n".join(text for kind, _, text in events(run) if kind == "text")))
+    if answers and not (out / "answers").exists():
+        random.shuffle(answers)
+        (out / "answers").mkdir()
+        key = {}
+        for i, (run, text) in enumerate(answers, 1):
+            request = (run / "prompt.txt").read_text(encoding="utf-8")
+            (out / "answers" / f"{i:02}.md").write_text(f"> {request}\n\n{text}\n", encoding="utf-8")
+            key[f"{i:02}"] = run.name
+        (out / "answers" / "key.json").write_text(json.dumps(key, indent=1), encoding="utf-8")
+    if answers:
+        print(f"answers to grade: {out / 'answers'}")
+
+
+def run(args: argparse.Namespace) -> None:
+    evals = {e["id"]: e for e in json.loads((HERE / "evals.json").read_text(encoding="utf-8"))["evals"]}
+    if unknown := set(args.eval) - set(evals):
+        sys.exit(f"error: no eval called {', '.join(sorted(unknown))}. There are: {', '.join(evals)}")
+    if args.out.exists():
+        sys.exit(f"error: {args.out} exists already: give a new folder for each set of runs")
+    if args.out.is_relative_to(REPO):
+        sys.exit("error: give a folder outside the repository: the agents would find AGENTS.md and data/")
+    versions = dict(v.split("=", 1) if "=" in v else (v, v) for v in args.version or ["new=."])
+    if bad := [name for name in versions if not re.fullmatch(r"\w+", name)]:
+        sys.exit(f"error: a version is NAME=REF, and {bad[0]!r} can't be a name: use letters and digits")
+    requests = [(i, evals[i]["prompt"], evals[i].get("files", [])) for i in args.eval]
+    wanted = {}
+    if args.triggers:
+        for n, t in enumerate(json.loads((HERE / "triggers.json").read_text(encoding="utf-8")), 1):
+            requests.append((f"trigger{n:02}", t["query"], []))
+            wanted[f"trigger{n:02}"] = t["should_trigger"]
+    if not requests:
+        sys.exit(f"error: say what to run: --triggers, or --eval with {', '.join(evals)}")
+    for name, ref in versions.items():
+        copy_skill(ref, args.out / "versions" / name)
+    command = shlex.split(args.command) if args.command else [*CLAUDE, "--model", args.model]
+    before, right = written(), dict.fromkeys(versions, 0)
+    # The versions take turns, so that whatever changes meanwhile (the network, the model) changes for all of them.
+    for n in range(1, args.times + 1):
+        for name, prompt, files in requests:
+            for version in versions:
+                folder = args.out / "runs" / f"{name}-{version}-{n}"
+                prepare(folder, args.out / "versions" / version, files)
+                end = ask(folder, prompt, command, args.limit, args.memory)
+                close_board(folder)
+                if name in wanted:
+                    ok = loaded(folder) == wanted[name]
+                    right[version] += ok
+                    end += f", {'right' if ok else 'WRONG'}: {prompt}"
+                print(f"{folder.name}: {end}", flush=True)
+                if changed := [p for p, when in written().items() if before.get(p) != when]:
+                    sys.exit("error: stopped, because this changed outside the test's folder. Look at whether the agent "
+                             "did it, before you go on:\n  " + "\n  ".join(changed[:10]))
+    for version, count in right.items() if wanted else ():
+        print(f"{version}: the skill loaded when it should, and only then, in {count} of {len(wanted) * args.times}")
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="what", required=True)
+    sub.add_parser("list", help="the requests of evals.json")
+    r = sub.add_parser("run", help="start the agents")
+    r.add_argument("out", type=Path, help="a new folder outside the repository")
+    r.add_argument("--eval", action="append", default=[], metavar="ID", help="a request of evals.json. Repeat it for more")
+    r.add_argument("--triggers", action="store_true", help="every message of triggers.json: does the skill load?")
+    r.add_argument("--version", action="append", metavar="NAME=REF",
+                   help="a commit, tag or branch, a folder with a changed copy of the skill, or . for the working copy "
+                        "(default: new=.). Repeat it to compare")
+    r.add_argument("--times", type=int, default=1, help="runs of each request with each version (default: 1)")
+    r.add_argument("--model", default="sonnet", help="for Claude Code (default: sonnet)")
+    r.add_argument("--memory", action="store_true", help="let Claude Code use its own memory, which is off otherwise")
+    r.add_argument("--limit", type=int, default=420, metavar="SECONDS", help="stop a run after this (default: 420)")
+    r.add_argument("--command", help="for another agent, e.g. 'codex exec {prompt}', with quotes around a path with spaces")
+    sub.add_parser("report", help="what the agents read, and their answers").add_argument("out", type=Path)
+    args = p.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8")
+    if args.what == "list":
+        for e in json.loads((HERE / "evals.json").read_text(encoding="utf-8"))["evals"]:
+            print(f"{e['id']:14} {e['prompt'][:150]}")
+        return
+    args.out = args.out.resolve()
+    report(args.out) if args.what == "report" else run(args)
+
+
+if __name__ == "__main__":
+    main()

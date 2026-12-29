@@ -1,0 +1,106 @@
+"""evals/: the requests are complete, and the runner keeps each run in its own folder. No agent is started: a small
+script stands in for it."""
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import helpers
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "evals"))
+import run as evals  # noqa: E402
+
+SKILL = REPO / evals.SKILL
+AGENT = '''import json, pathlib, sys
+skill = pathlib.Path(".claude/skills/chess-study")
+def say(kind, **part): print(json.dumps({"type": kind, "message": {"content": [part]}}))
+say("assistant", type="tool_use", name="Skill", input={"skill": "chess-study"})
+say("assistant", type="tool_use", name="Bash", input={"command": "python scripts/coaching/links.py --help | head -5"})
+say("user", type="tool_result", content="usage: links.py")
+say("assistant", type="tool_use", name="Read", input={"file_path": "references/FILES.md"})
+say("user", type="tool_result", content=[{"type": "text", "text": (skill / "references/FILES.md").read_text(encoding="utf-8")}])
+say("assistant", type="text", text="The answer to: " + sys.argv[1])
+print(json.dumps({"type": "result", "duration_ms": 2000, "usage": {"input_tokens": 1200, "output_tokens": 34}}))
+'''
+
+
+class Requests(unittest.TestCase):
+    def test_evals_are_complete(self):
+        data = json.loads((REPO / "evals" / "evals.json").read_text(encoding="utf-8"))
+        ids = [e["id"] for e in data["evals"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        for e in data["evals"]:
+            with self.subTest(e["id"]):
+                self.assertRegex(e["id"], r"^[a-z]+$")  # it is part of a folder's name
+                self.assertTrue(e["prompt"] and e["expected_output"] and e["assertions"])
+                for guide in e["guides"]:
+                    self.assertTrue((SKILL / guide).is_file(), guide)
+                for name in e.get("files", []):
+                    self.assertTrue((REPO / "evals" / name).is_file(), name)
+
+    def test_triggers_have_both_kinds(self):
+        data = json.loads((REPO / "evals" / "triggers.json").read_text(encoding="utf-8"))
+        self.assertEqual({t["should_trigger"] for t in data}, {True, False})
+        self.assertEqual(len({t["query"] for t in data}), len(data))
+
+
+class Runner(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name).resolve()
+        (self.dir / "agent.py").write_text(AGENT, encoding="utf-8")
+        self.real = self.dir / "real"
+        self.real.mkdir()
+        patch = mock.patch.object(evals, "REAL", (self.real,))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.out = self.dir / "out"
+
+    def run_evals(self, *args):
+        command = f'"{Path(sys.executable).as_posix()}" "{(self.dir / "agent.py").as_posix()}" {{prompt}}'
+        return helpers.run(evals.main, "run", self.out, "--command", command, *args)
+
+    def test_isolates_the_run_and_reports_it(self):
+        code, out, err = self.run_evals("--eval", "quiz")
+        self.assertFalse(code, err)
+        run = self.out / "runs" / "quiz-new-1"
+        self.assertIn("quiz-new-1: ok", out)
+        paths = (run / "work" / evals.SKILL / "scripts" / "support" / "paths.py").read_text(encoding="utf-8")
+        self.assertIn((run / "home" / "settings.json").as_posix(), paths)
+        self.assertNotIn(evals.SETTINGS_LINE, paths)
+        settings = json.loads((run / "home" / "settings.json").read_text(encoding="utf-8"))
+        self.assertTrue(Path(settings["data"]).is_relative_to(run))
+        self.assertTrue((Path(settings["data"]) / "knowledge" / "lessons.md").is_file())
+        links = {"links.py": evals.lines("A line of the help that is long enough to count.")}
+        with mock.patch.object(evals, "helps", return_value=links):
+            code, out, err = helpers.run(evals.main, "report", self.out)
+        self.assertFalse(code, err)
+        self.assertIn("skill loaded, 2 s, 1,234 tokens", out)
+        self.assertIn("guides: FILES.md 100%", out)
+        self.assertIn("--help: links.py 0%", out)
+        self.assertEqual(json.loads((self.out / "answers" / "key.json").read_text(encoding="utf-8")), {"01": "quiz-new-1"})
+        self.assertIn("The answer to: Quiz me", (self.out / "answers" / "01.md").read_text(encoding="utf-8"))
+
+    def test_stops_if_a_real_folder_changes(self):
+        with open(self.dir / "agent.py", "a", encoding="utf-8") as f:
+            f.write(f"pathlib.Path({str(self.real / 'notes.md')!r}).write_text('x')\n")
+        code, out, _ = self.run_evals("--eval", "quiz", "--eval", "play")
+        self.assertIn("stopped", str(code))
+        self.assertIn("notes.md", str(code))
+        self.assertNotIn("play-new-1", out)
+
+    def test_refuses_the_repository_and_an_old_folder(self):
+        code, _, _ = helpers.run(evals.main, "run", REPO / "somewhere", "--eval", "quiz")
+        self.assertIn("outside the repository", str(code))
+        self.out.mkdir()
+        code, _, _ = helpers.run(evals.main, "run", self.out, "--eval", "quiz")
+        self.assertIn("exists already", str(code))
+
+
+if __name__ == "__main__":
+    unittest.main()
