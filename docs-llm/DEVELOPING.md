@@ -121,6 +121,8 @@ To find out whether a tool or a piece of documentation earns its place, give two
 - Same prompt, positions and engine limits; also bar other tools that give the same information. *Why:* otherwise the result can't be put down to the thing under test.
 - Use tasks with an answer key, such as Lichess puzzles (they come with solutions and themes), plus a few positions from real games. *Why:* the key keeps the grading honest; the real positions show whether it matters in actual use.
 - Hide the key, and forbid saved reviews, the web and other files. *Why:* the reviews in `data/games/` contain the answers.
+- Decide for each test what the agents can reach besides the prompt: their own memory (what they keep between conversations, apart from the skill's files), the user's settings and chess, the real home folder. Turn the memory off if it would only get in the way, and leave it on if how it works with the skill is part of the question. Afterward, look at where they really wrote.
+  *Why:* it changes the result without being in the prompt, so it's easy to miss. In the first test of splitting `SKILL.md` (2026-12-29), 7 of the 8 agents asked to remember a game wrote to their own memory, with both versions. Five of them saved nothing with the skill, which looked like a failure of the skill. The notes also ended up in the user's real home folder.
 - Decide beforehand what result would change your mind. *Why:* afterward, any small difference can be made to support what you already thought.
 - Grade blind: shuffle, judge, then reveal who wrote which. *Why:* you already have an opinion about which should win.
 - Ask each agent what misled it. *Why:* scores don't show it. The agent using `motifs.py` reported that it called a plain queen trade a fork.
