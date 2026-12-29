@@ -1,6 +1,7 @@
 # How ChatGPT shows the skill. Claude's equivalent is .claude-plugin/plugin.json.
 interface:
   display_name: "Chess Study Skill"
-  short_description: "Learn from your chess games: reviews, positions, statistics and a live board"
+  # The same as in plugin.json. OpenAI asks for 25 to 64 characters.
+  short_description: "Your personal AI chess coach. Ask it anything."
   icon_small: "./assets/icon.svg"
   icon_large: "./assets/icon.png"

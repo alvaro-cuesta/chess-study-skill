@@ -1,6 +1,6 @@
 {
   "name": "chess-study",
-  "description": "A skill that helps you learn from your chess games",
+  "description": "Your personal AI chess coach. Ask it anything.",
   "owner": {
     "name": "alvaro-cuesta"
   },

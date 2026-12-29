@@ -1,7 +1,7 @@
 {
   "name": "chess-study",
   "displayName": "Chess Study Skill",
-  "description": "Learn from your chess games: reviews, positions, statistics and a live board",
+  "description": "Your personal AI chess coach. Ask it anything.",
   "author": {
     "name": "Álvaro Cuesta",
     "url": "https://github.com/alvaro-cuesta"
