@@ -87,6 +87,13 @@ class Runner(unittest.TestCase):
         self.assertEqual(json.loads((self.out / "answers" / "key.json").read_text(encoding="utf-8")), {"01": "quiz-new-1"})
         self.assertIn("The answer to: Quiz me", (self.out / "answers" / "01.md").read_text(encoding="utf-8"))
 
+    def test_finds_the_links_that_an_agent_broke(self):
+        board = "https://lichess.org/analysis/pgn/%5BFEN%20%22{}%20b%20-%20-%200%2023%22%5D%0A%0A23...%20Kh8?color=white"
+        good, bad = (board.format(king + "%2Fp2Q2p1%2F2p4N%2F8%2F5q2%2F1BP5%2FP1P5%2F1K1R4") for king in ("r4rk1", "r4r1k"))
+        bare = "https://lichess.org/analysis/standard/4k3/8/8/8/8/8/{}/4K3_w_-_-_0_1"
+        found = evals.analysis_links(f"[a]({good}), [b]({bad}), {bare.format('4P3')} and <{bare.format('4P')}>")
+        self.assertEqual([bool(why) for why in found.values()], [False, True, False, True], found)
+
     def test_without_the_skill(self):
         agent = 'import json; print(json.dumps({"type": "result", "duration_ms": 1000}))'
         (self.dir / "agent.py").write_text(agent, encoding="utf-8")

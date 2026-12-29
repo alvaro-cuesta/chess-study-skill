@@ -16,7 +16,8 @@ one, in the real home folder. After each run this looks at the folders where the
 something changed there and the agent's transcript names the folder.
 
 `report` says, for each run, whether the skill loaded, how much of each guide and of the tools' --help the agent
-got to see (not only opened: agents cut long outputs), the time and the tokens. It also writes the answers to
+got to see (not only opened: agents cut long outputs), the time and the tokens. It names the links to Lichess's
+analysis board that can't work, because agents sometimes change them when they copy them. It also writes the answers to
 OUT/answers/, shuffled, with who wrote each one in key.json: grade them by the assertions in evals.json first.
 What an agent wrote is in its home/ and work/ folders.
 
@@ -29,6 +30,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import logging
 import os
 import random
 import re
@@ -38,6 +40,7 @@ import subprocess
 import sys
 import tarfile
 import time
+import urllib.parse
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -205,6 +208,27 @@ def share(part: set, whole: set) -> str:
     return f"{100 * len(part & whole) // max(1, len(whole))}%"
 
 
+def analysis_links(text: str) -> dict[str, str]:
+    """The links to Lichess's analysis board in an answer, and what is wrong with each ("" if nothing is)."""
+    sys.path.insert(0, str(REPO / SKILL / "scripts" / "vendor"))
+    import chess.pgn
+
+    logging.getLogger("chess.pgn").setLevel(logging.CRITICAL)  # it logs each illegal move
+    found = {}
+    for link in re.findall(r"https://lichess\.org/analysis/(?:pgn|standard)/[^\s)>\]\"]+", text):
+        kind, rest = link.removeprefix("https://lichess.org/analysis/").split("/", 1)
+        rest = urllib.parse.unquote(re.split(r"[?#]", rest)[0]).replace("_", " ")
+        try:
+            if kind == "standard":
+                found[link] = "" if chess.Board(rest).is_valid() else "illegal position"
+                continue
+            game = chess.pgn.read_game(io.StringIO(rest))
+            found[link] = "no moves" if game is None or not (game.errors or game.next()) else "; ".join(map(str, game.errors))
+        except ValueError as e:
+            found[link] = str(e)
+    return found
+
+
 def report(out: Path) -> None:
     done = [r for r in sorted((out / "runs").iterdir()) if (r / "out.jsonl").exists()]
     known: dict[str, dict] = {}
@@ -229,6 +253,9 @@ def report(out: Path) -> None:
         print(f"  guides: {', '.join(read) or 'none'}\n  --help: {', '.join(tools) or 'none'}")
         if not name.startswith("trigger"):
             answers.append((run, "\n\n".join(text for kind, _, text in events(run) if kind == "text")))
+            links = analysis_links(answers[-1][1])
+            broken = [why for why in links.values() if why]
+            print(f"  analysis links: {len(links)}, {len(broken)} broken" + "".join(f"\n    {why}" for why in broken))
     if answers and not (out / "answers").exists():
         random.shuffle(answers)
         (out / "answers").mkdir()
