@@ -75,6 +75,23 @@ class Explorer(TempDirTest):
         self.assertEqual((code, self.asked), (1, []))
         self.assertIn("1500", err)
 
+    def test_only_the_games_since_a_date(self):
+        Path("g.pgn").write_text("1. e4 *")
+        answer = {"white": 5, "draws": 0, "black": 0, "moves": [move("d2d4", "d4", 5)]}
+        for since in ("2024", "2024-06"):
+            _, out, _ = self.run_with([answer], "g.pgn", "--since", since)
+            self.assertEqual(parse_qs(urlsplit(self.asked[0][0]).query)["since"], [since])
+            self.assertIn(f"Masters database since {since}: 5 games", out)
+        _, out, _ = self.run_with([answer], "g.pgn", "--deviation", "--since", "2024")
+        self.assertIn("since=2024", self.asked[0][0])
+        self.assertIn("Masters database since 2024, threshold", out)
+        self.run_with([answer], "g.pgn")
+        self.assertNotIn("since", self.asked[0][0])
+        for wrong in ("2024-13", "24", "last year"):
+            code, _, err = self.run_with([answer], "g.pgn", "--since", wrong)
+            self.assertEqual((code, self.asked), (1, []))
+            self.assertIn("2024-06", err)
+
     def test_the_lichess_database_needs_a_token(self):
         fen = ("--fen", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "--db", "lichess")
         code, _, err = self.run_with([{}], *fen, LICHESS_TOKEN="")

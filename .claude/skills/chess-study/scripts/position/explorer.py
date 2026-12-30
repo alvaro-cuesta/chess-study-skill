@@ -18,6 +18,7 @@ Examples:
   explorer.py --fen "<FEN>"
   explorer.py data/games/<id>/source.pgn --at 6b                     # position after 6... b5
   explorer.py data/games/<id>/source.pgn --deviation                 # where did the game leave the book?
+  explorer.py --fen "<FEN>" --line "d4 d5 Bf4" --since 2024           # what is played lately
   explorer.py game.pgn --deviation --db lichess --ratings 1400,1600 --speeds blitz,rapid   # 1400-1799
 
 Rating groups (--ratings): 0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500. Any other number is refused: Lichess would quietly
@@ -26,6 +27,7 @@ use the group below it.
 Notes:
 - Lists the moves played with game counts, results and average rating, the opening name, and
   notable games with Lichess links.
+- masters can be some months behind: for the latest tournament games, see "broadcasts" in game_databases.py.
 - --deviation walks the game until the played move is out of book, and shows the last book
   move and the popular alternatives at that point.
 """
@@ -35,6 +37,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import urllib.parse
@@ -60,6 +63,10 @@ def query(board: chess.Board, opts, moves: int | None = None) -> dict:
     # positions that have a name of their own.
     params = {"fen": board.root().fen(), "play": ",".join(m.uci() for m in board.move_stack),
               "moves": moves or opts.moves, "topGames": opts.top_games}
+    if opts.since:
+        if not re.fullmatch(r"\d{4}(-(0[1-9]|1[0-2]))?", opts.since):
+            raise ChessError(f"--since takes a year or a month, 2024 or 2024-06, not {opts.since}")
+        params["since"] = opts.since
     token = lichess_token()  # Lichess's docs ask for one for masters too, but it answers without
     if opts.db == "lichess":
         if not token:
@@ -89,12 +96,16 @@ def pct(d: dict) -> str:
             f"Black {100 * d.get('black', 0) / n:.0f}%")
 
 
+def database(opts) -> str:
+    return f"{opts.db.capitalize()} database" + (f" since {opts.since}" if opts.since else "")
+
+
 def print_position(board: chess.Board, d: dict, opts) -> None:
     op = d.get("opening") or {}
     print(f"FEN: {board.fen()}")
     if op:
         print(f"Opening: {op.get('eco', '')} {op.get('name', '')}".rstrip())
-    print(f"{opts.db.capitalize()} database: {total(d):,} games, {pct(d)}")
+    print(f"{database(opts)}: {total(d):,} games, {pct(d)}")
     moves = d.get("moves", [])
     if not moves:
         print("No games from this position.")
@@ -131,7 +142,7 @@ def deviation(game, opts) -> None:
         if n_played < opts.min_games:
             label = move_label(board, nxt.move)
             op = (d.get("opening") or {})
-            print(f"{opts.db.capitalize()} database, threshold {opts.min_games} game(s).")
+            print(f"{database(opts)}, threshold {opts.min_games} game(s).")
             if last_book:
                 print(f"Last book move: {last_book}")
             if op:
@@ -157,6 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--db", choices=["masters", "lichess"], default="masters")
     ap.add_argument("--ratings", help="lichess db: rating groups, each up to the next (1400 = 1400-1599)")
     ap.add_argument("--speeds", help="lichess db: e.g. blitz,rapid,classical")
+    ap.add_argument("--since", metavar="YEAR", help="only games from this year on, or from a month (2024-06)")
     ap.add_argument("--moves", type=int, default=10, help="moves to list (default 10)")
     ap.add_argument("--top-games", type=int, default=4, help="example games to list (default 4)")
     ap.add_argument("--deviation", action="store_true", help="find where the PGN's game left the book")
