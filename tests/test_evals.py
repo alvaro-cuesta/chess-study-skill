@@ -3,6 +3,7 @@ script stands in for it."""
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -226,15 +227,43 @@ class Runner(unittest.TestCase):
             evals.git(data, "pull", "-q", "--no-rebase", "--no-edit")
         self.assertEqual(evals.git(data, "status", "--short"), "UU knowledge/lessons.md")
 
-    def test_setup_uses_the_folders_of_the_run(self):
-        run, version = self.dir / "a" / "runs" / "x", self.dir / "a" / "versions" / "new"
+    def test_a_setup_runs_once_and_each_run_gets_a_copy(self):
+        skill, tool = self.dir / "skill", ["setup/get.py", "games"]
+        evals.copy_skill(".", skill)
+        script = skill / "scripts" / tool[0]
+        script.write_text("import os, pathlib, sys\n"
+                          "with open(os.environ['ASKED'], 'a') as f: f.write('x')\n"
+                          "pathlib.Path(os.environ['CHESS_STUDY_CACHE'], sys.argv[1]).write_text('some')\n", encoding="utf-8")
+        request = {"id": "quiz", "prompt": "Quiz me", "setup": [tool]}
+        (self.dir / "evals").mkdir()
+        (self.dir / "evals" / "evals.json").write_text(json.dumps({"evals": [request]}), encoding="utf-8")
+        asked, kept = self.dir / "asked", self.dir / "kept"
+        with mock.patch.object(evals, "HERE", self.dir / "evals"), mock.patch.object(evals, "KEPT", kept), \
+                mock.patch.dict(os.environ, ASKED=str(asked)):
+            def again(times):
+                shutil.rmtree(self.out, ignore_errors=True)
+                code, out, err = self.run_evals("--eval", "quiz", "--times", "2", "--version", f"new={skill}")
+                self.assertFalse(code, err)
+                self.assertEqual(asked.read_text(), "x" * times)
+                self.assertEqual(len(list(kept.iterdir())), 1)
+            again(1)
+            mine, other = (self.out / "runs" / f"quiz-new-{n}" / "home" / "cache" / "games" for n in (1, 2))
+            mine.write_text("changed")
+            self.assertEqual(other.read_text(), "some")
+            again(1)
+            self.assertEqual(mine.read_text(), "some")
+            script.write_text(script.read_text(encoding="utf-8") + "# better\n", encoding="utf-8")
+            again(2)
+
+    def test_a_setup_that_goes_wrong_keeps_nothing(self):
+        version, to = self.dir / "new", self.dir / "kept" / "x"
         evals.copy_skill(".", version)
-        lesson = ["coaching/lessons.py", "new", "--title", "Look", "--rule", "Look first."]
-        evals.prepare(run, version, [], setup=[lesson])
-        self.assertIn("Look first.", (run / "home" / "data" / "knowledge" / "lessons.md").read_text(encoding="utf-8"))
-        with self.assertRaises(SystemExit) as failed:
-            evals.prepare(run.with_name("y"), version, [], setup=[["coaching/lessons.py", "nonsense"]])
-        self.assertIn("nonsense", str(failed.exception))
+        for command, why in ((["coaching/lessons.py", "nonsense"], "nonsense"),
+                             (["coaching/lessons.py", "new", "--title", "Look", "--rule", "Look first."], "files")):
+            with self.assertRaises(SystemExit) as failed:
+                evals.set_up([command], version, to)
+            self.assertIn(why, str(failed.exception))
+            self.assertEqual(list(to.parent.iterdir()), [])
 
     def test_finds_the_links_that_an_agent_broke(self):
         board = "https://lichess.org/analysis/pgn/%5BFEN%20%22{}%20b%20-%20-%200%2023%22%5D%0A%0A23...%20Kh8?color=white"

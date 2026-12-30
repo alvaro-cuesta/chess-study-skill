@@ -1,7 +1,6 @@
 # TODO and ideas
 
 - Suggest in `references/coach/COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
-- Evals with a "setup" download it again in each run (200 MB for Maia-3 in `maiarating`): keep a copy, and give it to each run
 
 ## Pending tests
 

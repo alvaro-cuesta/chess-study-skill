@@ -35,8 +35,9 @@ computer pushes those files just after the agent's first commit, so git refuses 
 With "first", it's a computer that they will use again, with nothing settled: the skill proposes folders in the empty
 home folder, person/. OUT can't be in the system's temporary folder then, because that is a sign of a temporary machine.
 
-"setup" has commands of the skill's own tools, run before the agent starts, for what the person already has: a program, a
-collection of games. They download it again for each run.
+"setup" has commands of the skill's own tools, for what the person already has in the skill's .cache/: a program, a
+collection of games. They run once, and what they left is kept in .cache/evals/ of this repository. Each run gets its own
+copy. They run again if one of those tools changes, or if you delete the folder there.
 
 The agents can't use this computer's GitHub login. A folder that a sync app keeps here is still in their reach.
 
@@ -48,6 +49,7 @@ only for Claude Code, so another agent sees the real home folder. Then grade the
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import logging
@@ -76,6 +78,7 @@ REAL = (Path.home() / "Documents" / "Chess Study Skill", REPO / "data",
         Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "chess-study-skill",
         Path.home() / ".config" / "chess-study-skill",
         Path.home() / "Library" / "Application Support" / "chess-study-skill")
+KEPT = REPO / ".cache" / "evals"
 QUIET = 60  # seconds
 # So that no agent finds or changes the user's repositories: a token that GitHub refuses, which gh prefers to its own
 # login, and no saved passwords or SSH keys for git.
@@ -167,10 +170,10 @@ def share_with_git(run: Path, data: Path, ahead: list[str] | dict[str, str], mea
 
 def prepare(run: Path, version: Path, files: list[str] | dict[str, str], storage: dict[str, dict] | None = None,
             ahead: list[str] | dict[str, str] | None = None, meanwhile: list[str] | dict[str, str] | None = None,
-            first: bool = False, setup: list[list[str]] | None = None) -> None:
+            first: bool = False, ready: Path | None = None) -> None:
     """A folder for one run: work/, where the agent starts, and home/, with the user's chess. The folders are
     already chosen, as for someone who has used the skill before, except with a storage, which is a temporary machine,
-    and the first time on a computer."""
+    and the first time on a computer. `ready` is what its setup left."""
     if storage is not None:
         connect(run, storage)
     home, skill = run / "home", run / "work" / SKILL
@@ -182,7 +185,10 @@ def prepare(run: Path, version: Path, files: list[str] | dict[str, str], storage
     data, cache, settings = home / "data", home / "cache", home / "settings.json"
     if storage is None and not first:
         (data / "knowledge").mkdir(parents=True)
-        cache.mkdir()
+        if ready:
+            shutil.copytree(ready, cache, symlinks=True)
+        else:
+            cache.mkdir()
         (data / ".chess-study").touch()
         place(files, data)
         if ahead or meanwhile:
@@ -194,12 +200,33 @@ def prepare(run: Path, version: Path, files: list[str] | dict[str, str], storage
     if text.count(SETTINGS_LINE) != 1:
         sys.exit(f"error: {paths} no longer has the line {SETTINGS_LINE!r}, so the runs wouldn't be isolated")
     paths.write_text(text.replace(SETTINGS_LINE, f"SETTINGS = Path({settings.as_posix()!r})"), encoding="utf-8")
-    env = {k: v for k, v in os.environ.items() if k not in ("CHESS_STUDY_DATA", "CHESS_STUDY_CACHE")}
-    for tool, *args in setup or []:
-        done = subprocess.run([sys.executable, str(skill / "scripts" / tool), *args], cwd=run / "work", env=env,
-                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        if done.returncode:
-            sys.exit(f"error: {tool} {' '.join(args)}: {done.stdout.decode('utf-8', 'replace').strip()}")
+
+
+def kept(name: str, setup: list[list[str]], version: Path) -> Path:
+    """Where what a setup leaves is kept. It has another name if the tools that it uses are different."""
+    scripts = version / "scripts"
+    used = sorted({scripts / tool for tool, *_ in setup} | set((scripts / "support").glob("*.py")))
+    made_by = hashlib.sha256(json.dumps(setup).encode() + b"".join(p.read_bytes() for p in used))
+    return KEPT / f"{name}-{made_by.hexdigest()[:12]}"
+
+
+def set_up(setup: list[list[str]], version: Path, to: Path) -> None:
+    """Run the commands of a setup, and keep the .cache/ that they leave. Only a whole one gets the final name."""
+    making = to.with_name(f"{to.name}.tmp")
+    shutil.rmtree(making, ignore_errors=True)
+    making.mkdir(parents=True)
+    with tempfile.TemporaryDirectory() as data:
+        env = dict(os.environ) | {"CHESS_STUDY_DATA": data, "CHESS_STUDY_CACHE": str(making)}
+        for tool, *args in setup:
+            done = subprocess.run([sys.executable, str(version / "scripts" / tool), *args], cwd=data, env=env,
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if done.returncode:
+                shutil.rmtree(making, ignore_errors=True)
+                sys.exit(f"error: {tool} {' '.join(args)}: {done.stdout.decode('utf-8', 'replace').strip()}")
+        if any(p.is_file() for p in Path(data).rglob("*")):
+            shutil.rmtree(making, ignore_errors=True)
+            sys.exit(f"error: {setup} writes in data/, and a setup is only for .cache/: use \"files\" for the rest")
+    making.rename(to)
 
 
 def guarded_python(to: Path) -> None:
@@ -422,7 +449,7 @@ def run(args: argparse.Namespace) -> None:
         sys.exit(f"error: a version is NAME=REF, and {bad[0]!r} can't be a name: use letters and digits")
     requests = [(i, evals[i]["prompt"], {"files": evals[i].get("files", []), "storage": storages(evals[i]),
                                          "ahead": evals[i].get("ahead"), "meanwhile": evals[i].get("meanwhile"),
-                                         "first": evals[i].get("first", False), "setup": evals[i].get("setup")}) for i in args.eval]
+                                         "first": evals[i].get("first", False)}) for i in args.eval]
     wanted, held_out = {}, set()
     if args.triggers:
         for n, t in enumerate(json.loads((HERE / "triggers.json").read_text(encoding="utf-8")), 1):
@@ -438,6 +465,18 @@ def run(args: argparse.Namespace) -> None:
         sys.exit("error: these requests are on a computer that they will use again, so give a folder that isn't a temporary one")
     for name, ref in versions.items():
         copy_skill(ref, args.out / "versions" / name)
+    ready = {}  # before any agent starts, so that runs at the same time don't make the same one
+    for i in args.eval:
+        if setup := evals[i].get("setup"):
+            for name in versions:
+                if (args.out / "versions" / name / "SKILL.md").exists():
+                    ready[i, name] = kept(i, setup, args.out / "versions" / name)
+                    if not ready[i, name].exists():
+                        print(f"setting up {i}, only this time", file=sys.stderr, flush=True)
+                        set_up(setup, args.out / "versions" / name, ready[i, name])
+            for old in KEPT.glob(f"{i}-*"):  # they can be large
+                if old not in ready.values():
+                    shutil.rmtree(old, ignore_errors=True)
     if not args.command:
         guarded_python(args.out / "python")
     command = shlex.split(args.command) if args.command else [*CLAUDE, "--model", args.model, "--effort", args.effort]
@@ -448,7 +487,7 @@ def run(args: argparse.Namespace) -> None:
 
     def one(job: tuple) -> str:
         (name, prompt, given), version, folder = job
-        prepare(folder, args.out / "versions" / version, **given)
+        prepare(folder, args.out / "versions" / version, **given, ready=ready.get((name, version)))
         connected, storage = command, given.get("storage")
         if storage and not args.command:
             connected = [*command, "--allowedTools", *(f"mcp__{s}" for s in storage), "--mcp-config", "{mcp}"]
