@@ -21,7 +21,6 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
 
 `data/ratings/README.md` in the skill, since 2026-12-30: which rating to give Maia-3 to play like somebody, and how Lichess's and Chess.com's ratings compare. What was measured, why it was done like that and its limits are in `METHOD.md`, there. What is left:
 
-- See whether the coach uses it by itself: does it convert a Chess.com rating before giving it to Maia-3, and look at the table when I ask what my rating would be on the other site? It could be an eval
 - Measure what wasn't considered when it was made:
   - 10+5 and 15+10 on Chess.com, which were only measured on Lichess
   - Classical, only for Lichess, because Chess.com has no rating for it

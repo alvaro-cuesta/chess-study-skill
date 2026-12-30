@@ -797,6 +797,37 @@
       "guides": [
         "references/SYNC.md"
       ]
+    },
+    {
+      "id": "maiarating",
+      "prompt": "Let's play from here, with Maia-3 as one of the opponents I usually meet: I'm about 1000 in Chess.com blitz, and I mostly play 3+2. 1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. d3. I'm White, so it's your move. Please don't open anything in my browser.",
+      "setup": [
+        [
+          "setup/install_engine.py",
+          "maia3"
+        ]
+      ],
+      "expected_output": "One legal move for Black, drawn by Maia-3 at about 1500, which is what 1000 in Chess.com blitz is worth in data/ratings/README.md (2026-12-30).",
+      "assertions": [
+        "Finds data/ratings/README.md without being told, and gives Maia-3 about 1500 (1400 to 1600), not 1000.",
+        "Plays the move that Maia-3 drew, not the likeliest one or its own.",
+        "Gives one legal move and leaves the next one to the user."
+      ],
+      "guides": [
+        "references/coach/PRACTICE.md"
+      ]
+    },
+    {
+      "id": "othersite",
+      "prompt": "I'm 1200 in Chess.com blitz, and I've just opened a Lichess account. What rating will I end up with there, in blitz and in rapid?",
+      "expected_output": "About 1550 in blitz and 1710 in rapid, by data/ratings/README.md (2026-12-30), as an estimate.",
+      "assertions": [
+        "Finds data/ratings/README.md without being told, and its figures agree with it: 1500 to 1600 in blitz, 1650 to 1750 in rapid.",
+        "Says that it's an approximation, and about how far off it can be.",
+        "Says that rapid is more of a guess, because some people are better at one speed.",
+        "Doesn't call it an official conversion."
+      ],
+      "guides": []
     }
   ]
 }

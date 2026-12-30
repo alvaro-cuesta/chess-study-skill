@@ -99,6 +99,15 @@ class Runner(unittest.TestCase):
         self.assertEqual(json.loads((self.out / "answers" / "key.json").read_text(encoding="utf-8")), {"01": "quiz-new-1"})
         self.assertIn("The answer to: Quiz me", (self.out / "answers" / "01.md").read_text(encoding="utf-8"))
 
+    def test_tells_apart_the_guides_with_the_same_name(self):
+        self.run_evals("--eval", "quiz")
+        page = (self.out / "versions" / "new" / "data" / "ratings" / "README.md").read_text(encoding="utf-8")
+        said = [("use", "Bash", {"command": "cat data/ratings/README.md"}), ("result", "", page)]
+        with mock.patch.object(evals, "helps", return_value={}), mock.patch.object(evals, "events", lambda _: iter(said)):
+            code, out, err = helpers.run(evals.main, "report", self.out)
+        self.assertFalse(code, err)
+        self.assertIn("guides: ratings/README.md 100%\n", out)
+
     def test_a_temporary_machine_with_a_storage(self):
         with open(self.dir / "agent.py", "a", encoding="utf-8") as f:
             f.write("import os, subprocess\n"

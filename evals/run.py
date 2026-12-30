@@ -369,7 +369,10 @@ def report(out: Path) -> None:
         results = "\n".join(text for kind, _, text in events(run) if kind == "result")
         seen = lines(results)
         asked = " ".join(json.dumps(what) for kind, _, what in events(run) if kind == "use")
-        guides = {g.name: lines(g.read_text(encoding="utf-8")) for g in sorted(skill.rglob("*.md")) if g.name != "SKILL.md"}
+        pages = [g for g in sorted(skill.rglob("*.md")) if g.name != "SKILL.md"]
+        names = [g.name for g in pages]  # several can be README.md: those go with their folder
+        guides = {g.name if names.count(g.name) == 1 else f"{g.parent.name}/{g.name}": lines(g.read_text(encoding="utf-8"))
+                  for g in pages}
         read = [f"{g} {share(seen, whole)}" for g, whole in guides.items() if g in asked]
         tools = [f"{t} {share(seen, whole)}" for t, whole in known[version].items()
                  if f"usage: {t}" in results or re.search(rf"{re.escape(t)}[^|;&]*--help", asked)]
