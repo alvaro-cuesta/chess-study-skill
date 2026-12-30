@@ -104,18 +104,18 @@ Every analysis-board link must show at least the move that led to the position: 
 
 Pick the link for what you are teaching:
 
-- **A move or a position to explore**: `board` (one move: the position before, then the move).
+- **A move or a position to explore**: `board` (one move: the position before, then the move). `--moves N` shows more of the moves that led there, when the last few explain the position (a trade, a maneuver).
 - **A line** (any sequence of moves you give, including a short refutation): never only its final position. Link the line itself, with the line as the anchor text: `[29. Bxe8 Rxh2 30. Rxh2 Rxh2](line link)` from `links.py --at 28b --line "Bxe8 Rxh2 Rxh2 Rxh2"`. Choose where it opens:
   - at the start (`--open start`): "a line starting like this goes as follows, play it through";
   - at the end (default): "this is how it ends, step back to see how it got there"; also whenever you name a final position ("final position", "after the trades");
   - in the middle (`--open N`, after the line's first N moves): the moment of a long line you are talking about.
 - **Alternatives** (`--alt`): put them in the same link only when you discuss them together with the main line ("after 29...Rxh2 Black stays a piece down; after 29...Rxe8 30. h4 White keeps both passed pawns"). Lines discussed in different places (different bullets or paragraphs) get a link each.
-- **How the game got there** (opening, a plan built over several moves): `--full`.
+- **How the game got there** (opening, a plan built over several moves): `--moves all`.
 - **A threat** ("what does Black threaten here?"): show it after a real reply, not a skipped move. Pick one of the opponent's best replies and deal with the real board, or, if the point is only the threat, an inconsequential move that ignores it. "What if they passed?" is a good exercise that teachers use, so use it in words when it helps; link a skipped-move position only when you are deliberately setting that exercise, and say so (`--line pass` gives the position alone, with the other side to move). For your own checks, `--line pass` is always fine.
 
 The more the user is meant to explore on their own, the less the link shows: a position to solve gets only the move that led there (`--before`), never the answer or its line. Information-dense links (long lines, alternatives, the whole game) are for when you are being explicit about the answer.
 
-These are options, not a checklist. Default to the simplest link that does the job (one move, or a short line), and reach for `--alt`, `--full`, `--open N` or long lines only when the point needs them. Every extra move or branch in a link is something the user can get lost in or focus on instead of the point you are making.
+These are options, not a checklist. Default to the simplest link that does the job (the position, or a short line), and reach for `--alt`, `--moves`, `--open N` or long lines only when the point needs them. Every extra move or branch in a link is something the user can get lost in or focus on instead of the point you are making.
 
 ## Follow-up questions
 

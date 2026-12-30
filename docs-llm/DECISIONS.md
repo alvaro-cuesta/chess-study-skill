@@ -154,6 +154,18 @@ A decision can change when its reason has. Before you go against one, tell the u
 - **Its board is Chessground, so the skill is under the GPL** (2026-12-25). Any library shipped inside the skill must have a license that the GPL accepts.
   *Why:* Chessground is GPL, and the user preferred Lichess's board to `cm-chessboard` (MIT) and keeping the MIT license.
 
+## Links
+
+- **`links.py` doesn't print the position's FEN next to the links** (2026-12-30; the user saw a broken link, and suspected the tool's design).
+  *Why:* a board link holds the position before the move, and then the move. The FEN under it was the position after the move, and agents mixed the two when they wrote the link again in their answer. The move is then impossible, and Lichess shows the starting board. In nearly all the broken links in our tests, the tool had printed the right one. Hardly any agent used that line, and `inspect_position.py` gives the FEN.
+  Measured with Sonnet, given the tool's output in the prompt: 6 of 24 links broken with the line, 1 of 43 without it. In whole reviews 2 of 23 still were, against about a quarter before, so it's much better but not solved. Opus broke none of 172 in our tests, but the user got one from it.
+- **Tried for the same problem, and turned down** (2026-12-30):
+  - Warnings to copy the links exactly, in the help, in capitals, on the link's own line, and in `SKILL.md` and `COACH.md`: agents saw them, and broke about as many.
+  - Two moves in each link instead of one: more were broken.
+  - A more readable link (`_` and `/` instead of their `%` codes): no better than only taking the FEN out.
+  - With `--line`, no link to the line's last position: no better.
+  - Every link with the game's moves from the start, and no position in it: none of 25 was broken, but the user wants the position before the move, so that whoever opens it knows where they are. `--moves all` does it when asked.
+
 ## Libraries
 
 - **python-chess comes with the skill, in `scripts/vendor/`, unchanged** (2026-12-28), and the tools need no other package. Update it when a new version has something we need, not each time one comes out (`vendor/README.md` says how). For another library, do the same only if it's small, in pure Python, and with a license that the GPL accepts.

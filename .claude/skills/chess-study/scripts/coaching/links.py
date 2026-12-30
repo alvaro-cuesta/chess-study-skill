@@ -11,8 +11,8 @@ Prints:
             line.
   board     the position on the Lichess analysis board, to explore. It opens as the move
             that led there, played from the position before, so the user knows where they
-            are. A position with no such move (a bare --fen, the start, right after a `pass`)
-            comes alone. With --line, the line's last position.
+            are. --moves shows more of them. A position with no such move (a bare --fen, the
+            start, right after a `pass`) comes alone. With --line, the line's last position.
   line      with --line: the move before the line, then the whole line, to step through. It
             opens at the end of the line; --open changes that.
   line_san  the line as text, for the link's anchor: "14... h6 15. Bxa6 Bxa6". alt_san is
@@ -24,13 +24,15 @@ Examples:
   links.py game.pgn --at 15w --line "Qh5 g6" --open start   # line link opens before Qh5
   links.py game.pgn --at 15w --line "Qh5 g6 Qxe5+" --open 2  # opens after g6
   links.py game.pgn --at 15w --line "Qh5 g6" --alt "Nf3" --alt "1:Kf8"   # with variations
-  links.py game.pgn --at 15w --full              # board link with the whole game up to 15. ...
+  links.py game.pgn --at 15w --moves 5           # board link with the last five moves
+  links.py game.pgn --at 15w --moves all         # board link with the whole game up to 15. ...
   links.py game.pgn --at 21b --before            # before 21... e4, to find the move
   links.py --fen "<FEN>" --flip
   links.py game.pgn --at 36b --json
 
 Notes:
-- --full is for when how the game got there matters.
+- --moves all is for when how the game got there matters.
+- For the position's FEN, use inspect_position.py.
 - Orientation follows the game's meta.json.
 """
 
@@ -157,8 +159,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--before", action="store_true",
                     help="the position before the selected move (to try to find it yourself)")
     ap.add_argument("--flip", action="store_true", help="Black at the bottom")
-    ap.add_argument("--full", action="store_true",
-                    help="board and line links start from the game's first move, not one move before")
+    ap.add_argument("--moves", metavar="N|all",
+                    help="how many moves lead to the position in the board link, or to the line in the line link "
+                         "(default: 1). all: from the game's first move")
     ap.add_argument("--open", default="end", metavar="end|start|N",
                     help="where the line link opens: the end of the line (default), its first "
                          "position, or after its first N moves")
@@ -167,6 +170,12 @@ def main(argv: list[str] | None = None) -> int:
                          "(default N=0: instead of its first move); repeat for several")
     ap.add_argument("--json", action="store_true")
     opts = ap.parse_args(argv)
+    every = opts.moves == "all"
+    if opts.moves and not every and not re.fullmatch(r"0*[1-9]\d*", opts.moves):
+        print("error: --moves takes a number from 1, so that the user can see what was just played, or all",
+              file=sys.stderr)
+        return 1
+    lead = int(opts.moves) if opts.moves and not every else None
     try:
         board, node, game = resolve_position(opts)
         if opts.before:
@@ -180,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
 
     meta = game_meta(opts.pgn)
     white_bottom = not opts.flip and meta.get("orientation") != "black"
-    context = None if opts.full else 1
+    context = None if every else lead or 1
     out = {"game": game_link(game, node.ply() if node is not None else None, white_bottom, meta.get("url")),
            "board": analysis_link(board, white_bottom, context)}
     if opts.line:
@@ -192,7 +201,7 @@ def main(argv: list[str] | None = None) -> int:
         start = board.copy()
         line_moves = [start.pop() for _ in range(n)][::-1]
         out["line_san"] = start.variation_san(line_moves) if line_moves else ""
-        total = None if opts.full or passed else n + (context or 0)
+        total = None if every or passed else n + (context or 0)
         _, played = last_moves(board, total)
         offset = len(played) - n  # moves before the line (context)
         variations, alt_sans = [], []
@@ -235,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
         if out["game"]:
             out["note"] = ("the game link is at the move before the line; the board link is the "
                            "line's last move; the line link has the whole line")
-    out["fen"] = board.fen()
+    # Don't print the position's FEN here: agents mixed it into the links when they wrote them again.
     if opts.json:
         print(json.dumps(out, indent=2))
     else:

@@ -90,6 +90,7 @@ When to do it is in `AGENTS.md`, because it comes up while using the skill. How:
 - **The user's files** (`folders.py`, `paths.py`): the tools never choose or guess between two folders with chess, and `folders.py` reports facts without deciding.
 - **Engines** (installing, using and measuring them: `install_engine.py`, `benchmark_engine.py`, and all that ask one, such as `eval_many.py` and `analyze_game.py`): none is the default, they come from `install_engine.py` and not from a package manager, and the tools take them all in the same way.
 - **The boards** (`live_board.py`, `render_board.py`, `web/`, themes): the conversation stays in the chat, only Lichess's marks are used, positions come from a tool and never from the agent's head, and without a theme everything looks like Lichess.
+- **Links** (`links.py`): the position before the move stays inside each board link, and no other position is printed next to it, because agents mix them up.
 - **Libraries**: the tools need no package besides python-chess, which comes with the skill, unchanged. What is shipped must have a license that the GPL accepts.
   *Why these are apart:* they were most of a file of 56 KB that had to be read before any change, and a change needs one or two of them (2026-12-29).
 
@@ -139,6 +140,8 @@ To find out whether a tool or a piece of documentation earns its place, give two
 - Hide the key, and forbid saved reviews, the web and other files. *Why:* the reviews in `data/games/` contain the answers.
 - Decide for each test what the agents can reach besides the prompt: their own memory (what they keep between conversations, apart from the skill's files), the user's settings and chess, the real home folder. Turn the memory off if it would only get in the way, and leave it on if how it works with the skill is part of the question. Afterward, look at where they really wrote.
   *Why:* it changes the result without being in the prompt, so it's easy to miss. In the first test of splitting `SKILL.md` (2026-12-29), 7 of the 8 agents asked to remember a game wrote to their own memory, with both versions. Five of them saved nothing with the skill, which looked like a failure of the skill. The notes also ended up in the user's real home folder.
+- Start with the shortest test that shows the problem with the current version, and stop each version as soon as it has clearly failed or passed. Run again only what is still unclear. When only one step goes wrong, test that step: give the agent the tools' output in the prompt, and let it do the rest.
+  *Why:* batches of 8 whole reviews ran for a quarter of an hour each, for versions that had failed in the first two or three (the user's request, 2026-12-30). A prompt with the tools' output showed the same mistake, links copied wrong, in a minute and a half.
 - Decide beforehand what result would change your mind. *Why:* afterward, any small difference can be made to support what you already thought.
 - Grade blind: shuffle, judge, then reveal who wrote which. *Why:* you already have an opinion about which should win.
 - Ask each agent what misled it. *Why:* scores don't show it. The agent using `motifs.py` reported that it called a plain queen trade a fork.

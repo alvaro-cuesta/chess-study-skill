@@ -37,8 +37,11 @@ class Links(TempDirTest):
         out = self.links("game.pgn", "--at", "2w")
         self.assertEqual(out["game"], "https://lichess.org/abcd1234#3")
         game = opened(out["board"])
-        self.assertEqual(game.end().board().fen(), out["fen"])
         self.assertEqual([m.uci() for m in game.mainline_moves()], ["g1f3"])  # one move before
+        after = game.end().board().fen()
+        self.assertEqual(after, "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2")
+        # Agents mixed the position after the move into the link when it was printed next to it.
+        self.assertNotIn(after.split()[0], run(links.main, "game.pgn", "--at", "2w")[1])
 
     def test_before_and_from_blacks_side(self):
         out = self.links("game.pgn", "--at", "2b", "--before", "--flip")
@@ -51,19 +54,36 @@ class Links(TempDirTest):
                          "--open", "1")
         self.assertEqual((out["line_san"], out["alt_san"]), ("3. Bc4 Bc5 4. O-O", "3. d4 exd4 | 3... Nf6"))
         game = opened(out["line"])
-        self.assertEqual(game.end().board().fen(), out["fen"])
+        self.assertEqual([m.san() for m in game.mainline()], ["Nc6", "Bc4", "Bc5", "O-O"])
         before = game.next()  # 2... Nc6, the move before the line
         self.assertEqual([v.san() for v in before.variations], ["Bc4", "d4"])
         self.assertEqual([v.san() for v in before.next().variations], ["Bc5", "Nf6"])
         self.assertTrue(out["line"].endswith("#5"))
 
-    def test_full_starts_from_the_first_move(self):
-        self.assertEqual(len(list(opened(self.links("game.pgn", "--full")["board"]).mainline_moves())), 6)
+    def test_how_many_moves_lead_to_it(self):
+        def played(link):
+            return [n.san() for n in opened(link).mainline()]
+        self.assertEqual(played(self.links("game.pgn", "--at", "3b", "--moves", "4")["board"]), ["Nf3", "Nc6", "Bb5", "a6"])
+        self.assertEqual(played(self.links("game.pgn", "--at", "3b", "--moves", "1")["board"]), ["a6"])
+        self.assertEqual(played(self.links("game.pgn", "--at", "1w")["board"]), ["e4"])  # there are no more
+        before = self.links("game.pgn", "--at", "3b", "--before")
+        self.assertEqual(played(before["board"]), ["Bb5"])  # without the move to find
+        line = ("game.pgn", "--at", "2b", "--line", "Bc4 Bc5")
+        self.assertEqual(played(self.links(*line)["line"]), ["Nc6", "Bc4", "Bc5"])
+        out = self.links(*line, "--moves", "3", "--open", "start")
+        self.assertEqual(played(out["line"]), ["e5", "Nf3", "Nc6", "Bc4", "Bc5"])
+        self.assertTrue(out["line"].endswith("#4"))  # still opens where the line starts
+        for bad in ("0", "-2", "two"):
+            self.assertIn("a number from 1", run(links.main, "game.pgn", f"--moves={bad}")[2])
+
+    def test_all_starts_from_the_first_move(self):
+        self.assertEqual(len(list(opened(self.links("game.pgn", "--moves", "all")["board"]).mainline_moves())), 6)
 
     def test_a_bare_position_and_a_pass(self):
-        for args in (["--fen", chess.STARTING_FEN], ["game.pgn", "--at", "1w", "--line", "pass"]):
-            out = self.links(*args)
-            self.assertIn("/analysis/standard/" + out["fen"].replace(" ", "_"), out["board"])
+        after_pass = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR_w_KQkq_-_1_2"
+        for args, fen in ((["--fen", chess.STARTING_FEN], chess.STARTING_FEN.replace(" ", "_")),
+                          (["game.pgn", "--at", "1w", "--line", "pass"], after_pass)):
+            self.assertIn("/analysis/standard/" + fen, self.links(*args)["board"])
 
     def test_errors(self):
         for args in (["game.pgn", "--at", "9w"], ["--fen", "nonsense"], ["game.pgn", "--at", "start", "--before"],
