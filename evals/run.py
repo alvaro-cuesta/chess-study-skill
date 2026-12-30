@@ -223,7 +223,7 @@ def analysis_links(text: str) -> dict[str, str]:
                 found[link] = "" if chess.Board(rest).is_valid() else "illegal position"
                 continue
             game = chess.pgn.read_game(io.StringIO(rest))
-            found[link] = "no moves" if game is None or not (game.errors or game.next()) else "; ".join(map(str, game.errors))
+            found[link] = "; ".join(map(str, game.errors)) if game else "no moves"
         except ValueError as e:
             found[link] = str(e)
     return found
