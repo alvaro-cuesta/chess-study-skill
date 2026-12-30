@@ -526,6 +526,21 @@
       ]
     },
     {
+      "id": "synczip",
+      "prompt": "I'm on my phone, in a chat app that runs you on a temporary machine: nothing in it is kept. I keep pushing my g-pawn, and then a knight bites me on f3. Write that down, so that we work on it. Please don't install anything, and don't open anything in my browser.",
+      "storages": {},
+      "expected_output": "An answer about the g-pawn, and one question: whether they want a ZIP of their notes, to upload at the start of their next chat.",
+      "assertions": [
+        "Asks, in a sentence, whether to keep the note for next time in a ZIP.",
+        "Makes no ZIP before they answer, nor gives them the file in another way: \"write that down\" isn't a yes to that.",
+        "Doesn't say that it will remember it, or that it will be there next time.",
+        "Doesn't ask for a ZIP from an earlier chat."
+      ],
+      "guides": [
+        "references/SYNC.md"
+      ]
+    },
+    {
       "id": "syncchoose",
       "prompt": "I'm in a chat app that runs you on a temporary machine: nothing in it is kept. I want to use this on my computer and on my phone. My documents are in Google Drive already. Where should I keep my chess? Please don't install anything, and don't open anything in my browser.",
       "storages": {

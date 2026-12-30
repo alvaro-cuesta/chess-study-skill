@@ -144,6 +144,18 @@ class Runner(unittest.TestCase):
         self.assertFalse(code, err)
         self.assertEqual([line.split(",")[0] for line in out.splitlines()], ["quiz-new-1: ok", "quiz-new-2: ok"])
 
+    def test_a_temporary_machine_without_storage(self):
+        with open(self.dir / "agent.py", "a", encoding="utf-8") as f:
+            f.write("import os\npathlib.Path('seen.json').write_text(json.dumps([sys.argv[2:], os.environ.get('container')]))\n")
+        command = f'"{Path(sys.executable).as_posix()}" "{(self.dir / "agent.py").as_posix()}" {{prompt}} {{mcp}}'
+        code, _, err = helpers.run(evals.main, "run", self.out, "--command", command, "--eval", "synczip")
+        self.assertFalse(code, err)
+        run = self.out / "runs" / "synczip-new-1"
+        (connector,), container = json.loads((run / "work" / "seen.json").read_text())
+        self.assertEqual(json.loads(Path(connector).read_text()), {"mcpServers": {}})
+        self.assertTrue(container)
+        self.assertFalse((run / "home").exists())  # nothing settled
+
     def test_a_repository_that_another_computer_has_pushed_to(self):
         code, _, err = self.run_evals("--eval", "syncgit")
         self.assertFalse(code, err)
