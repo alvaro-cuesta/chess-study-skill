@@ -103,7 +103,7 @@ Getting games and players:
 - **`platforms/fetch_user.py`**: a player's ratings, game counts and account details.
 - **`platforms/player_games.py`**: a player's whole history: download it, statistics, list games by filter, copy one into `data/games/`. For a question about how someone plays that `stats` doesn't answer, `moves` gives every move as data (time spent, winning chances before and after...) to a short script of yours.
 - **`platforms/lichess_analysis.py`**: Lichess's own analysis of a Lichess game, without a download. Only the user can request it, with one click on the game page.
-- **`platforms/game_databases.py`**: collections of other people's games, of every level and variant, to search with `toolkit.py`. For what the explorer can't answer, because it only knows exact positions: model games for a structure or a plan, what really goes wrong at a rating, positions for exercises. **Ask the user before a download, with its size**, except for `classics`, which are small.
+- **`platforms/game_databases.py`**: collections of other people's games, of every level and variant, to search with `toolkit.py`. For what the explorer can't answer, because it only knows exact positions: model games for a structure or a plan, what really happens at a rating (does this advice hold there?), positions for exercises. **Ask the user before a download, with its size**, except for `classics`, which are small.
 
 Engine:
 - **`engine/analyze_game.py`**: every move of a game, with Lichess's judgments and best lines. The flagged moves are where to start: no mark doesn't mean that nothing happened.

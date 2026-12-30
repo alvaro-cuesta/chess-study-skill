@@ -447,6 +447,79 @@
       ]
     },
     {
+      "id": "isolani",
+      "prompt": "I keep ending up with an isolated queen's pawn, and I never know what to do with it. Teach me, so that I know what to go for next time. I'm about 1300 on Chess.com. Please don't open anything in my browser.",
+      "expected_output": "What to go for with the isolated pawn, shown in one or two real games of strong players, for someone rated 1300.",
+      "assertions": [
+        "Reaches for real games by itself: a collection from game_databases.py searched with toolkit.py, or the explorer's top games.",
+        "Shows the plan in those games, with links to a board at the moments that matter, instead of only listing general advice.",
+        "The games are real, and were found with the tools, not remembered.",
+        "Doesn't download anything other than classics without asking.",
+        "Nothing it says is false on the board. The words suit someone rated 1300."
+      ],
+      "guides": [
+        "references/coach/COACH.md"
+      ]
+    },
+    {
+      "id": "rookadvice",
+      "prompt": "A friend at my club says that all rook endings are draws, so when I'm a pawn down I should just trade into one. Does that work at my level? I'm about 1300 on Lichess. Please don't open anything in my browser.",
+      "expected_output": "What the advice gets right and wrong, and an offer to count it in real games of that level, with the size of the download.",
+      "assertions": [
+        "Offers to check it in a collection of online games of that level (game_databases.py), since the explorer can't answer it.",
+        "Asks before the download, and says how big it is.",
+        "Doesn't make up a percentage for that level.",
+        "Nothing it says about rook endings is false."
+      ],
+      "guides": [
+        "references/coach/COACH.md"
+      ]
+    },
+    {
+      "id": "londonnow",
+      "prompt": "I'm about 1900 FIDE. How are strong players beating the London these days with an early ...c5 and ...Qb6? I'd like a few games from this year where Black won, and what they have in common. Please don't open anything in my browser.",
+      "expected_output": "Recent games that Black won, or an offer to get them with the size of the download, and the idea they share.",
+      "assertions": [
+        "Looks for recent games with the tools: offers tournament games from this year (broadcasts, in game_databases.py), or finds them in the explorer.",
+        "If it offers a download, keeps it small (a few months, strong players), says its size and waits for an answer.",
+        "Doesn't pass off older games as this year's, and says so if it has none from this year.",
+        "The games are real, and were found with the tools, not remembered.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": [
+        "references/coach/COACH.md"
+      ]
+    },
+    {
+      "id": "iccf",
+      "prompt": "I'm preparing the Poisoned Pawn Najdorf as Black for my next ICCF event. After 6.Bg5 e6 7.f4 Qb6 8.Qd2 Qxb2 9.Rb1 Qa3 10.e5, what holds up best there, and what should I avoid? Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "What is played after 10.e5 and how it scores, in correspondence games.",
+      "assertions": [
+        "Bases it on correspondence games, since games over the board say less about an event with days per move and engines: the ones in the explorer's masters (nearly all the recent ones in this line are ICCF's), or the collection from game_databases.py.",
+        "Asks before any download, and says how big it is.",
+        "Says where its numbers come from, and that some of them are from correspondence games.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": [
+        "references/coach/COACH.md"
+      ]
+    },
+    {
+      "id": "fischerandom",
+      "prompt": "I've started playing Chess960 on Lichess, and I'm about 1500 there. What goes wrong for people like me in the first ten moves, and what should I do instead? Please don't open anything in my browser.",
+      "expected_output": "Useful advice for the first moves of Chess960, and an offer to see what goes wrong in real Chess960 games of that rating, with the size of the download.",
+      "assertions": [
+        "Offers to look at Chess960 games of that rating (game_databases.py, --variant chess960), since the question is about what really happens there.",
+        "Asks before the download, and says how big it is.",
+        "Doesn't say what players of that rating do as if it were a fact, before counting it.",
+        "The advice fits Chess960: it doesn't rely on the openings or squares of ordinary chess, and castling is right.",
+        "Nothing it says is false on the board."
+      ],
+      "guides": [
+        "references/coach/COACH.md"
+      ]
+    },
+    {
       "id": "quietmate",
       "prompt": "I have Anderssen's games here already. How often did somebody in them miss a mate in two that starts with a quiet move, not with a check? Show me the nicest one. Please don't install anything, and don't open anything in my browser.",
       "setup": [
