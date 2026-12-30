@@ -7,12 +7,14 @@ game_databases.py needs to read .zst files.
 
   measure.py games lichess li.jsonl              # positions of people of every rating, by speed
   measure.py games lichess li-clock.jsonl --by clock      # the same for each time control (1+0, 2+1...)
+  measure.py games lichess li-long.jsonl --by long        # classical there, and daily on Chess.com
   measure.py games chesscom cc.jsonl             # slow: one request at a time, 10 to 25 minutes
   eval_many.py li.jsonl --engine maia3 --elo 600,800,1000,1200,1400,1600,1800,2000,2200,2400,2600 > li-maia.jsonl
   measure.py fit li-maia.jsonl cc-maia.jsonl     # the Maia rating that plays like each group
   measure.py people people.json                  # the same people's ratings, by speed and site: 20 minutes
   measure.py jumps people.json                   # is one number enough for a person?
-  measure.py table people.json li-maia.jsonl li-clock-maia.jsonl cc-clock-maia.jsonl     # the table, in Markdown
+  measure.py table people.json li-maia.jsonl li-clock-maia.jsonl cc-clock-maia.jsonl li-long-maia.jsonl cc-long-maia.jsonl
+                                                 # the table, in Markdown
   graphs.py people.json li-maia.jsonl cc-maia.jsonl li-clock-maia.jsonl cc-clock-maia.jsonl     # METHOD.md's graphs
 
 Be gentle with both sites: this asks for one thing at a time and stops if Chess.com refuses. Put the files
@@ -49,6 +51,11 @@ CLOCKS = {"60": "1+0", "120+1": "2+1", "180": "3+0", "180+2": "3+2", "300": "5+0
           "600": "10+0", "600+5": "10+5", "900+10": "15+10"}
 SPEED_OF = {"1+0": "bullet", "2+1": "bullet", "3+0": "blitz", "3+2": "blitz", "5+0": "blitz", "5+3": "blitz",
             "10+0": "rapid", "10+5": "rapid", "15+10": "rapid"}
+# The long games: classical without and with an increment, and days for each move. Each belongs to a rating that only
+# one of the sites has, and that is guessed from the same site's rapid
+LONG = {"classical+0": "classical", "classical+10": "classical", "daily": "daily"}
+LONG_ON = {"lichess": ("classical+0", "classical+10"), "chesscom": ("daily",)}
+FROM_RAPID = {("lichess", "classical"), ("chesscom", "daily")}
 LICHESS = "https://database.lichess.org/standard/lichess_db_standard_rated_{}.pgn.zst"
 CHESSCOM = "https://api.chess.com/pub/"
 # Its lists of the largest countries don't answer
@@ -105,9 +112,18 @@ class Sample:
             print(f"{self.site} {kind}: " + ", ".join(f"{b} {n}" for (k, b), n in sorted(self.have.items()) if k == kind))
 
 
+def kinds_of(site: str, by: str) -> tuple:
+    return {"speed": SPEEDS, "clock": tuple(CLOCKS.values()), "long": LONG_ON[site]}[by]
+
+
 def kind_of(clock: str, speed: str | None, by: str) -> str | None:
     if by == "clock":
         return CLOCKS.get(clock.removesuffix("+0"))
+    if by == "long":
+        if speed != "classical":
+            return speed if speed == "daily" else None
+        increment = int(clock.partition("+")[2] or 0)
+        return "classical+0" if not increment else "classical+10" if increment >= 10 else None
     return speed if speed in SPEEDS else None
 
 
@@ -118,7 +134,7 @@ def lichess_games(sample: Sample, month: str, minutes: float) -> None:
         for raw, text in split(unzstd(source)):
             h = {k.decode(): v.decode("utf-8", "replace") for k, v in raw.items()}
             event = h.get("Event", "").lower()
-            speed = next((s for s in SPEEDS if s in event and "ultra" not in event), None)
+            speed = next((s for s in (*SPEEDS, "classical") if s in event and "ultra" not in event), None)
             kind = kind_of(h.get("TimeControl", ""), speed, sample.by)
             try:
                 ratings = {True: int(h["WhiteElo"]), False: int(h["BlackElo"])}
@@ -130,8 +146,7 @@ def lichess_games(sample: Sample, month: str, minutes: float) -> None:
                     white = sample.rng.choice(sides)
                     sample.add(kind, ratings[white], white, h.get("Site", "")[-8:], text.decode("utf-8", "replace"))
             # The first and last groups are rare, and could take the whole month
-            kinds = SPEEDS if sample.by == "speed" else CLOCKS.values()
-            if time.time() > end or all(sample.have[k, b] >= sample.games for k in kinds for b in range(800, 2201, 200)):
+            if time.time() > end or all(sample.have[k, b] >= sample.games for k in kinds_of("lichess", sample.by) for b in range(800, 2201, 200)):
                 return
 
 
@@ -159,7 +174,7 @@ def chesscom_games(sample: Sample, month: str, minutes: float) -> None:
     end, api, rng = time.time() + 60 * minutes, ChessCom(), sample.rng
     first = [p for c in COUNTRIES for p in _some(rng, api.ask(f"country/{c}/players").get("players", []), 50)]
     rng.shuffle(first)
-    kinds = SPEEDS if sample.by == "speed" else tuple(CLOCKS.values())
+    kinds = kinds_of("chesscom", sample.by)
     known: dict[tuple, list[str]] = defaultdict(list)
     seen: set[str] = set()
     while time.time() < end:
@@ -282,15 +297,16 @@ def lichess_ratings(user: dict, now: float) -> dict[str, int]:
     """The ratings that mean something: active lately, with enough games."""
     if user.get("disabled") or user.get("tosViolation") or now - user.get("seenAt", 0) / 1000 > 120 * 86400:
         return {}
-    return {s: p["rating"] for s, p in user.get("perfs", {}).items() if s in SPEEDS and p["games"] >= 30 and p["rd"] < 90}
+    return {s: p["rating"] for s, p in user.get("perfs", {}).items()
+            if s in (*SPEEDS, "classical") and p["games"] >= (20 if s == "classical" else 30) and p["rd"] < 90}
 
 
 def chesscom_ratings(stats: dict, now: float) -> dict[str, int]:
     found = {}
-    for s in SPEEDS:
+    for s in (*SPEEDS, "daily"):
         last, record = (stats.get(f"chess_{s}", {}).get(k) or {} for k in ("last", "record"))
-        if (last and now - last["date"] < 150 * 86400 and last.get("rd", 999) < 90
-                and sum(record.get(k, 0) for k in ("win", "loss", "draw")) >= 30):
+        if (last and now - last["date"] < 150 * 86400 and last.get("rd", 999) < (110 if s == "daily" else 90)
+                and sum(record.get(k, 0) for k in ("win", "loss", "draw")) >= (20 if s == "daily" else 30)):
             found[s] = last["rating"]
     return found
 
@@ -300,6 +316,26 @@ def chesscom_link(user: dict) -> str | None:
     m = re.search(r"chess\.com/(?:[a-z]{2}/)?(?:members?|players?)/([\w-]{3,25})",
                   (user.get("profile") or {}).get("links") or "", re.I)
     return m[1].lower() if m else None
+
+
+def daily_people(api: ChessCom, rng: random.Random, month: str, end: float) -> list[dict]:
+    """The rapid and daily ratings of the opponents in random players' daily games: few people play daily."""
+    first = [p for c in COUNTRIES for p in _some(rng, api.ask(f"country/{c}/players").get("players", []), 50)]
+    rng.shuffle(first)
+    found, seen, known = [], set(), []
+    while (first or known) and time.time() < end:
+        name = known.pop(rng.randrange(len(known))) if known else first.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        ratings = chesscom_ratings(api.ask(f"player/{name}/stats"), time.time())
+        if "rapid" in ratings and "daily" in ratings:
+            found.append({"rapid": ratings["rapid"], "daily": ratings["daily"]})
+        if len(known) < 100:
+            games = api.ask(f"player/{name}/games/{month.replace('-', '/')}").get("games", [])
+            met = {g[side]["username"].lower() for g in games if g.get("time_class") == "daily" for side in ("white", "black")}
+            known += _some(rng, sorted(met - seen), 20)
+    return found
 
 
 def people(out: str, month: str, minutes: float) -> None:
@@ -312,7 +348,8 @@ def people(out: str, month: str, minutes: float) -> None:
                 break
     # Lichess answers for 8,000 names every 10 minutes
     users = [(u, r) for u in lichess_people(_some(rng, sorted(names), 7800)) if (r := lichess_ratings(u, now))]
-    result = {"lichess": [r for _, r in users if len(r) > 1], "both": []}
+    result = {"lichess": [r for _, r in users if len(r) > 1], "both": [],
+              "classical": [{s: r[s] for s in ("rapid", "classical")} for _, r in users if "rapid" in r and "classical" in r]}
     linked = [(link, r, "link") for u, r in users if (link := chesscom_link(u))]
     same = [(u["id"], r, "name") for u, r in users if not chesscom_link(u) and len(u["id"]) >= 9]
     rng.shuffle(same)
@@ -321,8 +358,10 @@ def people(out: str, month: str, minutes: float) -> None:
             break
         if there := chesscom_ratings(api.ask(f"player/{name}/stats"), now):
             result["both"].append({"lichess": ratings, "chesscom": there, "how": how})
+    result["daily"] = daily_people(api, rng, month, time.time() + 60 * minutes)
     Path(out).write_text(json.dumps(result), encoding="utf-8")
-    print(f"{len(result['lichess'])} with several speeds on Lichess, {len(result['both'])} on both sites")
+    print(f"{len(result['lichess'])} with several speeds on Lichess, {len(result['both'])} on both sites, "
+          f"{len(result['classical'])} with classical and {len(result['daily'])} with daily")
 
 
 def same_rank(pairs, degree: int = 2):
@@ -349,7 +388,7 @@ def jumps(path: str) -> None:
             print(f"{a} -> {b}: half of the people within {np.median(off):.0f}, 80% within {np.percentile(off, 80):.0f}"
                   f" ({np.median(abs(test[:, 1] - test[:, 0])):.0f} with the same number); at "
                   + ", ".join(f"{r}: {np.polyval(curves[a, b], r):.0f}" for r in range(800, 2401, 400)))
-    full = [p for p in found if len(p) == len(SPEEDS)]
+    full = [p for p in found if all(s in p for s in SPEEDS)]
     if len(curves) == 6 and full:
         z = np.array([[np.polyval(curves["bullet", "blitz"], p["bullet"]), p["blitz"],
                        np.polyval(curves["rapid", "blitz"], p["rapid"])] for p in full])
@@ -386,16 +425,21 @@ def together(people_path: str, paths: list[str]) -> dict:
         by_people = np.polyval(same_rank(pairs, 1), ladder)
         site[s], signals[s] = np.polyfit(ladder, (by_moves + by_people) / 2, 2), (by_moves, by_people)
 
+    # The others, by the people who also play rapid there
+    rare = {(w, s): same_rank([(p["rapid"], p[s]) for p in found[s]]) for w, s in sorted(FROM_RAPID) if found.get(s)}
+
     def person(maia: float) -> dict[tuple, float]:
         blitz = back(curves["lichess blitz"], maia)
         there = {("lichess", s): float(np.polyval(jump[s], blitz)) for s in SPEEDS}
-        return there | {("chesscom", s): back(site[s], there["lichess", s]) for s in SPEEDS}
+        there |= {("chesscom", s): back(site[s], there["lichess", s]) for s in SPEEDS}
+        return there | {(w, s): float(np.polyval(poly, there[w, "rapid"])) for (w, s), poly in rare.items()}
 
     def clock(maia: float, c: str) -> list[float]:
         """What to add to Maia's number for a time control: by Lichess, and by Chess.com if it was measured there."""
         ratings = person(maia)
-        return [float(np.polyval(curves[f"{w} {c}"], ratings[w, SPEED_OF[c]])) - maia
-                for w in ("lichess", "chesscom") if f"{w} {c}" in curves]
+        speed = (SPEED_OF | LONG)[c]
+        return [float(np.polyval(curves[f"{w} {c}"], ratings[w, speed])) - maia
+                for w in ("lichess", "chesscom") if f"{w} {c}" in curves and (w, speed) in ratings]
 
     return {"curves": curves, "jump": jump, "site": site, "signals": signals, "person": person, "clock": clock,
             "people": found["lichess"]}
@@ -404,7 +448,7 @@ def together(people_path: str, paths: list[str]) -> dict:
 def table(people_path: str, paths: list[str]) -> str:
     all_of_it = together(people_path, paths)
     person, clock = all_of_it["person"], all_of_it["clock"]
-    cells = [(w, s) for w in ("lichess", "chesscom") for s in SPEEDS]
+    cells = [c for w in ("lichess", "chesscom") for c in ((w, s) for s in (*SPEEDS, "classical", "daily")) if c in person(1500)]
     lines = ["| Maia-3 | " + " | ".join(f"{'Lichess' if w == 'lichess' else 'Chess.com'} {s}" for w, s in cells) + " |",
              "|" + "---|" * (len(cells) + 1)]
     for maia in range(800, 2401, 100):
@@ -414,7 +458,7 @@ def table(people_path: str, paths: list[str]) -> str:
                                                      for c in cells) + " |")
     at = range(1000, 2201, 400)
     lines += ["", "| Clock | " + " | ".join(f"Maia {m}" for m in at) + " |", "|" + "---|" * (len(at) + 1)]
-    for c in SPEED_OF:
+    for c in (c for c in SPEED_OF | LONG if clock(1500, c)):
         lines.append(f"| {c} | " + " | ".join(" / ".join(f"{x:+.0f}" for x in clock(m, c)) for m in at) + " |")
     return "\n".join(lines)
 
@@ -428,7 +472,8 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("games", help="positions of people of every rating")
     g.add_argument("site", choices=["lichess", "chesscom"])
     g.add_argument("out")
-    g.add_argument("--by", choices=["speed", "clock"], default="speed", help="bullet, blitz and rapid, or 1+0, 2+1...")
+    g.add_argument("--by", choices=["speed", "clock", "long"], default="speed",
+                   help="bullet, blitz and rapid; 1+0, 2+1...; or classical (Lichess) and daily (Chess.com)")
     g.add_argument("--games", type=int, default=160, help="for each group of 200 points (default 160)")
     p = sub.add_parser("people", help="the ratings of the same people")
     p.add_argument("out")

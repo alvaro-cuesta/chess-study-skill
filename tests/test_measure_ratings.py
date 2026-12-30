@@ -54,6 +54,12 @@ class Games(unittest.TestCase):
         rows = self.lichess(pgn(1350, 3000, "120+1", "Rated Bullet game") + pgn(1350, 3000, "61+0"), self.sample("clock"))
         self.assertEqual({r["kind"] for r in rows}, {"2+1"})
 
+    def test_classical_goes_by_its_increment(self):
+        event = "Rated Classical game"
+        rows = self.lichess(pgn(900, 3000, "1800+0", event) + pgn(1100, 3000, "1800+20", event) + pgn(1300, 3000, "1200+5", event)
+                            + pgn(1500, 3000), self.sample("long"))
+        self.assertEqual({(r["rating"], r["kind"]) for r in rows}, {(900, "classical+0"), (1100, "classical+10")})
+
 
 class ChessCom(unittest.TestCase):
     def answer(self, asked):
@@ -75,6 +81,24 @@ class ChessCom(unittest.TestCase):
         self.assertEqual({k: n for k, n in s.have.items() if n}, {("blitz", 800): 1})
         self.assertIn("https://api.chess.com/pub/player/first/games/2026/11", asked)
         self.assertNotIn("someone", s.out.getvalue())
+
+    def test_finds_who_plays_daily_by_their_opponents(self):
+        last = {"date": 1000, "rd": 40}
+        stats = {f"chess_{s}": {"last": last | {"rating": r}, "record": {"win": 40, "loss": 0, "draw": 0}}
+                 for s, r in (("rapid", 900), ("daily", 1100))}
+
+        def get(url):
+            if url.endswith("/stats"):
+                return stats if "/other/" in url else {}
+            if url.endswith("/players"):
+                return {"players": ["first"] if "country/PT" in url else []}
+            return {"games": [{"time_class": kind, "white": {"username": "First"}, "black": {"username": who}}
+                              for kind, who in (("daily", "Other"), ("rapid", "Not_this"))]}
+        with mock.patch.object(measure, "http_get_json", side_effect=get) as asked, mock.patch.object(measure.time, "sleep"), \
+                mock.patch.object(measure.time, "time", return_value=1000):
+            found = measure.daily_people(measure.ChessCom(), random.Random(1), "2026-11", 1001)
+        self.assertEqual(found, [{"rapid": 900, "daily": 1100}])
+        self.assertNotIn("not_this", str(asked.call_args_list))
 
     def test_stops_when_refused(self):
         refusal = measure.FetchError("HTTP 429 for x")
@@ -140,7 +164,11 @@ class Fit(unittest.TestCase):
         blitz = rng.normal(1500, 300, 1500)
         lichess = [{"blitz": b, "bullet": b, "rapid": b + 100} for b in blitz]
         both = [{"lichess": p, "chesscom": {s: r - 300 for s, r in p.items()}} for p in lichess[:200]]
-        people = mock.Mock(read_text=lambda **_: json.dumps({"lichess": lichess, "both": both}))
+        # Classical is 50 above rapid and daily 50 below, and both are worth 150 more than a blitz game
+        rare = {s: [{"rapid": b, s: b + more} for b in blitz] for s, more in (("classical", 50), ("daily", -50))}
+        for kind, more in (("lichess classical+0", 50), ("lichess classical+10", 50), ("chesscom daily", 450)):
+            found[kind] = asked("", "", more)
+        people = mock.Mock(read_text=lambda **_: json.dumps({"lichess": lichess, "both": both} | rare))
         for speed in measure.SPEEDS:
             up = 100 if speed == "rapid" else 0
             found[f"lichess {speed}"], found[f"chesscom {speed}"] = asked("", "", 50 - up), asked("", "", 350 - up)
@@ -152,11 +180,14 @@ class Fit(unittest.TestCase):
             text = measure.table("people.json", [])
         row = next(line for line in text.splitlines() if "**1550**" in line or "**1600**" in line)
         cells = [int(c) for c in row.replace("*", "").strip("| ").split("|")]
-        for got, right in zip(cells, [1600, 1550, 1550, 1650, 1250, 1250, 1350]):
+        for got, right in zip(cells, [1600, 1550, 1550, 1650, 1700, 1250, 1250, 1350, 1300]):
             self.assertAlmostEqual(got, right, delta=20)
         clock = next(line for line in text.splitlines() if line.startswith("| 3+2"))
         for change in clock.split("|")[3].split("/"):
             self.assertAlmostEqual(int(change), 0, delta=20)
+        for kind in measure.LONG:
+            line = next(line for line in text.splitlines() if line.startswith(f"| {kind} "))
+            self.assertAlmostEqual(int(line.split("|")[3]), 150, delta=20)
 
     def test_draws_the_graphs(self):
         with mock.patch.object(sys, "path", sys.path[:]), mock.patch.dict(sys.modules, measure=measure):

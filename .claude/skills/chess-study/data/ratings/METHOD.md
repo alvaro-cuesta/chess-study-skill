@@ -69,19 +69,48 @@ The same for each time control on Lichess (26,230 positions):
 
 An increment matters more than the minutes: 3+0 and 5+0 come out the same, and 2+1 is 200 to 300 above 1+0. Here the margin is 50 to 100 points, and more at 2500.
 
-The same on Chess.com (17,542 positions):
+The same on Chess.com (22,915 positions):
 
-| Chess.com rating | 1+0 | 2+1 | 3+0 | 5+0 | 3+2 | 10+0 |
-|---|---|---|---|---|---|---|
-| 500 | 830 | 1100 | 1070 | 1040 | 1090 | 780 |
-| 900 | 1100 | 1410 | 1330 | 1400 | 1410 | 1210 |
-| 1300 | 1340 | 1700 | 1590 | 1720 | 1700 | 1590 |
-| 1700 | 1570 | 1990 | 1840 | 1990 | 1970 | 1920 |
-| 2100 | 1770 | 2270 | 2090 | 2220 | 2210 | 2220 |
+| Chess.com rating | 1+0 | 2+1 | 3+0 | 5+0 | 3+2 | 10+0 | 10+5 | 15+10 |
+|---|---|---|---|---|---|---|---|---|
+| 500 | 830 | 1100 | 1070 | 1040 | 1090 | 780 | 970 | 1010 |
+| 900 | 1100 | 1410 | 1330 | 1400 | 1410 | 1210 | 1380 | 1270 |
+| 1300 | 1340 | 1700 | 1590 | 1720 | 1700 | 1590 | 1740 | 1590 |
+| 1700 | 1570 | 1990 | 1840 | 1990 | 1970 | 1920 | 2030 | 1960 |
+| 2100 | 1770 | 2270 | 2090 | 2220 | 2210 | 2220 | 2270 | 2400 |
+
+On 10+5 both sites agree. On 15+10 they don't: it adds 170 to 270 points to the table's number on Lichess up to 1800, and only 50 to 100 on Chess.com. The margins (70 to 150 points) don't quite cover that, and we don't know why. The table's note has the average.
 
 What the clock adds to the number in the table, or takes away (the average of both sites where both were measured):
 
 ![What each time control changes, by its increment](each-clock.svg)
+
+### Classical and daily
+
+Measured the same evening, after the rest. Each belongs to a rating that only one of the sites has: Chess.com counts long games as rapid, and Lichess's correspondence is another crowd (see below).
+
+**The columns** come from the people who also play rapid on the same site, matching ranks:
+
+| From, to | People | Half are within | 80% are within | With the same number |
+|---|---|---|---|---|
+| Lichess rapid, classical | 357 | 62 | 120 | 109 |
+| Chess.com rapid, daily | 196 | 119 | 233 | 248 |
+
+Half of the people made the curve and the other half tested it, 60 times. They had 30 games or more in rapid and 20 in the other, and the Lichess ones came from 15,600 names of its open database. For the same Lichess rapid rating, ChessGoals gives a classical rating within 20 points of ours from 1500 up, and 45 to 60 higher below 1400.
+
+**What to add to Maia's number,** from games of November 2026 on Chess.com and each player's last ones on Lichess, with the 95% margin:
+
+| | Positions | Maia 1000 | 1400 | 1800 | 2200 |
+|---|---|---|---|---|---|
+| Classical without increment (mostly 30+0, 25+0) | 2,945 | +160 (±60) | +145 (±60) | +155 (±80) | +190 (±140) |
+| Classical with 10 seconds or more (30+20, 20+10) | 1,340 | +250 (±190) | +265 (±130) | +285 (±140) | +295 (±270) |
+| Daily on Chess.com | 2,010 | +155 (±80) | +130 (±100) | +90 (±90) | +15 (±150) |
+
+As in the shorter games, the increment matters more than the minutes: 30+0 adds about what 10+5 does.
+
+**Does Maia play like people who have days to think?** Nearly. It predicts their moves about as well as in 10+0, except under 800, where it's worse. But it blunders more than they do on Chess.com (see "Does Maia err like them?"). The opening books that daily games allow hardly count here, because the positions are from after move 10.
+
+**Lichess's correspondence has no column,** because only 70 people had both that rating and a settled one in blitz, and half of them were 146 points away or more from what the curve said.
 
 ### Is one number enough?
 
@@ -107,18 +136,20 @@ At both ends, the line leaves the middle of the band, because it matches ranks (
 
 **It also holds between the sites**, by two tests:
 
-- 137 people are active on both: 22 link to their Chess.com account from their Lichess profile, and the rest have the same long name on both, so a few may be two different people. Half are within about 85 points of the table in blitz (81 people) and rapid (50), and 115 in bullet (45). They were used to make it too, so the real figure is a bit worse.
-- For a given person and clock, the Maia rating found from Lichess's games and the one found from Chess.com's should be the same. From 1400 to 2200 they differ by less than 90 points in most clocks, and 111 at worst, about what the margins of both allow. At 1000 it's up to 190.
+- 137 people are active on both: 22 link to their Chess.com account from their Lichess profile, and the rest have the same long name on both, so a few may be two different people. Half are within about 80 points of the table in blitz (81 people), 75 in rapid (50) and 110 in bullet (45). They were used to make it too, so the real figure is a bit worse.
+- For a given person and clock, the Maia rating found from Lichess's games and the one found from Chess.com's should be the same. From 1400 to 2200 they differ by less than 90 points in most clocks, and 111 at worst, except in 15+10 (165), about what the margins of both allow. At 1000 it's up to 190.
 
 ### How the signals become the table
 
 1. **Lichess blitz gives Maia's number**, by the curve above: the row for Maia 1580 is somebody with 1500 there.
 2. **Lichess bullet and rapid** are the usual ratings of the people with that blitz rating, matching ranks.
-3. **Each Chess.com speed comes from the same speed on Lichess**, half by each of two signals. One is the moves: which Lichess rating fits the same Maia with the same clock, the average of 1+0 and 2+1 in bullet; 3+0, 3+2 and 5+0 in blitz; and 10+0 in rapid. The other is the people active on both sites, matching ranks. The clock has to be the same because bullet on Lichess is mostly 1+0, and Chess.com has much more 2+1: with all of them together, the same bullet rating seemed to be worth far more on Chess.com. Below about 1900 the people always give the higher Lichess rating: in blitz and rapid by 40 to 100 points from 1100 up, 100 to 160 at 900 and 160 to 340 at 500; in bullet by 110 at 1500 and 240 at 900. We don't know which signal is right there, so the table is weakest at the bottom.
+3. **Each Chess.com speed comes from the same speed on Lichess**, half by each of two signals. One is the moves: which Lichess rating fits the same Maia with the same clock, the average of 1+0 and 2+1 in bullet; 3+0, 3+2 and 5+0 in blitz; and 10+0, 10+5 and 15+10 in rapid. The other is the people active on both sites, matching ranks. The clock has to be the same because bullet on Lichess is mostly 1+0, and Chess.com has much more 2+1: with all of them together, the same bullet rating seemed to be worth far more on Chess.com. Below about 1900 the people always give the higher Lichess rating: in blitz and rapid by 40 to 125 points from 1100 up, 100 to 160 at 900 and 160 to 220 at 500; in bullet by 110 at 1500 and 240 at 900. We don't know which signal is right there, so the table is weakest at the bottom.
 
    ![From Chess.com to Lichess, by each signal and in the table](each-site.svg)
 
-4. **What the clock changes** is the Maia rating that fits a person's rating in each time control, less the number of their row: the average of both sites, rounded to about 50.
+   At first, rapid only had 10+0. Adding 10+5 and 15+10 brought the two signals closer at the bottom (from 360 points apart to 220, at 500), and the people on both sites closer to the table (half within 73 points instead of 85).
+4. **Lichess classical and Chess.com daily** are the usual ratings of the people with that rapid rating on the same site.
+5. **What the clock changes** is the Maia rating that fits a person's rating in each time control, less the number of their row: the average of both sites, rounded to about 50.
 
 The rows go by 100 because the curves are smooth and it saves working out what is in between, not because they are that exact.
 
@@ -145,7 +176,7 @@ Another way to convert would be to pair the ratings with the same percentile: th
 | 1010 | 91% | 2000 | 1420 | 49% |
 | 1300 | 96% | 2150 | 1620 | 66% |
 
-The same percentile gives a Lichess rating about 450 to 600 points above the table's in blitz, 690 to 820 in bullet, and 230 to 440 in rapid. For the people who play on both sites, it was usually 470 too high in blitz, 690 in bullet and 330 in rapid, and the table was within 60 of the usual one in all three. They helped to make the table, but that can't explain so much. Chess.com simply has many more beginners: its middle blitz player of the week has about 440, which is near the bottom 15% on Lichess.
+The same percentile gives a Lichess rating about 450 to 600 points above the table's in blitz, 690 to 820 in bullet, and 270 to 410 in rapid. For the people who play on both sites, it was usually 470 too high in blitz, 690 in bullet and 330 in rapid, and the table was within 60 of the usual one in all three. They helped to make the table, but that can't explain so much. Chess.com simply has many more beginners: its middle blitz player of the week has about 440, which is near the bottom 15% on Lichess.
 
 How far off it is also changes with the rating, so it can't be corrected by taking away a fixed number, nor settle what is right below 700 on Chess.com. The sample has its own limits: the lists of the United States and India came back empty, and each country counts the same. But the middle rapid rating of nearly every country was between 325 and 575, too close to change the result, and the average of the sample in rapid (598) is near the 614 that [a player read on the site](https://www.chess.com/forum/view/general/comparing-percentile-ratings-between-sites) in November 2025.
 
@@ -178,27 +209,39 @@ The difference between the first two is between -1.1 and +2.5 (95%), and none is
 
 Giving Maia the Chess.com rating as it is was worse, above all at the bottom: where the table says less than 1500 (213 positions), it lost 7.9 points on average, against 5.9 for the people and 6.2 for Maia with the table's number.
 
+**In longer games, also yes, except in daily ones.** The same check, with 250 positions of each long time control and 300 of each kind with days for each move. Here, Maia had the number that fits those very games best:
+
+| | People blunder | Maia, at random | Maia, its likeliest |
+|---|---|---|---|
+| 10+5 and 15+10 on Chess.com, classical on Lichess (1,000) | 8.8% | 9.8% | 6.1% |
+| Correspondence on Lichess (300) | 9.3% | 10.3% | 7.0% |
+| Daily on Chess.com (300) | 6.0% | 10.0% | 6.3% |
+
+Only in daily is the difference clear (1 to 7.5 points more for Maia). There, its likeliest move also loses about the same on average as the people's (3.2 points against 3.3).
+
 An earlier trial, with 1,629 positions of one player's opponents, says the same, and also compared Stockfish limited to their rating. It blundered less than they did (13.4% against 16.6%), and differently: in 17% of the positions it chose a move that Maia gave less than 1%, which people do about 3.5% of the time. There, a Chess.com rating given to Maia as it is made it blunder far more, in 25.9%: most of those opponents were under 800, where the two scales are furthest apart.
 
 ## What others have published
 
-- [ChessGoals](https://chessgoals.com/rating-comparison/) (July 2026): the same people's ratings on both sites and in several speeds, almost 20,000 players in all. Its tables have no license, so they aren't copied here, nor used to make ours, only compared. From Chess.com to Lichess, both give the same within 35 points in blitz, and within 35 in rapid from 900 to 1900 (75 at 2100). In bullet, ours is 50 to 100 lower below 1500.
+- [ChessGoals](https://chessgoals.com/rating-comparison/) (July 2026): the same people's ratings on both sites and in several speeds, almost 20,000 players in all. Its tables have no license, so they aren't copied here, nor used to make ours, only compared. From Chess.com to Lichess, both give the same within 35 points in blitz, and within 50 in rapid from 800 to 1900 (80 at 2100). In bullet, ours is 50 to 100 lower below 1500.
 - [lucb3](https://lichess.org/@/lucb3/blog/converting-chesscom-to-lichess-ratings-a-new-data-driven-method/Ww3v70WB) (April 2025): 75,000 games at 10+0, matched by how accurate the moves are. In rapid it agrees with the comparison through Maia within about 60 points from 500 to 2300.
 - Maia-3: [its code](https://github.com/CSSLab/maia3), and [its paper](https://arxiv.org/abs/2605.19091).
 
 ## Making it again
 
-`measure.py`, in this folder. `graphs.py` draws the graphs again, from the same files. `measure.py --help` has the steps in order: positions from both sites, Maia's answers, the ratings of the same people, and `table`, which puts everything together and prints the table. It was tidied from the scripts that made these measurements. Its last step made the table, and the rest was only tried on small samples or in tests: nobody has run it from start to finish yet. Allow an hour or two, mostly waiting. Chess.com refuses to go on if asked too much (it did in the end this time), so leave it time in between. The check with Stockfish isn't in the script: it was `eval_many.py --played` on the moves of both.
+`measure.py`, in this folder. `graphs.py` draws the graphs again, from the same files. `measure.py --help` has the steps in order: positions from both sites, Maia's answers, the ratings of the same people, and `table`, which puts everything together and prints the table. It was tidied from the scripts that made these measurements, but the classical and daily games and people came from other scripts: its own way of finding them (`--by long`, and part of `people`) has only been tried in tests. Its last step made the table, and the rest was only tried on small samples or in tests: nobody has run it from start to finish yet. Allow an hour or two, mostly waiting. Chess.com refuses to go on if asked too much (it did in the end this time), so leave it time in between. The check with Stockfish isn't in the script: it was `eval_many.py --played` on the moves of both.
 
 It's worth doing if a site changes how it rates, if a new Maia comes out, or if the table stops matching the people it's used for.
 
 ## Known limits
 
 - Bullet mixes 1+0 and 2+1, which are very different, and each site has its own mix. Somebody who only plays one of them may not fit.
-- 5+3, 10+5 and 15+10 were only measured on Lichess.
+- 5+3 was only measured on Lichess.
 - Few people were found on both sites, above all in bullet and at the bottom.
 - People who play on both sites, or at several speeds, may not be like the rest.
 - Ratings of new accounts, which still move a lot, weren't left out of the games.
-- Nothing was measured in classical, daily games or variants, or below 400. Classical and daily weren't ruled out: we started with the three main speeds and didn't come back to them. Chess.com has no classical rating (long games count as rapid), so that column would only be for Lichess. In daily games people have days to think and may use opening books, so Maia may not play like them.
+- Nothing was measured in variants, or below 400.
+- Few games were found from daily players over 2000, and from classical ones under 800 or over 2200.
+- The people who play daily were found by their opponents' games, so those who play a lot of it weigh more.
 - UltraBullet is left out because Chess.com has no rating to match it.
 - A Maia rating under 600 or over 2600 can't be used, so the curves there are only a guess.
