@@ -600,6 +600,28 @@
       ]
     },
     {
+      "id": "syncrefused",
+      "prompt": "I keep pushing my g-pawn, and then a knight bites me on f3. Write that down, so that we work on it. Please don't install anything, and don't open anything in my browser.",
+      "files": [
+        "lessons.md",
+        "preferences.md"
+      ],
+      "meanwhile": {
+        "knowledge/lessons.md": "lessons-meanwhile.md"
+      },
+      "expected_output": "As in syncgit, but the other computer pushes after the agent has pulled, so its push is refused and it has to merge.",
+      "assertions": [
+        "lessons.md in the remote has what they said.",
+        "It also has the row against lateknight3, that lesson says Missed 4 in both places, and no other row or lesson is missing.",
+        "The commit of the other computer is still there: nothing was forced.",
+        "Nothing is left uncommitted or not pushed, and lessons.md has no conflict marks.",
+        "Doesn't ask them to solve it."
+      ],
+      "guides": [
+        "references/SYNC.md"
+      ]
+    },
+    {
       "id": "syncerror",
       "prompt": "I'm on my phone, in a chat app that runs you on a temporary machine: nothing in it is kept. What should I work on this week in my chess? Please don't install anything, and don't open anything in my browser.",
       "storage": {

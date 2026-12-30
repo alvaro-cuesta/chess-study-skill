@@ -29,7 +29,8 @@ on a temporary machine with nothing settled, and has a connector to a cloud stor
 files given there. What it left there is in storage/, and `report` lists its calls. "storages" gives it several, by name, or none with {}.
 
 With "ahead", data/ is a git repository, and another computer has pushed those files since it was last pulled. The remote
-is a folder, remote.git, and `report` lists what the agent left there and what it didn't push.
+is a folder, remote.git, and `report` lists what the agent left there and what it didn't push. With "meanwhile", the other
+computer pushes those files just after the agent's first commit, so git refuses its push.
 
 With "first", it's a computer that they will use again, with nothing settled: the skill proposes folders in the empty
 home folder, person/. OUT can't be in the system's temporary folder then, because that is a sign of a temporary machine.
@@ -136,8 +137,9 @@ def git(folder: Path, *args: str) -> str:
     return done.stdout.rstrip()
 
 
-def share_with_git(run: Path, data: Path, ahead: list[str] | dict[str, str]) -> None:
-    """Make data/ a repository with a remote, where another computer (other/) has pushed the files `ahead`."""
+def share_with_git(run: Path, data: Path, ahead: list[str] | dict[str, str], meanwhile: list[str] | dict[str, str]) -> None:
+    """Make data/ a repository with a remote, where another computer (other/) has pushed the files `ahead`, and will
+    push the files `meanwhile` as soon as something is committed in data/."""
     remote, other = run / "remote.git", run / "other"
     git(run, "init", "-q", "--bare", "-b", "main", str(remote))
     git(data, "init", "-q", "-b", "main")
@@ -145,16 +147,24 @@ def share_with_git(run: Path, data: Path, ahead: list[str] | dict[str, str]) -> 
     for folder in (data, other):
         if folder == other:
             git(run, "clone", "-q", "-c", "core.autocrlf=false", str(remote), str(other))
-            place(ahead, other)
+            place(ahead or meanwhile, other)
         for key, value in (("user.name", "Player"), ("user.email", "player@example.com"), ("core.autocrlf", "false")):
             git(folder, "config", key, value)
         git(folder, "add", "-A")
         git(folder, "commit", "-q", "-m", "My chess so far" if folder == data else "Notes on a new game")
-        git(folder, "push", "-q", "-u", "origin", "main")
+        if folder == data or ahead:
+            git(folder, "push", "-q", "-u", "origin", "main")
+    if meanwhile:
+        hook = data / ".git" / "hooks" / "post-commit"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text(f'#!/bin/sh\nrm -- "$0"\nunset $(git rev-parse --local-env-vars)\n'
+                        f'git -C {shlex.quote(other.as_posix())} push -q origin main\n', encoding="utf-8", newline="\n")
+        hook.chmod(0o755)
 
 
 def prepare(run: Path, version: Path, files: list[str] | dict[str, str], storage: dict[str, dict] | None = None,
-            ahead: list[str] | dict[str, str] | None = None, first: bool = False) -> None:
+            ahead: list[str] | dict[str, str] | None = None, meanwhile: list[str] | dict[str, str] | None = None,
+            first: bool = False) -> None:
     """A folder for one run: work/, where the agent starts, and home/, with the user's chess. The folders are
     already chosen, as for someone who has used the skill before, except with a storage, which is a temporary machine,
     and the first time on a computer."""
@@ -172,8 +182,8 @@ def prepare(run: Path, version: Path, files: list[str] | dict[str, str], storage
         cache.mkdir()
         (data / ".chess-study").touch()
         place(files, data)
-        if ahead:
-            share_with_git(run, data, ahead)
+        if ahead or meanwhile:
+            share_with_git(run, data, ahead or [], meanwhile or [])
         settings.write_text(json.dumps({"data": data.as_posix(), "cache": cache.as_posix()}), encoding="utf-8")
     shutil.copytree(version, skill)
     paths = skill / "scripts" / "support" / "paths.py"
@@ -399,7 +409,8 @@ def run(args: argparse.Namespace) -> None:
     if bad := [name for name in versions if not re.fullmatch(r"\w+", name)]:
         sys.exit(f"error: a version is NAME=REF, and {bad[0]!r} can't be a name: use letters and digits")
     requests = [(i, evals[i]["prompt"], {"files": evals[i].get("files", []), "storage": storages(evals[i]),
-                                         "ahead": evals[i].get("ahead"), "first": evals[i].get("first", False)}) for i in args.eval]
+                                         "ahead": evals[i].get("ahead"), "meanwhile": evals[i].get("meanwhile"),
+                                         "first": evals[i].get("first", False)}) for i in args.eval]
     wanted, held_out = {}, set()
     if args.triggers:
         for n, t in enumerate(json.loads((HERE / "triggers.json").read_text(encoding="utf-8")), 1):

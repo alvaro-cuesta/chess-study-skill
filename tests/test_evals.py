@@ -42,8 +42,9 @@ class Requests(unittest.TestCase):
                 for guide in e["guides"]:
                     self.assertTrue((SKILL / guide).is_file(), guide)
                 self.assertLessEqual(len({"files", "storage", "storages", "first"} & set(e)), 1, "nothing is settled there")
-                used = [e.get("files", []), e.get("ahead", [])]
-                self.assertTrue("files" in e or "ahead" not in e, "a repository needs something in it")
+                used = [e.get("files", []), e.get("ahead", []), e.get("meanwhile", [])]
+                self.assertFalse({"ahead", "meanwhile"} <= set(e), "only one of them has been tried")
+                self.assertTrue("files" in e or not {"ahead", "meanwhile"} & set(e), "a repository needs something in it")
                 for storage in (evals.storages(e) or {}).values():
                     self.assertLessEqual(set(storage), {"files", "update", "fails", "meanwhile"})
                     used += [storage.get("files", {}), [storage.get("meanwhile", "evals.json")]]
@@ -180,6 +181,25 @@ class Runner(unittest.TestCase):
             _, out, _ = helpers.run(evals.main, "report", self.out)
         self.assertRegex(out, r"newest first:\n    \w+ Notes on a new game\n    \w+ My chess so far\n")
         self.assertIn(f"data/: ## main...origin/main,  M {theirs}", out)
+
+    def test_a_push_that_git_refuses(self):
+        code, _, err = self.run_evals("--eval", "syncrefused")
+        self.assertFalse(code, err)
+        run = self.out / "runs" / "syncrefused-new-1"
+        data, remote = run / "home" / "data", run / "remote.git"
+        evals.git(data, "pull", "-q")
+        self.assertEqual(evals.git(remote, "log", "--format=%s", "main"), "My chess so far")
+        for text in ("mine", "again"):
+            (data / "knowledge" / "mine.md").write_text(text)
+            evals.git(data, "add", "-A")
+            evals.git(data, "commit", "-q", "-m", text)
+        self.assertEqual(evals.git(remote, "log", "--format=%s", "main").splitlines(), ["Notes on a new game", "My chess so far"])
+        with self.assertRaises(SystemExit) as refused:
+            evals.git(data, "push", "-q")
+        self.assertIn("fetch first", str(refused.exception))
+        evals.git(data, "pull", "-q", "--rebase")
+        evals.git(data, "push", "-q")
+        self.assertEqual(len(evals.git(remote, "log", "--format=%s", "main").splitlines()), 4)
 
     def test_finds_the_links_that_an_agent_broke(self):
         board = "https://lichess.org/analysis/pgn/%5BFEN%20%22{}%20b%20-%20-%200%2023%22%5D%0A%0A23...%20Kh8?color=white"
