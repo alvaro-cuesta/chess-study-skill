@@ -132,6 +132,27 @@ The rows go by 100 because the curves are smooth and it saves working out what i
 - **Groups 200 points wide are still our choice.** Narrower ones would need more requests to Chess.com for the same number of games in each, and the curve wouldn't use the extra detail.
 - **A note for the clock, not more columns,** because most of its changes are small or similar at every level. The large ones (1+0, and long games with an increment) fit in a few lines.
 
+### Why not percentiles
+
+Another way to convert would be to pair the ratings with the same percentile: the best 10% of one place with the best 10% of the other. It only works if both places have the same kind of people. We tried it twice on 30 December 2026, and it didn't work either time.
+
+**Between Lichess and Chess.com.** Lichess [publishes how many players have each rating](https://lichess.org/stat/rating/distribution/blitz), among those who played that week. Chess.com only shows each player's percentile on their own page, so we asked for the ratings of 1,000 random players from its public lists of 18 countries, and also counted those who had played that week: 231 in bullet, 385 in blitz and 651 in rapid.
+
+| Chess.com blitz | Percentile there | Same percentile on Lichess | The table | Percentile of that on Lichess |
+|---|---|---|---|---|
+| 490 | 57% | 1510 | 1040 | 17% |
+| 750 | 82% | 1820 | 1230 | 33% |
+| 1010 | 91% | 2000 | 1420 | 49% |
+| 1300 | 96% | 2150 | 1620 | 66% |
+
+The same percentile gives a Lichess rating about 450 to 600 points above the table's in blitz, 690 to 820 in bullet, and 230 to 440 in rapid. For the people who play on both sites, it was usually 470 too high in blitz, 690 in bullet and 330 in rapid, and the table was within 60 of the usual one in all three. They helped to make the table, but that can't explain so much. Chess.com simply has many more beginners: its middle blitz player of the week has about 440, which is near the bottom 15% on Lichess.
+
+How far off it is also changes with the rating, so it can't be corrected by taking away a fixed number, nor settle what is right below 700 on Chess.com. The sample has its own limits: the lists of the United States and India came back empty, and each country counts the same. But the middle rapid rating of nearly every country was between 325 and 575, too close to change the result, and the average of the sample in rapid (598) is near the 614 that [a player read on the site](https://www.chess.com/forum/view/general/comparing-percentile-ratings-between-sites) in November 2025.
+
+**Between the speeds of Lichess,** where it can be checked against the ratings of the same people. From somebody's blitz rating, the same percentile gives a bullet rating about 100 points too high, and a rapid rating about 220 too low. A 1420 in blitz is in the middle (49%), and so is a 1340 in rapid, but the people with 1420 in blitz usually have 1590. The people who play each speed in a week aren't the same crowd.
+
+In bullet, that difference stays between 94 and 115 points in the rows from Maia 800 to 2200, so there the table and the percentiles bend alike.
+
 ### Maia's three networks
 
 The table was made with 5m: it's the default, so it's what most people have, and the quickest for so many positions. Do 23m and 79m need other numbers? With the same 5,730 positions, from both sites and every speed, each one's fit against 5m's:
