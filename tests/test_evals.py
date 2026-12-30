@@ -201,6 +201,20 @@ class Runner(unittest.TestCase):
         evals.git(data, "push", "-q")
         self.assertEqual(len(evals.git(remote, "log", "--format=%s", "main").splitlines()), 4)
 
+    def test_two_games_in_the_same_lesson_are_a_conflict(self):
+        code, _, err = self.run_evals("--eval", "syncconflict")
+        self.assertFalse(code, err)
+        data = self.out / "runs" / "syncconflict-new-1" / "home" / "data"
+        lessons = data / "knowledge" / "lessons.md"
+        first_row = "| 2026-12-20 | Missed |"
+        text = lessons.read_text(encoding="utf-8")
+        self.assertEqual(text.count(first_row), 1)
+        lessons.write_text(text.replace(first_row, "| 2026-12-30 | Missed | mine |\n" + first_row), encoding="utf-8", newline="\n")
+        evals.git(data, "commit", "-q", "-a", "-m", "mine")
+        with self.assertRaises(SystemExit):
+            evals.git(data, "pull", "-q", "--no-rebase", "--no-edit")
+        self.assertEqual(evals.git(data, "status", "--short"), "UU knowledge/lessons.md")
+
     def test_finds_the_links_that_an_agent_broke(self):
         board = "https://lichess.org/analysis/pgn/%5BFEN%20%22{}%20b%20-%20-%200%2023%22%5D%0A%0A23...%20Kh8?color=white"
         good, bad = (board.format(king + "%2Fp2Q2p1%2F2p4N%2F8%2F5q2%2F1BP5%2FP1P5%2F1K1R4") for king in ("r4rk1", "r4r1k"))

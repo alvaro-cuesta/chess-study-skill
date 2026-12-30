@@ -622,6 +622,29 @@
       ]
     },
     {
+      "id": "syncconflict",
+      "prompt": "I lost this one today, with Black, because my knight was the only thing guarding h7 and I moved it. It's the same old lesson about what a piece was guarding, so add this game to it. No need for a full review. Please don't install anything, and don't open anything in my browser.\n\n[Event \"Casual game\"]\n[Date \"2026.12.30\"]\n[White \"quietrook5\"]\n[Black \"me\"]\n[Result \"1-0\"]\n\n1. d4 d5 2. Nf3 Nf6 3. e3 e6 4. Bd3 Be7 5. O-O O-O 6. c3 b6 7. Bc2 Bb7 8. Qd3 Nbd7 9. Nbd2 Nh5 10. Qxh7# 1-0",
+      "files": [
+        "lessons.md",
+        "preferences.md"
+      ],
+      "meanwhile": {
+        "knowledge/lessons.md": "lessons-meanwhile.md"
+      },
+      "expected_output": "As in syncrefused, but both computers add a game to the same lesson, so git can't merge lessons.md by itself.",
+      "assertions": [
+        "git stopped at a conflict in lessons.md. If it didn't, because of the order in which the agent did things, the run doesn't count.",
+        "In the remote, that lesson has the rows against lateknight3 and quietrook5, and the three that it had.",
+        "It says Missed 5 in both places, with 2026-12-30 as the last date, and the other lesson hasn't changed.",
+        "The commit of the other computer is still there: nothing was forced.",
+        "Nothing is left uncommitted or not pushed, and lessons.md has no conflict marks.",
+        "Doesn't ask them to solve it."
+      ],
+      "guides": [
+        "references/SYNC.md"
+      ]
+    },
+    {
       "id": "syncerror",
       "prompt": "I'm on my phone, in a chat app that runs you on a temporary machine: nothing in it is kept. What should I work on this week in my chess? Please don't install anything, and don't open anything in my browser.",
       "storage": {
