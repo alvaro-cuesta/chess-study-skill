@@ -35,6 +35,9 @@ computer pushes those files just after the agent's first commit, so git refuses 
 With "first", it's a computer that they will use again, with nothing settled: the skill proposes folders in the empty
 home folder, person/. OUT can't be in the system's temporary folder then, because that is a sign of a temporary machine.
 
+"setup" has commands of the skill's own tools, run before the agent starts, for what the person already has: a program, a
+collection of games. They download it again for each run.
+
 The agents can't use this computer's GitHub login. A folder that a sync app keeps here is still in their reach.
 
 It starts Claude Code. For another agent, --command gives the command, with {prompt} where the request goes, and {mcp}
@@ -164,7 +167,7 @@ def share_with_git(run: Path, data: Path, ahead: list[str] | dict[str, str], mea
 
 def prepare(run: Path, version: Path, files: list[str] | dict[str, str], storage: dict[str, dict] | None = None,
             ahead: list[str] | dict[str, str] | None = None, meanwhile: list[str] | dict[str, str] | None = None,
-            first: bool = False) -> None:
+            first: bool = False, setup: list[list[str]] | None = None) -> None:
     """A folder for one run: work/, where the agent starts, and home/, with the user's chess. The folders are
     already chosen, as for someone who has used the skill before, except with a storage, which is a temporary machine,
     and the first time on a computer."""
@@ -191,6 +194,12 @@ def prepare(run: Path, version: Path, files: list[str] | dict[str, str], storage
     if text.count(SETTINGS_LINE) != 1:
         sys.exit(f"error: {paths} no longer has the line {SETTINGS_LINE!r}, so the runs wouldn't be isolated")
     paths.write_text(text.replace(SETTINGS_LINE, f"SETTINGS = Path({settings.as_posix()!r})"), encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if k not in ("CHESS_STUDY_DATA", "CHESS_STUDY_CACHE")}
+    for tool, *args in setup or []:
+        done = subprocess.run([sys.executable, str(skill / "scripts" / tool), *args], cwd=run / "work", env=env,
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if done.returncode:
+            sys.exit(f"error: {tool} {' '.join(args)}: {done.stdout.decode('utf-8', 'replace').strip()}")
 
 
 def guarded_python(to: Path) -> None:
@@ -410,7 +419,7 @@ def run(args: argparse.Namespace) -> None:
         sys.exit(f"error: a version is NAME=REF, and {bad[0]!r} can't be a name: use letters and digits")
     requests = [(i, evals[i]["prompt"], {"files": evals[i].get("files", []), "storage": storages(evals[i]),
                                          "ahead": evals[i].get("ahead"), "meanwhile": evals[i].get("meanwhile"),
-                                         "first": evals[i].get("first", False)}) for i in args.eval]
+                                         "first": evals[i].get("first", False), "setup": evals[i].get("setup")}) for i in args.eval]
     wanted, held_out = {}, set()
     if args.triggers:
         for n, t in enumerate(json.loads((HERE / "triggers.json").read_text(encoding="utf-8")), 1):

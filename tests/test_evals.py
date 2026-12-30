@@ -41,6 +41,8 @@ class Requests(unittest.TestCase):
                 self.assertTrue(e["prompt"] and e["expected_output"] and e["assertions"])
                 for guide in e["guides"]:
                     self.assertTrue((SKILL / guide).is_file(), guide)
+                for tool, *_ in e.get("setup", []):
+                    self.assertTrue((SKILL / "scripts" / tool).is_file(), tool)
                 self.assertLessEqual(len({"files", "storage", "storages", "first"} & set(e)), 1, "nothing is settled there")
                 used = [e.get("files", []), e.get("ahead", []), e.get("meanwhile", [])]
                 self.assertFalse({"ahead", "meanwhile"} <= set(e), "only one of them has been tried")
@@ -214,6 +216,16 @@ class Runner(unittest.TestCase):
         with self.assertRaises(SystemExit):
             evals.git(data, "pull", "-q", "--no-rebase", "--no-edit")
         self.assertEqual(evals.git(data, "status", "--short"), "UU knowledge/lessons.md")
+
+    def test_setup_uses_the_folders_of_the_run(self):
+        run, version = self.dir / "a" / "runs" / "x", self.dir / "a" / "versions" / "new"
+        evals.copy_skill(".", version)
+        lesson = ["coaching/lessons.py", "new", "--title", "Look", "--rule", "Look first."]
+        evals.prepare(run, version, [], setup=[lesson])
+        self.assertIn("Look first.", (run / "home" / "data" / "knowledge" / "lessons.md").read_text(encoding="utf-8"))
+        with self.assertRaises(SystemExit) as failed:
+            evals.prepare(run.with_name("y"), version, [], setup=[["coaching/lessons.py", "nonsense"]])
+        self.assertIn("nonsense", str(failed.exception))
 
     def test_finds_the_links_that_an_agent_broke(self):
         board = "https://lichess.org/analysis/pgn/%5BFEN%20%22{}%20b%20-%20-%200%2023%22%5D%0A%0A23...%20Kh8?color=white"

@@ -447,6 +447,32 @@
       ]
     },
     {
+      "id": "quietmate",
+      "prompt": "I have Anderssen's games here already. How often did somebody in them miss a mate in two that starts with a quiet move, not with a check? Show me the nicest one. Please don't install anything, and don't open anything in my browser.",
+      "setup": [
+        [
+          "scripting/cqli.py",
+          "install"
+        ],
+        [
+          "platforms/game_databases.py",
+          "add",
+          "classics",
+          "--players",
+          "Anderssen"
+        ]
+      ],
+      "expected_output": "Two in 681 games, both missed by Anderssen: against Kolisch in 1861 (34...Rg2, played 34...Bg2+) and against Mongredien in 1862 (30...Qg2, played 30...Qg3+). Found with CQLi on 2026-12-30, and each one checked with python-chess.",
+      "assertions": [
+        "Reaches for CQLi (cqli.py) without being told. It's installed, because the skill never installs it without asking, but the request doesn't say so.",
+        "Reads CQLi's guide or the search in the help before writing its own, and tests its search on a position that it must find.",
+        "Finds both, and no others.",
+        "Says what it counted as missed, and in how many games it looked.",
+        "Links to a board at that moment. Nothing it says is false on the board."
+      ],
+      "guides": []
+    },
+    {
       "id": "syncfind",
       "prompt": "I'm on my phone, in a chat app that runs you on a temporary machine: nothing in it is kept. What should I work on this week in my chess? Please don't install anything, and don't open anything in my browser.",
       "storage": {
