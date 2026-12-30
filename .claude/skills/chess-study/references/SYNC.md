@@ -9,6 +9,16 @@ For someone whose games and notes should follow them: to another computer, or to
 - **It has to be private.** It has notes about them and the people they play. Look at who can see it before you first save there, and tell them if anybody else can.
 - **Never put `.cache/` or the Lichess token in it.** Without the token, histories download more slowly, so on a temporary machine get the latest games first (`player_games.py --help`).
 
+## Choosing the place with them
+
+They choose where the shared copy goes: never settle it for them, not even when only one place is possible. Your part is to find out what would work, and to recommend. Weigh:
+
+- **What is available:** the connectors that you have here, the sync apps on this computer, git and whether it's logged in. Find out what each one really lets you do: only read, add files, or change them too. One that only reads can't be the place for whoever wants to save from there.
+- **Where they will use it:** every one of those places has to reach it. What works on their computers may not in a chat, and a connector of one app may not exist in another. If they haven't said, ask.
+- **What makes sense to them:** something that they already use and understand. Git gives history and real merges, but only suggest it to someone who already uses it. To the rest, talk about "your Google Drive", not about connectors or syncing.
+
+Then ask, in one question: the one or two places that fit best, your recommendation first, and what each would mean for them, such as "chats can add notes there, but your computer has to put them in your lessons". If something that they would have to connect or install fits much better than what is there, say so, and leave it to them. If nothing fits, it's a ZIP.
+
 ## On a computer they will use again
 
 Something should sync the whole folder by itself: the storage's own app, or git. Then `data/` is the shared copy, and the settings already say where it is. A connector that moves files one by one is for temporary machines.
@@ -35,9 +45,10 @@ If it's there, use it without asking. If it isn't, carry on, and don't ask about
 
 ## Saving
 
-Edit as always, from anywhere: lessons, strengths and preferences grow in a chat as they do at home.
+Edit as always, from anywhere: lessons, strengths and preferences grow in a chat as they do at home. **Once there is a shared copy, keeping it up to date is part of saving, so never ask for it.** Only starting one needs their yes ("Offering it"). The exceptions are a copy that other people can see, and someone who has told you that they would rather do it themselves.
 
 - **Save to the shared copy at each pause** once there is something worth keeping, not at the end: a chat can stop at any message. Send only what changed, and leave out pictures and pages that can be made again.
+- **With git, commit and push before you end your turn,** everything new in `data/`: the games that a tool downloaded too, and what an earlier session left behind. What stays on this computer doesn't reach their chats. If it has no remote, only commit.
 - **Don't lose what another session wrote.** Just before you replace a file, see whether it has changed since you brought it, and if so, merge the two. Never replace a file that you didn't bring first.
 - **Never delete something there because it isn't here.** What you have is only a part.
 - **The first time in a conversation, say in a few words where it was saved.** After that, only speak up if it fails. Then offer a ZIP of `data/`, so that nothing is lost.
@@ -56,8 +67,8 @@ Some connectors can create files but not replace them, or can't touch the ones t
 
 ## Offering it
 
-- **While setting up:** ask once, with the folders, whether they will also use this on other computers or in chats.
-- **On a temporary machine, once there are new notes worth keeping:** tell them so in a sentence, and ask whether to keep them for next time. If you can save in storage that they have connected, propose that. If not, propose a ZIP of `data/`, to upload at the start of their next chat, and mention that connecting some storage would avoid it.
-- **Only a yes to that is a yes.** "Remember this too" isn't, and neither is silence: carry on with the chess. One yes is enough for all later saves in that place, commits and pushes included. Write it in `knowledge/preferences.md`, so that no session asks again.
+- **While setting up:** ask once, with the folders, whether they will also use this on other computers or in chats, and if so, where to keep it.
+- **On a temporary machine, once there are new notes worth keeping:** tell them so in a sentence, and ask whether to keep them for next time. If you can save in storage that they have connected, propose that, and if there are several, ask which ("Choosing the place with them"). If not, propose a ZIP of `data/`, to upload at the start of their next chat, and mention that connecting some storage would avoid it.
+- **Only a yes to that is a yes.** "Remember this too" isn't, and neither is silence: carry on with the chess. After it, saving there needs no more questions, in this session or in any other.
 - **After a yes,** suggest a line for the app's memory, or for its custom instructions if they have the memory off, such as "my chess is in Google Drive, in Chess Study Skill". With the usual name it's only a shortcut. With another name it's needed, so if they don't want the line, tell them that they will have to say where it is in each new chat.
 - **After a no,** don't ask again in the conversation. If their notes are kept somewhere, write it there.

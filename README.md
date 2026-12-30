@@ -180,11 +180,11 @@ You can read and edit the notes: they are Markdown files. Your Lichess token, if
 Your lessons and games can follow you to another computer, or to a chat on your phone. Tell the agent where you want to use it, and it helps you set it up. There is one copy of your chess, in a place that you choose:
 
 - **A folder that an app syncs**, such as Google Drive's. Your computers use it like any other folder, and a chat with that storage connected finds it by its name, `Chess Study Skill`. Have the app keep the folder available offline.
-- **A private git repository**, to share it between computers.
+- **A private git repository**, if you use git. It keeps the history of your notes, and Claude's chats can read and change it too, if you give Claude access to it on GitHub.
 
-The first time a chat wants to save there, it asks you. Some storage doesn't let a chat change files, only add new ones. Google Drive is like that, so the chat leaves its changes in `inbox/`: every chat reads them, and the agent on your computer adds them to your notes the next time you use it.
+Once it's set up, the agent keeps that copy up to date by itself, commits and pushes included. If you'd rather do that yourself, tell it. Some storage doesn't let a chat change files, only add new ones. Google Drive is like that, so the chat leaves its changes in `inbox/`: every chat reads them, and the agent on your computer adds them to your notes the next time you use it.
 
-This is new. It has been tried with Google Drive, in Claude's chats and on Windows. If something else doesn't work for you, [tell us](#reporting-problems-and-contributing).
+This is new. It has been tried with Google Drive and with GitHub, in Claude's chats and on Windows. If something else doesn't work for you, [tell us](#reporting-problems-and-contributing).
 
 ## Reporting problems and contributing
 

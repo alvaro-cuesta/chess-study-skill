@@ -32,10 +32,12 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
     - Explore the options before building one. A page (artifact) can hold a board to play on, as ChessDrive's do, but pages can feel awkward
     - A published page can also keep data that Claude reads and writes, and has a button-like way to send something to the Claude Code session that published it (from the docs on 2026-12-26, not tried). So one page could be the shared board everywhere, phone included. To test: does it work in the phone app, how fast does Claude hear a move, and can Claude Chat read the data too?
     - In Claude Chat on the web and the desktop app, Claude can draw inside the conversation, and a click there can send it a message. Not in the phone apps
+    - To explore: a small server of my own that Claude connects to (MCP), as blunderbase has. It has to run on the internet
 - See how the skill does on other machines, when I use it there:
   - Claude Chat: does it make a ZIP only when I say yes?
   - A real sandbox: does the agent ask for access, instead of giving up or saving in the wrong place?
   - macOS and a Linux desktop: are the folders that `folders.py` proposes right?
+- When Claude Chat can reach my computer through the desktop app, also from the phone while the PC is on: can the skill use my engines, databases and live board there? First test what it can really reach (see "Online persistence")
 - Fix the versions of what Maia-3 installs with `pip` (PyTorch and the rest), which today are the newest of the day. Only its code and its networks have a fixed one
 - Other affordances for each place where I may be using the skill, and sometimes several at the same time on the same conversation, so what works in one may not open in another. Then say in `SKILL.md` what to use where. What is known (2026-12-26, from the docs except where it says tried):
 
@@ -70,13 +72,12 @@ Should we reorganize the skill so that the coach reads less, at the start of a s
 
 ## Online persistence
 
-My games, notes and preferences should follow me to other computers and to Claude chat. The rules are in `references/SYNC.md` since 2026-12-30. They worked with a stand-in for the storage (`evals/`), and with made-up notes in my Google Drive, from Claude Chat on the web and on the phone and from this computer.
+My games, notes and preferences follow me to other computers and to Claude chat since 2026-12-30 (`references/SYNC.md`). What is left:
 
-- For my own data I prefer git, or something like it, and not Google Drive (2026-12-30). A private repo can be `data/` itself, right where it is: this repo ignores it
-  - To find out: can Claude Chat read and change a private repo? Its GitHub connector only reads, but a chat on my phone also used something called "List repos"
-- See whether it works in other agents, such as ChatGPT with its own connectors
-- To explore, for the live board: a small server of my own that Claude connects to (MCP), as blunderbase has. It has to run on the internet
 - BTW, note than when Claude Chat is working on a computer through the desktop app it might also be able to touch the computer's files, or even in mobile but when the PC is open, so maybe we want to support that case too?
+  - For the notes: with git, chats can already change them without my computer. It would help with storage that doesn't let a chat change files, such as Google Drive: the chat could edit the synced folder on the computer, instead of leaving notes in `inbox/`
+  - First test what it can really reach. Then `references/SYNC.md` needs a rule for it, because it only separates my own computers from temporary machines
+  - It could also use the rest of my computer: see "Multi-environment support"
 
 ## A folder per tool
 

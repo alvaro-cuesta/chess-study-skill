@@ -76,6 +76,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import copy
 import datetime as dt
 import io
 import json
@@ -318,6 +319,7 @@ class History:
         self.index_path = os.path.join(self.dir, "games.jsonl")
         self.state_path = os.path.join(self.dir, "history.json")
         self.state = load_json(self.state_path, {"site": site, "username": username})
+        self.found = copy.deepcopy(self.state)
         self.records: dict[str, dict] = {}
         if os.path.exists(self.index_path):
             with open(self.index_path, encoding="utf-8", errors="replace") as f:
@@ -419,8 +421,9 @@ class History:
             f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
 
     def save_state(self, **kw) -> None:
-        self.state.update(kw, games=len(self.records),
-                          synced_at=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
+        self.state.update(kw, games=len(self.records), synced_at=self.found.get("synced_at"))
+        if self.state != self.found:  # a new time alone would be a conflict between two computers that share data/
+            self.state["synced_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
         write_json(self.state_path, self.state)
 
 

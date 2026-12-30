@@ -306,7 +306,7 @@ def report() -> None:
     elif inbox or copies or online or paths.HOW and has_remote(data):
         print("Before you use their notes, read references/SYNC.md too: "
               + ("how to apply what is waiting" if inbox or copies else "what to do about files that are only online" if online
-                 else "data/ is shared with git, so it may be out of date"))
+                 else "data/ is shared with git, so pull first, and commit and push what you save, without asking"))
 
 
 # --------------------------------------------------------------------------- settling it

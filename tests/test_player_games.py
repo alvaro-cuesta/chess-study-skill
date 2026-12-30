@@ -73,6 +73,18 @@ class SyncLichess(TempDirTest):
         self.assertEqual(self.sync(), (0, ["quick", "slow"]))
         self.assertFalse(any(body for _, body in self.site.asked[-2:]))  # nothing left to ask by id
 
+    def test_looking_and_finding_nothing_changes_no_file(self):
+        """Or two computers that share data/ would have a conflict each time."""
+        self.site.play("one", 1000)
+        self.sync()
+        state = Path("data/players/lichess-me/history.json")
+        state.write_text(old := state.read_text().replace(json.loads(state.read_text())["synced_at"], "long ago"))
+        self.sync()
+        self.assertEqual(state.read_text(), old)
+        self.site.play("two", 2000)
+        self.sync()
+        self.assertNotIn("long ago", state.read_text())
+
     def test_one_aborted_meanwhile_is_forgotten(self):
         self.site.play("slow", 1000, over=False)
         self.sync()
@@ -555,6 +567,10 @@ class SyncChesscom(TempDirTest):
         asked = []
         with mock.patch("player_games.http_get_json", api):
             self.assertEqual(run(player_games.main, "sync", "chesscom:Me")[0], 0)
+            state = Path("data/players/chesscom-me/history.json")
+            state.write_text(old := state.read_text().replace(json.loads(state.read_text())["synced_at"], "long ago"))
+            run(player_games.main, "sync", "chesscom:Me")
+            self.assertEqual(state.read_text(), old)  # it goes back a month and returns: nothing new
             months["2026/02"].append(3)
             asked.clear()
             _, out, _ = run(player_games.main, "sync", "chesscom:Me")

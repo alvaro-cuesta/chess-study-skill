@@ -15,7 +15,7 @@ When you settle it, tell them where their chess is, except on a clearly temporar
 
 On a computer they will use again, if it's settled only by what is in the current folder, their chess is found there and nowhere else. Carry on with it, and offer once, after you have helped them, to have it found from any folder: `--save --data data --cache .cache`, run from there, or the proposed folders. If they don't want to, note it in `data/knowledge/preferences.md`.
 
-**Git:** a repository is a good place for `data/`: it gives them history, a backup and a way to take it to another computer. If it's in one of its own or one for their chess, there is nothing to say. Say it once if it would go into a repository of something else, such as a project from work, or into a public one. If they want a backup or to use another computer, suggest a private one, or a folder that an app syncs: `SYNC.md` has how to keep it in step. `folders.py` keeps the cache out of git by itself.
+**Git:** a repository is a good place for `data/`: it gives them history, a backup and a way to take it to another computer. If it's in one of its own or one for their chess, there is nothing to say: just keep it up to date (`SYNC.md`, "Saving"). Say it once if it would go into a repository of something else, such as a project from work, or into a public one. If they want a backup or to use another computer, suggest a private one, or a folder that an app syncs: `SYNC.md` has how to keep it in step. `folders.py` keeps the cache out of git by itself.
 
 ## Global knowledge: `data/knowledge/`
 

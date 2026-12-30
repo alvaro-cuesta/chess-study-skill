@@ -36,7 +36,7 @@ Run `folders.py` at the start of a session that uses their files or saves someth
 - **If nothing is settled,** the tools can still answer, but the ones that save something stop. When you first need to save, read `references/FILES.md` and settle it.
 - **If there is chess in two places,** the current folder and the one in the settings, the tools that use it stop and show both. Don't choose for them, not even to answer quickly: ask which one is theirs. The answer is remembered, and `folders.py --help` says how to give it and how to combine the two.
 - **On a temporary machine,** such as a chat app's, their files are lost with it. But they may have a shared copy in storage that you can reach, so read `references/SYNC.md` before you use their notes or save. If there is none, once there are new notes worth keeping, tell them so in a sentence and ask whether to keep them for next time: in storage that they have connected, or else in a ZIP of `data/`, to upload at the start of their next chat. Do it only when they say yes to that.
-- **If `data/` is in a git repository,** never commit or push it unless they ask, or have agreed to keep it in sync that way (`references/SYNC.md`). It has notes about them and the people they play, so say so before the first ones go into a repository that is public or for something else.
+- **If `data/` is in a git repository of its own, or one for their chess,** keep it up to date without asking: pull before you read their notes, and commit and push whatever you save, downloaded games included, before you end your turn (`references/SYNC.md`, "Saving"). If it's public or for something else, don't: it has notes about them and the people they play, so say so and ask first.
 
 ## What this person needs now
 
