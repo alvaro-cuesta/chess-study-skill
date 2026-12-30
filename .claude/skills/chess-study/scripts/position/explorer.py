@@ -7,7 +7,10 @@ Read first:
 - A rating in --ratings is a group that runs up to the next one: 1400 alone is 1400-1599.
 
 Databases:
-  masters  OTB games of 2200+ players (works without a token)
+  masters  games of 2200+ players (works without a token). Not only over the board: it has correspondence
+           games too (ICCF), where engines are allowed. In a sharp line they can be nearly all the recent
+           ones, and then its draws say little about a game over the board. The Site in the PGN tells:
+           https://explorer.lichess.org/masters/pgn/<id>
   lichess  all rated Lichess games, filterable by rating and speed
            (needs a Lichess token: see lichess_login.py)
 
