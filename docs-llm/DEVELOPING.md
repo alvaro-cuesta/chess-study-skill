@@ -130,13 +130,32 @@ Versions, pull requests and releases, and what people see in the apps, are in `P
 - They live outside the skill's folder.
   *Why:* everything in it is packaged and shipped.
 
+## Evals
+
+An eval gives a request to a fresh agent, and shows whether the skill's words work: does it find the right guide, and do what it says? Unit tests can't tell, because they only run the code. And you can't either: you know what you meant, and a fresh agent has only what is written.
+
+They are in `evals/`, outside the skill so that nobody installs them: `evals.json` (in the [format of Agent Skills](https://agentskills.io/skill-creation/evaluating-skills), with what a good answer needs), and `triggers.json`, messages that should load the skill and messages that shouldn't. `evals/run.py --help` says how to run them.
+*Why:* on 2026-12-29 the same requests were rewritten for each test, in a temporary folder, and the next session would have started from nothing.
+
+- **Add one when** a single message is enough to see the behavior, the result can be checked against something (the files it left, the position, a tablebase), and a later change to the docs could break it without anyone noticing. The best reasons are that it already went wrong in a real session, and that a mistake would do harm: notes lost, an answer given away, something installed without asking.
+  *Why:* each one has to be kept, run and graded, so one that would never fail only costs.
+- **Use something else when** the code decides it (a unit test), you only need to find something out once (try it, and write the result in `DECISIONS.md`), or it depends on a whole conversation, a real app or a real connector (the user tries it: put it in `TODO.md`).
+  *Why:* a run is one message, on this computer, with stand-ins. It can't show whether playing with the coach feels right, nor what Google Drive really does.
+- **Run the ones that your change could affect** when you change what an agent reads: a guide, `SKILL.md`, a tool's `--help` or its messages. Not all of them, nor for every change. They use up the user's plan: ask first, unless they have asked for the test, and say how many runs.
+- **The request says the situation, not what you hope to see.** `syncgit` never mentions git. *Why:* an agent that is told what to do shows nothing about the skill.
+- Most are what a real user asked in past sessions. They are public, so leave out who asked, and use games of other people or of well-known players. Check the facts in `expected_output` with the tools, because the answers are graded by them.
+- **Keep real things out of reach,** and look afterward at what changed. *Why:* the agents are real ones, on the user's computer. Until 2026-12-30 they could use the GitHub login there, which can change the user's repositories, and nobody had noticed.
+- One run that passes shows that the skill can work, not how often it does. To know whether a rule is needed at all, or which of two wordings works better, give the same evals to both versions: "A/B testing a change", below.
+- They go one at a time. *Why:* agents running together had shared a folder (the user's choice, 2026-12-29).
+- Not covered: choosing the folders for the first time on a computer that they will use again, because there the skill proposes the real home folder.
+
 ## A/B testing a change
 
 To find out whether a tool or a piece of documentation earns its place, give two subagents the same task, one with it and one without. If the one without it does as well, remove it.
 *Why:* this tests whether it's **needed**; checking its output only tests whether it's correct. It settled `motifs.py` after arguing had gone back and forth: both agents found 14 of 14 moves, and their explanations were as good.
 
-- The requests to try the skill with are in `evals/`, outside the skill so that nobody installs them: `evals.json` (in the [format of Agent Skills](https://agentskills.io/skill-creation/evaluating-skills), with what a good answer needs), and `triggers.json`, messages that should load the skill and messages that shouldn't. `evals/run.py` gives them to fresh agents with one or more versions of the skill, and its `--help` says how. Use the requests that your change could affect, and add one when something fails that none of them covers. Most are what a real user asked in past sessions. They are public, so leave out who asked, and use games of other people or of well-known players. Check the facts in `expected_output` with the tools, because the answers are graded by them. They use up the user's plan: ask first, unless they have asked for the test, and say how many runs.
-  *Why:* on 2026-12-29 the same requests were rewritten for each test, in a temporary folder, and the next session would have started from nothing. The runs go one at a time because agents running together had shared a folder (the user's choice). What it doesn't cover: conversations of several messages, and choosing the folders for the first time on a computer that they will use again, because there the skill proposes the real home folder. The requests for a temporary machine have a stand-in for a cloud storage, `evals/storage.py`, which can refuse to change files, fail, or change one meanwhile (2026-12-30). A real connector can behave in other ways, so it doesn't replace trying one.
+The evals ("Evals", above) are ready-made tasks for this, and `evals/run.py` can give them to several versions of the skill, or to none. What it says there about running them holds here too. If a test needs a new request that would be worth repeating, add it to them.
+
 - Same prompt, positions and engine limits; also bar other tools that give the same information. *Why:* otherwise the result can't be put down to the thing under test.
 - Use tasks with an answer key, such as Lichess puzzles (they come with solutions and themes), plus a few positions from real games. *Why:* the key keeps the grading honest; the real positions show whether it matters in actual use.
 - Hide the key, and forbid saved reviews, the web and other files. *Why:* the reviews in `data/games/` contain the answers.
