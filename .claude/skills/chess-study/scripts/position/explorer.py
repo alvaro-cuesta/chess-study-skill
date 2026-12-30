@@ -63,10 +63,14 @@ def query(board: chess.Board, opts, moves: int | None = None) -> dict:
     # positions that have a name of their own.
     params = {"fen": board.root().fen(), "play": ",".join(m.uci() for m in board.move_stack),
               "moves": moves or opts.moves, "topGames": opts.top_games}
-    if opts.since:
-        if not re.fullmatch(r"\d{4}(-(0[1-9]|1[0-2]))?", opts.since):
-            raise ChessError(f"--since takes a year or a month, 2024 or 2024-06, not {opts.since}")
-        params["since"] = opts.since
+    for name, date in (("since", opts.since), ("until", opts.until)):
+        if date:
+            if not re.fullmatch(r"\d{4}(-(0[1-9]|1[0-2]))?", date):
+                raise ChessError(f"--{name} takes a year or a month, 2024 or 2024-06, not {date}")
+            params[name] = date
+    # A year is all of it, so 2024-06 to 2024 is June to December
+    if opts.since and opts.until and (opts.since + "-01")[:7] > (opts.until + "-12")[:7]:
+        raise ChessError(f"--since {opts.since} is later than --until {opts.until}")
     token = lichess_token()  # Lichess's docs ask for one for masters too, but it answers without
     if opts.db == "lichess":
         if not token:
@@ -97,7 +101,8 @@ def pct(d: dict) -> str:
 
 
 def database(opts) -> str:
-    return f"{opts.db.capitalize()} database" + (f" since {opts.since}" if opts.since else "")
+    return (f"{opts.db.capitalize()} database" + (f" since {opts.since}" if opts.since else "")
+            + (f" until {opts.until}" if opts.until else ""))
 
 
 def print_position(board: chess.Board, d: dict, opts) -> None:
@@ -169,6 +174,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ratings", help="lichess db: rating groups, each up to the next (1400 = 1400-1599)")
     ap.add_argument("--speeds", help="lichess db: e.g. blitz,rapid,classical")
     ap.add_argument("--since", metavar="YEAR", help="only games from this year on, or from a month (2024-06)")
+    ap.add_argument("--until", metavar="YEAR", help="only games up to the end of this year, or of a month")
     ap.add_argument("--moves", type=int, default=10, help="moves to list (default 10)")
     ap.add_argument("--top-games", type=int, default=4, help="example games to list (default 4)")
     ap.add_argument("--deviation", action="store_true", help="find where the PGN's game left the book")

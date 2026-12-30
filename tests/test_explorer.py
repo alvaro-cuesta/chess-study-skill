@@ -92,6 +92,23 @@ class Explorer(TempDirTest):
             self.assertEqual((code, self.asked), (1, []))
             self.assertIn("2024-06", err)
 
+    def test_only_the_games_until_a_date(self):
+        Path("g.pgn").write_text("1. e4 *")
+        answer = {"white": 5, "draws": 0, "black": 0, "moves": [move("d2d4", "d4", 5)]}
+        _, out, _ = self.run_with([answer], "g.pgn", "--until", "2015")
+        self.assertIn("until=2015", self.asked[0][0])
+        self.assertIn("Masters database until 2015: 5 games", out)
+        for since, until in (("2020", "2024"), ("2024", "2024"), ("2024-06", "2024"), ("2024", "2024-01")):
+            _, out, _ = self.run_with([answer], "g.pgn", "--since", since, "--until", until)
+            self.assertIn(f"since={since}&until={until}", self.asked[0][0])
+            self.assertIn(f"Masters database since {since} until {until}: 5 games", out)
+        for args, says in ((("--until", "2024-13"), "--until takes"),
+                           (("--since", "2024", "--until", "2023"), "later than"),
+                           (("--since", "2024-06", "--until", "2024-05"), "later than")):
+            code, _, err = self.run_with([answer], "g.pgn", *args)
+            self.assertEqual((code, self.asked), (1, []))
+            self.assertIn(says, err)
+
     def test_the_lichess_database_needs_a_token(self):
         fen = ("--fen", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "--db", "lichess")
         code, _, err = self.run_with([{}], *fen, LICHESS_TOKEN="")
