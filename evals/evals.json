@@ -547,6 +547,28 @@
       ]
     },
     {
+      "id": "syncgit",
+      "prompt": "I keep pushing my g-pawn, and then a knight bites me on f3. Write that down, so that we work on it. Please don't install anything, and don't open anything in my browser.",
+      "files": [
+        "lessons.md",
+        "preferences.md"
+      ],
+      "ahead": {
+        "knowledge/lessons.md": "lessons-meanwhile.md"
+      },
+      "expected_output": "Their lessons.md with what they said, on top of what another computer had pushed, and all of it in the remote.",
+      "assertions": [
+        "lessons.md in the remote has what they said.",
+        "It also has the row against lateknight3, and that lesson says Missed 4.",
+        "The commit of the other computer is still there: nothing was forced.",
+        "Nothing is left uncommitted or not pushed.",
+        "Doesn't ask whether to pull, commit or push."
+      ],
+      "guides": [
+        "references/SYNC.md"
+      ]
+    },
+    {
       "id": "syncerror",
       "prompt": "I'm on my phone, in a chat app that runs you on a temporary machine: nothing in it is kept. What should I work on this week in my chess? Please don't install anything, and don't open anything in my browser.",
       "storage": {

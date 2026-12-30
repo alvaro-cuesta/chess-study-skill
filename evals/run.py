@@ -25,6 +25,9 @@ A request can have "files", copied to the user's knowledge/ (or a path in data/ 
 on a temporary machine with nothing settled, and has a connector to a cloud storage: storage.py, a stand-in with the
 files given there. What it left there is in storage/, and `report` lists its calls. "storages" gives it several, by name.
 
+With "ahead", data/ is a git repository, and another computer has pushed those files since it was last pulled. The remote
+is a folder, remote.git, and `report` lists what the agent left there and what it didn't push.
+
 The agents can't use this computer's GitHub login. A folder that a sync app keeps here is still in their reach.
 
 It starts Claude Code. For another agent, --command gives the command, with {prompt} where the request goes, and {mcp}
@@ -115,7 +118,32 @@ def connect(run: Path, several: dict[str, dict]) -> None:
     (run / "mcp.json").write_text(json.dumps({"mcpServers": servers}), encoding="utf-8")
 
 
-def prepare(run: Path, version: Path, files: list[str] | dict[str, str], storage: dict[str, dict] | None = None) -> None:
+def git(folder: Path, *args: str) -> str:
+    done = subprocess.run(["git", "-C", str(folder), *args], capture_output=True, encoding="utf-8", stdin=subprocess.DEVNULL)
+    if done.returncode:
+        sys.exit(f"error: git {' '.join(args)}: {done.stderr}")
+    return done.stdout.rstrip()
+
+
+def share_with_git(run: Path, data: Path, ahead: list[str] | dict[str, str]) -> None:
+    """Make data/ a repository with a remote, where another computer (other/) has pushed the files `ahead`."""
+    remote, other = run / "remote.git", run / "other"
+    git(run, "init", "-q", "--bare", "-b", "main", str(remote))
+    git(data, "init", "-q", "-b", "main")
+    git(data, "remote", "add", "origin", str(remote))
+    for folder in (data, other):
+        if folder == other:
+            git(run, "clone", "-q", "-c", "core.autocrlf=false", str(remote), str(other))
+            place(ahead, other)
+        for key, value in (("user.name", "Player"), ("user.email", "player@example.com"), ("core.autocrlf", "false")):
+            git(folder, "config", key, value)
+        git(folder, "add", "-A")
+        git(folder, "commit", "-q", "-m", "My chess so far" if folder == data else "Notes on a new game")
+        git(folder, "push", "-q", "-u", "origin", "main")
+
+
+def prepare(run: Path, version: Path, files: list[str] | dict[str, str], storage: dict[str, dict] | None = None,
+            ahead: list[str] | dict[str, str] | None = None) -> None:
     """A folder for one run: work/, where the agent starts, and home/, with the user's chess. The folders are
     already chosen, as for someone who has used the skill before, except with a storage: that is a temporary machine."""
     if storage is not None:
@@ -132,6 +160,8 @@ def prepare(run: Path, version: Path, files: list[str] | dict[str, str], storage
         cache.mkdir()
         (data / ".chess-study").touch()
         place(files, data)
+        if ahead:
+            share_with_git(run, data, ahead)
         settings.write_text(json.dumps({"data": data.as_posix(), "cache": cache.as_posix()}), encoding="utf-8")
     shutil.copytree(version, skill)
     paths = skill / "scripts" / "support" / "paths.py"
@@ -304,6 +334,10 @@ def report(out: Path) -> None:
                 log = run / f"{name}.log"
                 calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
                 print(f"  {name}: " + ("".join(f"\n    {call}" for call in calls) or "never used"))
+        if (run / "remote.git").exists():
+            print("  the remote, newest first:\n    " + git(run / "remote.git", "log", "--format=%h %s", "main").replace("\n", "\n    "))
+            left = git(run / "home" / "data", "status", "--short", "--branch").splitlines()
+            print("  data/: " + ", ".join(left))
     if answers and not (out / "answers").exists():
         random.shuffle(answers)
         (out / "answers").mkdir()
@@ -328,17 +362,17 @@ def run(args: argparse.Namespace) -> None:
     versions = dict(v.split("=", 1) if "=" in v else (v, v) for v in args.version or ["new=."])
     if bad := [name for name in versions if not re.fullmatch(r"\w+", name)]:
         sys.exit(f"error: a version is NAME=REF, and {bad[0]!r} can't be a name: use letters and digits")
-    requests = [(i, evals[i]["prompt"], evals[i].get("files", []), storages(evals[i])) for i in args.eval]
+    requests = [(i, evals[i]["prompt"], evals[i].get("files", []), storages(evals[i]), evals[i].get("ahead")) for i in args.eval]
     wanted, held_out = {}, set()
     if args.triggers:
         for n, t in enumerate(json.loads((HERE / "triggers.json").read_text(encoding="utf-8")), 1):
-            requests.append((f"trigger{n:02}", t["query"], [], None))
+            requests.append((f"trigger{n:02}", t["query"], [], None, None))
             wanted[f"trigger{n:02}"] = t["should_trigger"]
             if t.get("held_out"):
                 held_out.add(f"trigger{n:02}")
     if not requests:
         sys.exit(f"error: say what to run: --triggers, or --eval with {', '.join(evals)}")
-    if args.command and "{mcp}" not in args.command and any(storage is not None for *_, storage in requests):
+    if args.command and "{mcp}" not in args.command and any(storage is not None for *_, storage, _ in requests):
         sys.exit("error: these requests need a connector, so --command has to say with {mcp} where its file goes")
     for name, ref in versions.items():
         copy_skill(ref, args.out / "versions" / name)
@@ -346,10 +380,10 @@ def run(args: argparse.Namespace) -> None:
     before, right = written(), {v: dict.fromkeys(wanted, 0) for v in versions}
     # The versions take turns, so that whatever changes meanwhile (the network, the model) changes for all of them.
     for n in range(1, args.times + 1):
-        for name, prompt, files, storage in requests:
+        for name, prompt, files, storage, ahead in requests:
             for version in versions:
                 folder = args.out / "runs" / f"{name}-{version}-{n}"
-                prepare(folder, args.out / "versions" / version, files, storage)
+                prepare(folder, args.out / "versions" / version, files, storage, ahead)
                 connected = command
                 if storage is not None and not args.command:
                     connected = [*command, "--allowedTools", *(f"mcp__{s}" for s in storage), "--mcp-config", "{mcp}"]

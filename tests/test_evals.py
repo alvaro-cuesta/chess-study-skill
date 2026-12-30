@@ -41,7 +41,8 @@ class Requests(unittest.TestCase):
                 for guide in e["guides"]:
                     self.assertTrue((SKILL / guide).is_file(), guide)
                 self.assertLessEqual(len({"files", "storage", "storages"} & set(e)), 1, "nothing is settled on a temporary machine")
-                used = [e.get("files", [])]
+                used = [e.get("files", []), e.get("ahead", [])]
+                self.assertTrue("files" in e or "ahead" not in e, "a repository needs something in it")
                 for storage in (evals.storages(e) or {}).values():
                     self.assertLessEqual(set(storage), {"files", "update", "fails", "meanwhile"})
                     used += [storage.get("files", {}), [storage.get("meanwhile", "evals.json")]]
@@ -130,6 +131,21 @@ class Runner(unittest.TestCase):
         self.assertEqual((token, setting), ("none", "credential.helper"))
         with mock.patch.object(evals, "helps", return_value={}):
             self.assertIn("dropbox: never used", helpers.run(evals.main, "report", self.out)[1])
+
+    def test_a_repository_that_another_computer_has_pushed_to(self):
+        code, _, err = self.run_evals("--eval", "syncgit")
+        self.assertFalse(code, err)
+        run = self.out / "runs" / "syncgit-new-1"
+        data, theirs = run / "home" / "data", "knowledge/lessons.md"
+        new = (REPO / "evals" / "lessons-meanwhile.md").read_text(encoding="utf-8").strip()
+        self.assertEqual(evals.git(run / "remote.git", "show", f"main:{theirs}"), new)
+        self.assertNotEqual((data / theirs).read_text(encoding="utf-8").strip(), new)
+        self.assertEqual(evals.git(data, "status", "--short", "--branch"), "## main...origin/main")  # it can't know yet
+        (data / theirs).write_text("changed")
+        with mock.patch.object(evals, "helps", return_value={}):
+            _, out, _ = helpers.run(evals.main, "report", self.out)
+        self.assertRegex(out, r"newest first:\n    \w+ Notes on a new game\n    \w+ My chess so far\n")
+        self.assertIn(f"data/: ## main...origin/main,  M {theirs}", out)
 
     def test_finds_the_links_that_an_agent_broke(self):
         board = "https://lichess.org/analysis/pgn/%5BFEN%20%22{}%20b%20-%20-%200%2023%22%5D%0A%0A23...%20Kh8?color=white"
