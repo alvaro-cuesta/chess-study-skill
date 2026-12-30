@@ -4,7 +4,8 @@
 Read first:
 - The default search is a quick look: enough to count over many positions, not to teach one. Check any
   position that you show the user with eval_position.py.
-- Standard chess only, not Chess960. maia3's ratings are Lichess's, which are higher than Chess.com's.
+- Standard chess only, not Chess960. maia3's ratings are Lichess's in blitz: for another speed or
+  Chess.com, ../../data/ratings/README.md says which number to give it.
 
 Reads rows (one JSON object per line) from a file or a pipe, and prints each one again with the
 engine's answer added, in the same order. It is made for the rows of `player_games.py moves

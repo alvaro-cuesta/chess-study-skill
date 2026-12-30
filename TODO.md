@@ -12,11 +12,24 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
   - Practice the moves in "Opening moves to learn" (`lessons.md`), such as 6. e5 in the Scotch
 - Practice my own mistakes: show the position from my game with the next moves hidden, the least recently practiced lesson first. That needs a record of what I practiced and when: `lessons.md` can hold dated notes, but is that enough?
 - Play against me and explain at the same time (tried on 2026-12-27, from a position in one of my games)
-  - What should the opponent play once Lichess has too few games at my level? Stockfish plays too well, and random mistakes to make it weaker don't feel like a person's (maybe Maia-3: `eval_position.py --engine maia3 --elo ...`)
   - See which of the ideas in `references/coach/PRACTICE.md` work best: waiting after a mistake so that I can take it back, speaking more or less often, going back to an earlier move and playing on from there
 - Practice blindfold chess (not tried yet). Some ways: play a game or a few moves only by writing them in the chat, follow a line in my head and say where the pieces end up, or start from a position that I see for a moment
   - The coach has to keep the real position with a tool, not in its head, and not show it by accident: no diagrams, and links to the board only at the end
   - The live board can hide the next moves, but not the pieces. Would that help, or is the chat enough?
+
+## The table of ratings
+
+`data/ratings/README.md` in the skill, since 2026-12-30: which rating to give Maia-3 to play like somebody, and how Lichess's and Chess.com's ratings compare. What was measured, why it was done like that and its limits are in `METHOD.md`, there. What is left:
+
+- See whether the coach uses it by itself: does it convert a Chess.com rating before giving it to Maia-3, and look at the table when I ask what my rating would be on the other site? It could be an eval
+- Measure what wasn't considered when it was made:
+  - 10+5 and 15+10 on Chess.com, which were only measured on Lichess
+  - Classical, only for Lichess, because Chess.com has no rating for it
+  - Daily or correspondence: does Maia play like people who have days to think and may use opening books?
+- Make it better where it's weakest, below about 700 on Chess.com and in bullet: more games there, and more people who play on both sites (137 so far, 45 of them in bullet)
+- To guess a rating that somebody doesn't have, it exaggerates at both ends, because it matches ranks (about 730 in bullet for 800 in blitz, when most of those people have more). `README.md` warns about it. Is that enough, or do guesses need numbers of their own?
+- Run `measure.py` from start to finish: its last step made the table, but the rest was only tried on small samples. Do it the next time that the table is measured, which it needs now and then because ratings drift. Leave time between requests to Chess.com
+  - Try groups of players 100 points wide then, instead of 200. It should change little
 
 ## Multi-environment support
 

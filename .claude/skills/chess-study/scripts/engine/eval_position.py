@@ -37,7 +37,8 @@ Choose the engine by the question: install_engine.py --help says what each is go
 
 With --elo:
 - maia3 needs it, because its whole answer depends on whose moves you ask about. Its ratings are
-  Lichess's, from 600 to 2600: a Chess.com rating isn't the same number. It shows the likely
+  Lichess's in blitz, from 600 to 2600. For somebody's rating at another speed, or on Chess.com,
+  ../../data/ratings/README.md says which number to give. It shows the likely
   moves with their chances, and draws one at random with those chances, as if a person had moved:
   ask again and it can be another one. A rating's likeliest move is stronger than a player of
   that rating: it is what most of them agree on. It sees the moves before the position too: give
@@ -274,8 +275,8 @@ def main(argv: list[str] | None = None) -> int:
         if opts.compare and (opts.elo or base(kind) == "maia3"):
             raise ChessError("--compare is for evals: it doesn't go with --elo or maia3")
         if base(kind) == "maia3" and not opts.elo:
-            raise ChessError("maia3 needs --elo: whose moves do you want to know? Give a Lichess rating, "
-                             "or several: 1100,1500,1900")
+            raise ChessError("maia3 needs --elo: whose moves do you want to know? Give a Lichess blitz rating, "
+                             "or several (1100,1500,1900). For others, see data/ratings/README.md in the skill")
         if base(kind) == "maia3" and not MAIA3_RATINGS[0] <= min(opts.elo) <= max(opts.elo) <= MAIA3_RATINGS[1]:
             raise ChessError("maia3 is made for Lichess ratings from {} to {}".format(*MAIA3_RATINGS))
         if opts.elo:

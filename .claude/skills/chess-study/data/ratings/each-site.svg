@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1058 380" width="1058" height="380" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" role="img" aria-label="From Chess.com to Lichess, by each signal">
+<rect width="1058" height="380" rx="8" fill="#ffffff"/>
+<text x="16.0" y="24.0" fill="#191919" text-anchor="start" font-weight="600">From Chess.com to Lichess, by each signal</text>
+<text x="16.0" y="46.0" fill="#666666" text-anchor="start" font-weight="400">Lichess</text>
+<line x1="81" x2="97" y1="42" y2="42" stroke="#257de0" stroke-width="2"/><text x="103.0" y="46.0" fill="#191919" text-anchor="start" font-weight="400">by the moves</text>
+<line x1="203" x2="219" y1="42" y2="42" stroke="#f47230" stroke-width="2"/><text x="225.0" y="46.0" fill="#191919" text-anchor="start" font-weight="400">by the people</text>
+<line x1="332" x2="348" y1="42" y2="42" stroke="#00b894" stroke-width="2"/><text x="354.0" y="46.0" fill="#191919" text-anchor="start" font-weight="400">the table</text>
+<line x1="433" x2="449" y1="42" y2="42" stroke="#666666" stroke-width="2" stroke-dasharray="6 4"/><text x="455.0" y="46.0" fill="#191919" text-anchor="start" font-weight="400">the same number</text>
+<text x="56.0" y="70.0" fill="#191919" text-anchor="start" font-weight="600">Bullet</text>
+<line x1="56" x2="306" y1="334.0" y2="334.0" stroke="#e4e4e4"/>
+<text x="48.0" y="338.0" fill="#666666" text-anchor="end" font-weight="400">400</text>
+<line x1="56" x2="306" y1="292.4" y2="292.4" stroke="#e4e4e4"/>
+<text x="48.0" y="296.4" fill="#666666" text-anchor="end" font-weight="400">800</text>
+<line x1="56" x2="306" y1="250.7" y2="250.7" stroke="#e4e4e4"/>
+<text x="48.0" y="254.7" fill="#666666" text-anchor="end" font-weight="400">1200</text>
+<line x1="56" x2="306" y1="209.1" y2="209.1" stroke="#e4e4e4"/>
+<text x="48.0" y="213.1" fill="#666666" text-anchor="end" font-weight="400">1600</text>
+<line x1="56" x2="306" y1="167.4" y2="167.4" stroke="#e4e4e4"/>
+<text x="48.0" y="171.4" fill="#666666" text-anchor="end" font-weight="400">2000</text>
+<line x1="56" x2="306" y1="125.8" y2="125.8" stroke="#e4e4e4"/>
+<text x="48.0" y="129.8" fill="#666666" text-anchor="end" font-weight="400">2400</text>
+<line x1="56" x2="306" y1="84.1" y2="84.1" stroke="#e4e4e4"/>
+<text x="48.0" y="88.1" fill="#666666" text-anchor="end" font-weight="400">2800</text>
+<text x="56.0" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">400</text>
+<text x="106.0" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">800</text>
+<text x="156.0" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">1200</text>
+<text x="205.9" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">1600</text>
+<text x="255.9" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">2000</text>
+<text x="305.9" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">2400</text>
+<text x="181.0" y="372.0" fill="#666666" text-anchor="middle" font-weight="400">Chess.com</text>
+<polyline points="56.0,334.0 305.9,125.8" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<polyline points="68.5,292.2 81.0,282.3 93.5,272.5 106.0,262.9 118.5,253.3 131.0,243.7 143.5,234.2 156.0,224.7 168.4,215.2 180.9,205.6 193.4,195.9 205.9,186.1 218.4,176.0 230.9,165.7 243.4,154.9 255.9,143.4 268.4,130.8 280.9,116.3 293.4,96.8" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#257de0" stroke-width="2"/>
+<polyline points="68.5,257.9 81.0,250.7 93.5,243.6 106.0,236.4 118.5,229.2 131.0,222.1 143.5,214.9 156.0,207.7 168.4,200.6 180.9,193.4 193.4,186.2 205.9,179.1 218.4,171.9 230.9,164.7 243.4,157.6 255.9,150.4 268.4,143.2 280.9,136.1 293.4,128.9" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#f47230" stroke-width="2"/>
+<polyline points="68.5,273.5 81.0,265.8 93.5,258.0 106.0,250.1 118.5,242.1 131.0,233.9 143.5,225.6 156.0,217.1 168.4,208.6 180.9,199.9 193.4,191.1 205.9,182.2 218.4,173.2 230.9,164.0 243.4,154.7 255.9,145.3 268.4,135.8 280.9,126.1 293.4,116.3" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#00b894" stroke-width="2"/>
+<text x="390.0" y="70.0" fill="#191919" text-anchor="start" font-weight="600">Blitz</text>
+<line x1="390" x2="640" y1="334.0" y2="334.0" stroke="#e4e4e4"/>
+<text x="382.0" y="338.0" fill="#666666" text-anchor="end" font-weight="400">400</text>
+<line x1="390" x2="640" y1="292.4" y2="292.4" stroke="#e4e4e4"/>
+<text x="382.0" y="296.4" fill="#666666" text-anchor="end" font-weight="400">800</text>
+<line x1="390" x2="640" y1="250.7" y2="250.7" stroke="#e4e4e4"/>
+<text x="382.0" y="254.7" fill="#666666" text-anchor="end" font-weight="400">1200</text>
+<line x1="390" x2="640" y1="209.1" y2="209.1" stroke="#e4e4e4"/>
+<text x="382.0" y="213.1" fill="#666666" text-anchor="end" font-weight="400">1600</text>
+<line x1="390" x2="640" y1="167.4" y2="167.4" stroke="#e4e4e4"/>
+<text x="382.0" y="171.4" fill="#666666" text-anchor="end" font-weight="400">2000</text>
+<line x1="390" x2="640" y1="125.8" y2="125.8" stroke="#e4e4e4"/>
+<text x="382.0" y="129.8" fill="#666666" text-anchor="end" font-weight="400">2400</text>
+<line x1="390" x2="640" y1="84.1" y2="84.1" stroke="#e4e4e4"/>
+<text x="382.0" y="88.1" fill="#666666" text-anchor="end" font-weight="400">2800</text>
+<text x="390.0" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">400</text>
+<text x="440.0" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">800</text>
+<text x="490.0" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">1200</text>
+<text x="539.9" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">1600</text>
+<text x="589.9" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">2000</text>
+<text x="639.9" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">2400</text>
+<text x="515.0" y="372.0" fill="#666666" text-anchor="middle" font-weight="400">Chess.com</text>
+<polyline points="390.0,334.0 639.9,125.8" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<polyline points="402.5,274.0 415.0,265.5 427.5,257.0 440.0,248.8 452.5,240.7 465.0,232.7 477.5,225.0 490.0,217.3 502.4,209.8 514.9,202.5 527.4,195.3 539.9,188.2 552.4,181.3 564.9,174.5 577.4,167.8 589.9,161.3 602.4,154.9 614.9,148.7 627.4,142.6" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#257de0" stroke-width="2"/>
+<polyline points="402.5,258.8 415.0,251.9 427.5,245.0 440.0,238.1 452.5,231.2 465.0,224.3 477.5,217.5 490.0,210.6 502.4,203.7 514.9,196.8 527.4,189.9 539.9,183.0 552.4,176.1 564.9,169.2 577.4,162.3 589.9,155.4 602.4,148.5 614.9,141.6 627.4,134.7" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#f47230" stroke-width="2"/>
+<polyline points="402.5,266.4 415.0,258.7 427.5,251.1 440.0,243.5 452.5,236.0 465.0,228.6 477.5,221.2 490.0,213.9 502.4,206.7 514.9,199.6 527.4,192.5 539.9,185.6 552.4,178.6 564.9,171.8 577.4,165.0 589.9,158.3 602.4,151.7 614.9,145.2 627.4,138.7" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#00b894" stroke-width="2"/>
+<text x="724.0" y="70.0" fill="#191919" text-anchor="start" font-weight="600">Rapid</text>
+<line x1="724" x2="974" y1="334.0" y2="334.0" stroke="#e4e4e4"/>
+<text x="716.0" y="338.0" fill="#666666" text-anchor="end" font-weight="400">400</text>
+<line x1="724" x2="974" y1="292.4" y2="292.4" stroke="#e4e4e4"/>
+<text x="716.0" y="296.4" fill="#666666" text-anchor="end" font-weight="400">800</text>
+<line x1="724" x2="974" y1="250.7" y2="250.7" stroke="#e4e4e4"/>
+<text x="716.0" y="254.7" fill="#666666" text-anchor="end" font-weight="400">1200</text>
+<line x1="724" x2="974" y1="209.1" y2="209.1" stroke="#e4e4e4"/>
+<text x="716.0" y="213.1" fill="#666666" text-anchor="end" font-weight="400">1600</text>
+<line x1="724" x2="974" y1="167.4" y2="167.4" stroke="#e4e4e4"/>
+<text x="716.0" y="171.4" fill="#666666" text-anchor="end" font-weight="400">2000</text>
+<line x1="724" x2="974" y1="125.8" y2="125.8" stroke="#e4e4e4"/>
+<text x="716.0" y="129.8" fill="#666666" text-anchor="end" font-weight="400">2400</text>
+<line x1="724" x2="974" y1="84.1" y2="84.1" stroke="#e4e4e4"/>
+<text x="716.0" y="88.1" fill="#666666" text-anchor="end" font-weight="400">2800</text>
+<text x="724.0" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">400</text>
+<text x="774.0" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">800</text>
+<text x="824.0" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">1200</text>
+<text x="873.9" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">1600</text>
+<text x="923.9" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">2000</text>
+<text x="973.9" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">2400</text>
+<text x="849.0" y="372.0" fill="#666666" text-anchor="middle" font-weight="400">Chess.com</text>
+<polyline points="724.0,334.0 973.9,125.8" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<polyline points="736.5,295.5 749.0,281.8 761.5,269.1 774.0,257.2 786.5,246.0 799.0,235.5 811.5,225.7 824.0,216.3 836.4,207.5 848.9,199.1 861.4,191.2 873.9,183.6 886.4,176.5 898.9,169.7 911.4,163.3 923.9,157.1 936.4,151.3 948.9,145.8 961.4,140.6" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#257de0" stroke-width="2"/>
+<polyline points="736.5,257.8 749.0,250.8 761.5,243.7 774.0,236.7 786.5,229.7 799.0,222.6 811.5,215.6 824.0,208.6 836.4,201.5 848.9,194.5 861.4,187.5 873.9,180.4 886.4,173.4 898.9,166.4 911.4,159.4 923.9,152.3 936.4,145.3 948.9,138.3 961.4,131.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#f47230" stroke-width="2"/>
+<polyline points="736.5,275.8 749.0,266.1 761.5,256.6 774.0,247.4 786.5,238.3 799.0,229.5 811.5,221.0 824.0,212.7 836.4,204.6 848.9,196.7 861.4,189.1 873.9,181.7 886.4,174.6 898.9,167.6 911.4,161.0 923.9,154.5 936.4,148.3 948.9,142.3 961.4,136.5" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#00b894" stroke-width="2"/>
+</svg>

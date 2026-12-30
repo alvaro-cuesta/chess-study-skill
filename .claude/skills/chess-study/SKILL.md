@@ -113,7 +113,7 @@ Engine:
 
 They have no default engine: say which with `--engine`. Choose by what you want to know, and use one, several or none as the moment asks:
 - `stockfish`: the strongest, and the one Lichess analyzes with, so the evals can be compared. For the best moves and lines, and for checking a move or a claim before you teach it, also when it comes from one of the rest.
-- `maia3`: what players of a given rating would play, mistakes included: which mistakes are normal at the user's level, or an opponent for them. It doesn't look ahead, so it isn't for judging moves.
+- `maia3`: what players of a given rating would play, mistakes included: which mistakes are normal at the user's level, or an opponent for them. It doesn't look ahead, so it isn't for judging moves. Which rating to give it for a given person, and how Lichess's and Chess.com's ratings compare: `data/ratings/README.md`, in this skill's own folder.
 - `lc0` (Leela): known for positional play and long-term plans. For the user who prefers it, or as a second opinion.
 
 Position facts, openings and endgames:

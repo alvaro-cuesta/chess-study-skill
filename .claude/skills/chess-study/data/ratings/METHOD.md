@@ -1,0 +1,183 @@
+# How the table of ratings was made
+
+Measured on 2026-12-30. You don't need this file to use the table, which is in `README.md`. It's for whoever wants to check it, correct it or make it again.
+
+The table is our own approximation, not an official conversion: neither Lichess, Chess.com nor the authors of Maia publish one. It describes the ratings of late 2026. Both sites' ratings drift (ChessGoals saw Lichess blitz move by about 30 points against Chess.com's in a year), so it will need new measurements from time to time.
+
+## What it's for
+
+1. **Giving Maia-3 the right rating** to play like a given person, from their rating, their site and the time control. This is the main goal: with a Chess.com rating as it is, Maia plays too weakly.
+2. **Going between Lichess and Chess.com**, whose ratings are spread differently.
+3. **Guessing a rating that somebody doesn't have**, such as their blitz from their rapid. It's always a guess: some people are simply better at one speed.
+
+It should cover the whole ladder, in rows as fine as the measurements deserve and no finer.
+
+## The idea
+
+**One table, with Maia as the common scale of skill.** Each row is one person: the Maia-3 rating that stands for their skill, and their usual rating in each speed on each site. Maia has a single scale from 600 to 2600, learned only from Lichess blitz (games from January 2023 to July 2025, by its paper), and no time controls, so what the clock changes goes in a note with the table.
+
+How we got there (the user's idea, 2026-12-30):
+
+- **A table for each time control** (Lichess, Chess.com, Maia) was the first plan. One is easier to read, and Maia's scale is the same in all of them.
+- **Rows that mean "plays as well as this Maia at that speed"** don't work for the third goal. The same person plays worse in bullet, so 1500 in Lichess blitz (Maia 1580) would share a row with a bullet player of about 1770, when people with 1500 in blitz usually have about 1440 in bullet.
+- **Two tables**, one for how well they play and one for the same person at other speeds, would be exact, but aren't needed if a row is a person and the clock goes in a note.
+
+**Why a column for each speed and not for each time control:** each site gives a person one rating for all their blitz, 3+0 or 5+0, so there is no "3+2 rating" to look up. What does change with the time control is how well they play, and that's the note about the clock. The price is that somebody who only plays one time control may not fit, above all in bullet.
+
+That one number is enough to describe a person is a guess, so we tested it (see "Is one number enough?"). If it had failed, there would be two tables.
+
+**Several signals, because each one has its own bias:** the moves people play, compared through Maia; and the ratings of the same people in several speeds and on both sites. What others have published only served to check the result.
+
+## What we measured
+
+### Which Maia rating plays like the people of each rating
+
+For each group of players, we took positions after move 10 from their rated games of November 2026, up to 5 from each game, with the 7 moves before. We asked Maia-3 (the 5m network) for the chance of every move at 11 ratings, from 600 to 2600, and kept the rating that gave the moves really played the best chances (maximum likelihood). The result is a smooth curve (second degree) from the players' ratings to Maia's, and the margins come from repeating the fit with whole games drawn at random.
+
+- Lichess: 23,940 positions, from the start of the [open database](https://database.lichess.org) (CC0).
+- Chess.com: 26,394 positions, through its public API: random players from the lists of 12 countries, then their opponents, until every rating had enough.
+
+**The groups are 200 points wide, and narrower ones weren't considered at the time.** They only make sure that every level has enough games: the curve is fitted to each player's own rating, not to the group's. So groups of 100 with the same number of games in all should give almost the same (not tried). More games would help more, above all at both ends. For the time controls, only every other group was used (800 to 999, 1200 to 1399...), to ask for less, and the curve covers the gaps.
+
+The Maia rating that fits each group, with all its time controls together:
+
+| Rating there | Lichess bullet | Lichess blitz | Lichess rapid | Chess.com bullet | Chess.com blitz | Chess.com rapid |
+|---|---|---|---|---|---|---|
+| 500 | | 510 | under 600 | 670 | 920 | 870 |
+| 900 | 820 | 950 | 870 | 1020 | 1320 | 1230 |
+| 1300 | 1220 | 1370 | 1320 | 1310 | 1660 | 1570 |
+| 1700 | 1530 | 1780 | 1730 | 1560 | 1930 | 1880 |
+| 2100 | 1770 | 2170 | 2120 | 1760 | 2140 | 2170 |
+| 2500 | 1940 | 2550 | | 1910 | 2280 | 2430 |
+
+The margin (95%) is usually 30 to 60 points, and 100 or more at both ends.
+
+![Maia-3's rating against the rating on each site, in bullet, blitz and rapid](each-rating.svg)
+
+The lines are the curves, and each dot is a group of 200 points by itself. On Lichess, blitz and rapid stay close to the same number. On Chess.com, Maia's number is well above the rating in blitz and rapid, until they meet at the top. Bullet flattens out on both sites: up there, people play worse with so little time than their rating suggests.
+
+### The clock
+
+The same for each time control on Lichess (26,230 positions):
+
+| Lichess rating | 1+0 | 2+1 | 3+0 | 5+0 | 3+2 | 5+3 | 10+0 | 10+5 | 15+10 |
+|---|---|---|---|---|---|---|---|---|---|
+| 900 | 950 | 1130 | 950 | 1010 | 1000 | 990 | 880 | 860 | 920 |
+| 1300 | 1210 | 1490 | 1340 | 1360 | 1440 | 1460 | 1260 | 1370 | 1370 |
+| 1700 | 1480 | 1800 | 1740 | 1720 | 1860 | 1920 | 1680 | 1830 | 1860 |
+| 2100 | 1760 | 2060 | 2130 | 2090 | 2240 | 2360 | 2150 | 2230 | 2400 |
+
+An increment matters more than the minutes: 3+0 and 5+0 come out the same, and 2+1 is 200 to 300 above 1+0. Here the margin is 50 to 100 points, and more at 2500.
+
+The same on Chess.com (17,542 positions):
+
+| Chess.com rating | 1+0 | 2+1 | 3+0 | 5+0 | 3+2 | 10+0 |
+|---|---|---|---|---|---|---|
+| 500 | 830 | 1100 | 1070 | 1040 | 1090 | 780 |
+| 900 | 1100 | 1410 | 1330 | 1400 | 1410 | 1210 |
+| 1300 | 1340 | 1700 | 1590 | 1720 | 1700 | 1590 |
+| 1700 | 1570 | 1990 | 1840 | 1990 | 1970 | 1920 |
+| 2100 | 1770 | 2270 | 2090 | 2220 | 2210 | 2220 |
+
+What the clock adds to the number in the table, or takes away (the average of both sites where both were measured):
+
+![What each time control changes, by its increment](each-clock.svg)
+
+### Is one number enough?
+
+We took 6,158 active Lichess players with at least two ratings in bullet, blitz and rapid (30 games or more in each, and a deviation under 90). Half of them gave the usual rating in one speed for each rating in another, matching ranks, and the other half tested it:
+
+- For the 1,660 with the three ratings, one number explains 93% of the differences between people. The rest is mostly each one's own strengths, about 45 to 75 points.
+- Going from bullet to rapid directly or through blitz gives the same within 30 points.
+
+| From, to | Half of the people are within | 80% are within |
+|---|---|---|
+| blitz, rapid | 73 | 150 |
+| rapid, blitz | 82 | 165 |
+| bullet, blitz | 98 | 193 |
+| blitz, bullet | 114 | 226 |
+| bullet, rapid | 122 | 253 |
+| rapid, bullet | 152 | 309 |
+
+Below 1200 it's worse. Bullet is the weak spot everywhere: guessing it from blitz is hardly better than using the same number (within 114 instead of 118).
+
+![Bullet and rapid ratings of the people of each blitz rating](each-speed.svg)
+
+At both ends, the line leaves the middle of the band, because it matches ranks (see "Why it's done like this"). Somebody with 800 in blitz more often has a bullet rating above the table's than below it.
+
+**It also holds between the sites**, by two tests:
+
+- 137 people are active on both: 22 link to their Chess.com account from their Lichess profile, and the rest have the same long name on both, so a few may be two different people. Half are within about 85 points of the table in blitz (81 people) and rapid (50), and 115 in bullet (45). They were used to make it too, so the real figure is a bit worse.
+- For a given person and clock, the Maia rating found from Lichess's games and the one found from Chess.com's should be the same. From 1400 to 2200 they differ by less than 90 points in most clocks, and 111 at worst, about what the margins of both allow. At 1000 it's up to 190.
+
+### How the signals become the table
+
+1. **Lichess blitz gives Maia's number**, by the curve above: the row for Maia 1580 is somebody with 1500 there.
+2. **Lichess bullet and rapid** are the usual ratings of the people with that blitz rating, matching ranks.
+3. **Each Chess.com speed comes from the same speed on Lichess**, half by each of two signals. One is the moves: which Lichess rating fits the same Maia with the same clock, the average of 1+0 and 2+1 in bullet; 3+0, 3+2 and 5+0 in blitz; and 10+0 in rapid. The other is the people active on both sites, matching ranks. The clock has to be the same because bullet on Lichess is mostly 1+0, and Chess.com has much more 2+1: with all of them together, the same bullet rating seemed to be worth far more on Chess.com. Below about 1900 the people always give the higher Lichess rating: in blitz and rapid by 40 to 100 points from 1100 up, 100 to 160 at 900 and 160 to 340 at 500; in bullet by 110 at 1500 and 240 at 900. We don't know which signal is right there, so the table is weakest at the bottom.
+
+   ![From Chess.com to Lichess, by each signal and in the table](each-site.svg)
+
+4. **What the clock changes** is the Maia rating that fits a person's rating in each time control, less the number of their row: the average of both sites, rounded to about 50.
+
+The rows go by 100 because the curves are smooth and it saves working out what is in between, not because they are that exact.
+
+### Why it's done like this
+
+- **Blitz is the reference** (the row's number is for blitz) because Maia learned only from blitz. That's also where its number and the Lichess rating are closest.
+- **Fitting the moves, not counting mistakes,** to choose Maia's number. Every move says something about who plays like whom, and mistakes are few. Counting them then serves as a separate check ("Does Maia err like them?").
+- **Only positions after move 10,** because before that many people play from memory. Maia's authors do the same in their tests.
+- **Matching ranks,** the best quarter with the best quarter, instead of the average rapid of the people with some blitz. Averages pull towards the middle, so going there and back wouldn't give the same rating, and one table has to be read both ways.
+- **Half and half for the two signals between the sites,** because each has a bias that we can't measure. The moves depend on Maia being right about both sites, and the people found on both are few and may not be typical. Nothing says which one to trust more.
+- **Groups 200 points wide are still our choice.** Narrower ones would need more requests to Chess.com for the same number of games in each, and the curve wouldn't use the extra detail.
+- **A note for the clock, not more columns,** because most of its changes are small or similar at every level. The large ones (1+0, and long games with an increment) fit in a few lines.
+
+### Maia's three networks
+
+The table was made with 5m: it's the default, so it's what most people have, and the quickest for so many positions. Do 23m and 79m need other numbers? With the same 5,730 positions, from both sites and every speed, each one's fit against 5m's:
+
+| Where 5m fits | 800 | 1200 | 1600 | 2000 | 2400 |
+|---|---|---|---|---|---|
+| 23m | 0 (±35) | +10 (±30) | +20 (±30) | +40 (±35) | +60 (±95) |
+| 79m | 0 (±50) | +10 (±35) | +25 (±35) | +55 (±35) | +100 (±105) |
+
+So the same number does for all of them, except perhaps at the top. The larger ones guess the move played a little more often: 54.0%, 54.8% and 55.7%.
+
+### Does Maia err like them?
+
+With the table's numbers, the clock included, yes. In 1,500 positions from different games (809 from Lichess and 691 from Chess.com), Stockfish (100,000 nodes) judged the move played and Maia's:
+
+| | Loses 15 points of win% or more | Loses on average |
+|---|---|---|
+| The people | 10.5% | 5.4 points |
+| Maia, a move at random by its chances | 11.3% | 5.4 |
+| Maia, its likeliest move | 5.9% | 3.2 |
+
+The difference between the first two is between -1.1 and +2.5 (95%), and none is clear by site, by clock or by level. These positions had also been used for the clock's figures, which could help Maia a little. The likeliest move is far better than the people it copies.
+
+Giving Maia the Chess.com rating as it is was worse, above all at the bottom: where the table says less than 1500 (213 positions), it lost 7.9 points on average, against 5.9 for the people and 6.2 for Maia with the table's number.
+
+An earlier trial, with 1,629 positions of one player's opponents, says the same, and also compared Stockfish limited to their rating. It blundered less than they did (13.4% against 16.6%), and differently: in 17% of the positions it chose a move that Maia gave less than 1%, which people do about 3.5% of the time. There, a Chess.com rating given to Maia as it is made it blunder far more, in 25.9%: most of those opponents were under 800, where the two scales are furthest apart.
+
+## What others have published
+
+- [ChessGoals](https://chessgoals.com/rating-comparison/) (July 2026): the same people's ratings on both sites and in several speeds, almost 20,000 players in all. Its tables have no license, so they aren't copied here, nor used to make ours, only compared. From Chess.com to Lichess, both give the same within 35 points in blitz, and within 35 in rapid from 900 to 1900 (75 at 2100). In bullet, ours is 50 to 100 lower below 1500.
+- [lucb3](https://lichess.org/@/lucb3/blog/converting-chesscom-to-lichess-ratings-a-new-data-driven-method/Ww3v70WB) (April 2025): 75,000 games at 10+0, matched by how accurate the moves are. In rapid it agrees with the comparison through Maia within about 60 points from 500 to 2300.
+- Maia-3: [its code](https://github.com/CSSLab/maia3), and [its paper](https://arxiv.org/abs/2605.19091).
+
+## Making it again
+
+`measure.py`, in this folder. `graphs.py` draws the graphs again, from the same files. `measure.py --help` has the steps in order: positions from both sites, Maia's answers, the ratings of the same people, and `table`, which puts everything together and prints the table. It was tidied from the scripts that made these measurements. Its last step made the table, and the rest was only tried on small samples or in tests: nobody has run it from start to finish yet. Allow an hour or two, mostly waiting. Chess.com refuses to go on if asked too much (it did in the end this time), so leave it time in between. The check with Stockfish isn't in the script: it was `eval_many.py --played` on the moves of both.
+
+It's worth doing if a site changes how it rates, if a new Maia comes out, or if the table stops matching the people it's used for.
+
+## Known limits
+
+- Bullet mixes 1+0 and 2+1, which are very different, and each site has its own mix. Somebody who only plays one of them may not fit.
+- 5+3, 10+5 and 15+10 were only measured on Lichess.
+- Few people were found on both sites, above all in bullet and at the bottom.
+- People who play on both sites, or at several speeds, may not be like the rest.
+- Ratings of new accounts, which still move a lot, weren't left out of the games.
+- Nothing was measured in classical, daily games or variants, or below 400. Classical and daily weren't ruled out: we started with the three main speeds and didn't come back to them. Chess.com has no classical rating (long games count as rapid), so that column would only be for Lichess. In daily games people have days to think and may use opening books, so Maia may not play like them.
+- UltraBullet is left out because Chess.com has no rating to match it.
+- A Maia rating under 600 or over 2600 can't be used, so the curves there are only a guess.
