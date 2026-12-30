@@ -61,6 +61,7 @@ Should we reorganize the skill so that the coach reads less, at the start of a s
   - For: the coach would start from what worked before, so it has less to work out by itself in each session
   - For: the guides in `references/coach/` would grow less, because the rules and ideas for one kind of session can stay in its playbook. With each one in a separate file, the coach only reads the one it needs
   - Against: a playbook can turn into a script, and one written before trying the session only says what the coach already knows
+  - Candidates, once they have been tried: practicing openings on the live board, my own mistakes, and blindfold chess (see "Pending tests")
   - Whatever form they take, present them clearly as IDEAS: a ledger of what worked, open to interpretation, that the player or the coach can override at will. Never steps to follow
   - Players can create their own routines too. To explore: where they are kept (in the player's own files, not in the skill, so that an update doesn't touch them) and how the coach finds them. The first one (2026-12-29) is in `data/knowledge/routines/`, linked from `data/knowledge/routine.md`: see whether later sessions find it
   - Say in the README that this is possible: some example routines, and that you can make your own
