@@ -53,6 +53,14 @@ Examples:
   cqli.py search me -q search.cql -o found.pgn       # a file, for long searches
   toolkit.py -c "show((p for g in games('found.pgn') for p in g.positions() if 'CQL' in p.node.comments), 10)"
 
+Mates in two that weren't played, for a .cql file (compared with Stockfish on 300 games):
+  not move legal : mate
+  move legal : { check  move legal  not move legal : { not move legal : mate } }
+  child : not { move legal  not move legal : { not move legal : mate } }
+Line by line: there is no mate in one, a check mates in two, and the move played doesn't. Without the
+word "check" it also finds those that start with a quiet move, about 1 in 5, but it goes from some 200,000
+positions a second to 1,200: 5 minutes for 6,300 games. It finds them for both sides.
+
 Tags: a search can also write what it works out into the games it saves, and toolkit.py then reads it
 from g.pgn.headers. With this one, each game has how many mates in one were missed in it:
   initial
@@ -61,6 +69,7 @@ from g.pgn.headers. With this one, each game has how many mates in one were miss
   settag("MissedMates" str $n)
 
 Notes:
+- A range is two numbers: "find 1 3 mate". "find 1 .. 3 mate" is another search, and gives no error.
 - In Windows PowerShell, double quotes inside a search get lost: put it in a .cql file.
 - It replaces the file of -o if there is one.
 - CQLi reads a single file, so several are first joined in a temporary one, as large as all of
