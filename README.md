@@ -86,7 +86,7 @@ A review can be a long conversation, so on a plan with low limits you may run ou
 - **Other apps, or if that doesn't work:** upload the same `.skill` file as a skill. It's a ZIP file: if the app doesn't accept it, change its extension to `.zip`.
 
 The skill then runs on the app's servers, on a temporary machine:
-- **Your files don't carry over to other chats.** Before you leave one, ask for a ZIP file of your `data/` folder, and upload it at the start of the next. Without it, the skill still works, but it doesn't remember you or your lessons.
+- **Your files don't carry over to other chats by themselves.** If the app has some storage connected, such as Google Drive, the skill can keep them there: see [Using it in several places](#using-it-in-several-places). If not, ask for a ZIP file of your `data/` folder before you leave a chat, and upload it at the start of the next. Without either, the skill still works, but it doesn't remember you or your lessons.
 - **The chess engines are installed again in each chat**, and may be slower than on your computer.
 - **It can only reach the sites that the app allows**, which can depend on your plan. Ask it to check the network access, and it will tell you what is blocked and what won't work.
 
@@ -163,6 +163,7 @@ You can choose others, on another drive for example: ask the agent. If you alrea
 | `knowledge/` | What the agent has learned about you: your accounts, lessons, strengths and preferences |
 | `players/` | Profiles and game histories, yours and other players' |
 | `theme/` | The colors and pieces of your boards, if you asked for others |
+| `inbox/` | Changes from chats that are waiting to be added to your notes, if there are any |
 
 | The downloads | What's in it |
 |---|---|
@@ -173,6 +174,17 @@ You can choose others, on another drive for example: ask the agent. If you alrea
 | `machine.json` | How fast the engines are on this computer, if you measured them |
 
 You can read and edit the notes: they are Markdown files. Your Lichess token, if you use one, is in a file of its own, next to the settings that say where the folders are. A private git repository is a good place for your chess, with its history and a backup. Leave the downloads out of it.
+
+### Using it in several places
+
+Your lessons and games can follow you to another computer, or to a chat on your phone. Tell the agent where you want to use it, and it helps you set it up. There is one copy of your chess, in a place that you choose:
+
+- **A folder that an app syncs**, such as Google Drive's. Your computers use it like any other folder, and a chat with that storage connected finds it by its name, `Chess Study Skill`. Have the app keep the folder available offline.
+- **A private git repository**, to share it between computers.
+
+The first time a chat wants to save there, it asks you. Some storage doesn't let a chat change files, only add new ones. Google Drive is like that, so the chat leaves its changes in `inbox/`: every chat reads them, and the agent on your computer adds them to your notes the next time you use it.
+
+This is new. It has been tried with Google Drive, in Claude's chats and on Windows. If something else doesn't work for you, [tell us](#reporting-problems-and-contributing).
 
 ## Reporting problems and contributing
 

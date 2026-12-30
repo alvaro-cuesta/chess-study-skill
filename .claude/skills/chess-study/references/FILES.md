@@ -8,14 +8,14 @@ If `folders.py` says that nothing is settled, the tools can still answer, but th
 
 - **A computer they will use again:** the proposed folders are good if they can be written and the drive has space to spare after what this person may end up installing: from 100 MB for one engine to about 8 GB for everything, nearly all of it in the cache. Use them (`--save`). If the space is tight, or another drive is clearly better, ask before you download anything large. Their chess is small, so that doesn't have to hold up the answer: the two can be on different drives, and `--save --cache` changes the cache later.
 - **A sandbox that doesn't let you write there:** ask for access to them, and to the settings file, if your environment has a way. If it doesn't, and the current folder is one for their chess or an empty one they made for this, use it (`--here`), and tell them to start you there each time. If it has something else in it, such as a project from work, ask.
-- **Clearly temporary, such as a chat app's machine:** `--here`, run from the home folder or wherever you work, never from the skill's, and don't trouble them with folders. But their files are lost with it. So once there are new notes worth keeping, tell them so in a sentence and ask whether they want a ZIP of `data/`, to upload at the start of their next chat. Whether to have one is their choice: make it only when they say yes to that. If they don't answer, or ask you to remember something, that isn't a yes, so carry on with the chess. Don't ask for a ZIP from before: whoever has one knows. Only if they count on something from another chat ("like last time"), explain that you can't see it, and that they can upload the ZIP if they have one. Then unpack it so that its `data/` is the one in use, and read the notes.
+- **Clearly temporary, such as a chat app's machine:** `--here`, run from the home folder or wherever you work, never from the skill's, and don't trouble them with folders. But their files are lost with it, so `SYNC.md` says how to find the copy that they may have in their storage, and how to offer to keep the new notes. If they upload a ZIP from another chat, unpack it so that its `data/` is the one in use, and read the notes. If they count on something from another chat ("like last time") and there is no copy to be found, explain that you can't see it, and that they can upload the ZIP if they have one.
 - **If you can't tell,** treat it as one they will use again, and say what you assumed: notes lost by a wrong guess can't be recovered.
 
 When you settle it, tell them where their chess is, except on a clearly temporary machine. If its path is in OneDrive, say that it's synced: a good backup, but the notes are personal. If they say that they have used this before and there is nothing here, look for their folder with them before starting an empty one.
 
 On a computer they will use again, if it's settled only by what is in the current folder, their chess is found there and nowhere else. Carry on with it, and offer once, after you have helped them, to have it found from any folder: `--save --data data --cache .cache`, run from there, or the proposed folders. If they don't want to, note it in `data/knowledge/preferences.md`.
 
-**Git:** a repository is a good place for `data/`: it gives them history, a backup and a way to take it to another computer. If it's in one of its own or one for their chess, there is nothing to say. Say it once if it would go into a repository of something else, such as a project from work, or into a public one. If they want a backup or to use another computer, suggest a private one. `folders.py` keeps the cache out of git by itself.
+**Git:** a repository is a good place for `data/`: it gives them history, a backup and a way to take it to another computer. If it's in one of its own or one for their chess, there is nothing to say. Say it once if it would go into a repository of something else, such as a project from work, or into a public one. If they want a backup or to use another computer, suggest a private one, or a folder that an app syncs: `SYNC.md` has how to keep it in step. `folders.py` keeps the cache out of git by itself.
 
 ## Global knowledge: `data/knowledge/`
 
@@ -27,6 +27,10 @@ On a computer they will use again, if it's settled only by what is in the curren
 - **Markdown files for everything else**, one topic per file: `lessons.md` (rules for the board drawn from reviewed games, each with the games where it was missed or applied; a lesson missed in several games is a weakness; format in `coach/REVIEW.md`; edit it with `lessons.py`), `strengths.md`, `preferences.md` (what they want from this, and how they like to be coached and to work: style, format, language; never what they struggle with or are good at, which goes in `lessons.md` and `strengths.md`).
 - Keep entries short and dated. Correct or remove facts that turn out to be wrong rather than piling up contradictions.
 - Record what the user says about themselves in their own terms. Don't add degree or ranking they didn't give ("the most", "especially", "often").
+
+## Changes waiting: `data/inbox/`
+
+Only there if some session couldn't edit the files. Read it with the knowledge, and apply it: `SYNC.md`, "Saving".
 
 ## Players: `data/players/<site>-<username>/`
 

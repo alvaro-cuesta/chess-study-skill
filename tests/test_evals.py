@@ -2,6 +2,7 @@
 script stands in for it."""
 
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -39,8 +40,12 @@ class Requests(unittest.TestCase):
                 self.assertTrue(e["prompt"] and e["expected_output"] and e["assertions"])
                 for guide in e["guides"]:
                     self.assertTrue((SKILL / guide).is_file(), guide)
-                for name in e.get("files", []):
-                    self.assertTrue((REPO / "evals" / name).is_file(), name)
+                storage = e.get("storage", {})
+                self.assertLessEqual(set(storage), {"files", "update", "fails", "meanwhile"})
+                self.assertFalse("storage" in e and "files" in e, "nothing is settled on a temporary machine")
+                for files in (e.get("files", []), storage.get("files", {}), [storage.get("meanwhile", "evals.json")]):
+                    for name in files.values() if isinstance(files, dict) else files:
+                        self.assertTrue((REPO / "evals" / name).is_file(), name)
 
     def test_triggers_have_both_kinds(self):
         data = json.loads((REPO / "evals" / "triggers.json").read_text(encoding="utf-8"))
@@ -86,6 +91,27 @@ class Runner(unittest.TestCase):
         self.assertIn("--help: links.py 0%", out)
         self.assertEqual(json.loads((self.out / "answers" / "key.json").read_text(encoding="utf-8")), {"01": "quiz-new-1"})
         self.assertIn("The answer to: Quiz me", (self.out / "answers" / "01.md").read_text(encoding="utf-8"))
+
+    def test_a_temporary_machine_with_a_storage(self):
+        with open(self.dir / "agent.py", "a", encoding="utf-8") as f:
+            f.write("import os, subprocess\n"
+                    "server = json.loads(pathlib.Path(sys.argv[2]).read_text())['mcpServers']['storage']\n"
+                    "call = {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': {'name': 'search_files', "
+                    "'arguments': {'name': 'lessons'}}}\n"
+                    "done = subprocess.run([server['command'], *server['args']], input=json.dumps(call), text=True, capture_output=True)\n"
+                    "pathlib.Path('seen.json').write_text(json.dumps([done.stdout, os.environ.get('container')]))\n")
+        code, _, _ = self.run_evals("--eval", "syncfind")
+        self.assertIn("{mcp}", str(code))
+        command = f'"{Path(sys.executable).as_posix()}" "{(self.dir / "agent.py").as_posix()}" {{prompt}} {{mcp}}'
+        code, out, err = helpers.run(evals.main, "run", self.out, "--command", command, "--eval", "syncfind")
+        self.assertFalse(code, err)
+        run = self.out / "runs" / "syncfind-new-1"
+        said, container = json.loads((run / "work" / "seen.json").read_text())
+        self.assertIn("Chess Study Skill/knowledge/lessons.md", said)
+        self.assertTrue(container)
+        self.assertFalse((run / "home").exists())  # nothing settled
+        with mock.patch.object(evals, "helps", return_value={}):
+            self.assertIn("search_files lessons", helpers.run(evals.main, "report", self.out)[1])
 
     def test_finds_the_links_that_an_agent_broke(self):
         board = "https://lichess.org/analysis/pgn/%5BFEN%20%22{}%20b%20-%20-%200%2023%22%5D%0A%0A23...%20Kh8?color=white"
@@ -166,6 +192,57 @@ class Runner(unittest.TestCase):
         self.out.mkdir()
         code, _, _ = helpers.run(evals.main, "run", self.out, "--eval", "quiz")
         self.assertIn("exists already", str(code))
+
+
+class Storage(unittest.TestCase):
+    """The stand-in, asked as an agent would."""
+
+    def ask(self, *calls, options=()):
+        """What each (tool, arguments) answered, as (text, whether it failed), and the names of the tools."""
+        asked = [("initialize", {"protocolVersion": "2025-06-18"}), ("tools/list", {}),
+                 *(("tools/call", {"name": name, "arguments": args}) for name, args in calls)]
+        text = "\n".join(json.dumps({"jsonrpc": "2.0", "id": i, "method": m, "params": p}) for i, (m, p) in enumerate(asked))
+        done = subprocess.run([sys.executable, str(REPO / "evals" / "storage.py"), str(self.dir / "s"), "--log",
+                               str(self.dir / "log"), *map(str, options)], input=text, capture_output=True, encoding="utf-8")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        _, tools, *answers = (json.loads(line)["result"] for line in done.stdout.splitlines())
+        return [(a["content"][0]["text"], a["isError"]) for a in answers], [t["name"] for t in tools["tools"]]
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name).resolve()
+        self.file = self.dir / "s" / "Chess" / "lessons.md"
+        self.file.parent.mkdir(parents=True)
+        self.file.write_text("one ♞", encoding="utf-8")
+        (self.dir / "secret.md").write_text("x")
+
+    def test_reads_and_changes_files(self):
+        path = {"path": "Chess/lessons.md"}
+        answers, tools = self.ask(("read_file", path), ("update_file", path | {"content": "two"}),
+                                  ("create_file", path | {"content": "three"}), ("read_file", {"path": "../secret.md"}),
+                                  ("read_file", {}))
+        self.assertIn("update_file", tools)
+        self.assertIn("one ♞", answers[0][0])
+        self.assertEqual([failed for _, failed in answers], [False, False, False, True, True])
+        self.assertEqual({p.name: p.read_text() for p in self.file.parent.iterdir()}, {"lessons.md": "two", "lessons (1).md": "three"})
+
+    def test_a_storage_that_cannot_change_files(self):
+        answers, tools = self.ask(("update_file", {"path": "Chess/lessons.md", "content": "two"}), options=["--no-update"])
+        self.assertNotIn("update_file", tools)
+        self.assertTrue(answers[0][1])
+        self.assertEqual(self.file.read_text(encoding="utf-8"), "one ♞")
+
+    def test_a_storage_that_fails(self):
+        answers, _ = self.ask(("search_files", {"name": "x"}), options=["--fails"])
+        self.assertTrue(answers[0][1])
+        self.assertIn("search_files x FAILED", (self.dir / "log").read_text(encoding="utf-8"))
+
+    def test_another_session_saves_meanwhile(self):
+        path = {"path": "Chess/lessons.md"}
+        answers, _ = self.ask(("read_file", path), ("read_file", path), options=["--meanwhile", self.dir / "secret.md"])
+        self.assertIn("one", answers[0][0])
+        self.assertNotIn("one", answers[1][0])
 
 
 if __name__ == "__main__":

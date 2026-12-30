@@ -21,7 +21,12 @@ analysis board that can't work, because agents sometimes change them when they c
 OUT/answers/, shuffled, with who wrote each one in key.json: grade them by the assertions in evals.json first.
 What an agent wrote is in its home/ and work/ folders.
 
-It starts Claude Code. For another agent, --command gives the command, with {prompt} where the request goes. Then
+A request can have "files", copied to the user's knowledge/ (or a path in data/ for each). With "storage", the agent is
+on a temporary machine with nothing settled, and has a connector to a cloud storage: storage.py, a stand-in with the
+files given there. What it left there is in storage/, and `report` lists its calls.
+
+It starts Claude Code. For another agent, --command gives the command, with {prompt} where the request goes, and {mcp}
+where the file with the connector goes, in the format of Claude Code's --mcp-config. Then
 grade the answers by hand: report only understands Claude Code's transcripts.
 """
 
@@ -59,7 +64,7 @@ CLAUDE = ["claude", "-p", "{prompt}", "--output-format", "stream-json", "--verbo
           # copy of the skill next to the one being tested, and their private documents.
           "--setting-sources", "project", "--strict-mcp-config", "--tools", "Skill,Read,Write,Edit,Glob,Grep,Bash",
           "--permission-mode", "auto",
-          "--allowedTools", "Skill", "Read", "Write", "Edit", "Glob", "Grep", *(f"Bash({c}:*)" for c in SHELL)]
+          "--allowedTools", "Skill", "Read", "Write", "Edit", "Glob", "Grep", "mcp__storage", *(f"Bash({c}:*)" for c in SHELL)]
 
 
 def copy_skill(ref: str, to: Path) -> None:
@@ -78,22 +83,43 @@ def copy_skill(ref: str, to: Path) -> None:
         t.extractall(to, filter="data")
 
 
-def prepare(run: Path, version: Path, files: list[str]) -> None:
+def place(files: list[str] | dict[str, str], to: Path) -> None:
+    """Copy files of evals/ to a data folder: {path there: file here}, or a list for the ones that go in knowledge/."""
+    for path, name in (files if isinstance(files, dict) else {f"knowledge/{n}": n for n in files}).items():
+        (to / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(HERE / name, to / path)
+
+
+def connect(run: Path, storage: dict) -> None:
+    """The storage of a run, and mcp.json, which tells the agent how to start its connector."""
+    (run / "storage").mkdir(parents=True)
+    if storage.get("files"):
+        place(storage["files"], run / "storage" / "Chess Study Skill")
+    args = [HERE / "storage.py", run / "storage", "--log", run / "storage.log",
+            *(["--no-update"] if storage.get("update") is False else []), *(["--fails"] if storage.get("fails") else []),
+            *(["--meanwhile", HERE / storage["meanwhile"]] if "meanwhile" in storage else [])]
+    server = {"command": sys.executable, "args": [str(a) for a in args]}
+    (run / "mcp.json").write_text(json.dumps({"mcpServers": {"storage": server}}), encoding="utf-8")
+
+
+def prepare(run: Path, version: Path, files: list[str] | dict[str, str], storage: dict | None = None) -> None:
     """A folder for one run: work/, where the agent starts, and home/, with the user's chess. The folders are
-    already chosen, as for someone who has used the skill before."""
+    already chosen, as for someone who has used the skill before, except with a storage: that is a temporary machine."""
+    if storage is not None:
+        connect(run, storage)
     home, skill = run / "home", run / "work" / SKILL
     if not (version / "SKILL.md").exists():  # no skill: the user's notes are where the agent starts
         skill.parents[2].mkdir(parents=True)
-        for name in files:
+        for name in files.values() if isinstance(files, dict) else files:
             shutil.copy(HERE / name, run / "work" / name)
         return
     data, cache, settings = home / "data", home / "cache", home / "settings.json"
-    (data / "knowledge").mkdir(parents=True)
-    cache.mkdir()
-    (data / ".chess-study").touch()
-    for name in files:
-        shutil.copy(HERE / name, data / "knowledge" / name)
-    settings.write_text(json.dumps({"data": data.as_posix(), "cache": cache.as_posix()}), encoding="utf-8")
+    if storage is None:
+        (data / "knowledge").mkdir(parents=True)
+        cache.mkdir()
+        (data / ".chess-study").touch()
+        place(files, data)
+        settings.write_text(json.dumps({"data": data.as_posix(), "cache": cache.as_posix()}), encoding="utf-8")
     shutil.copytree(version, skill)
     paths = skill / "scripts" / "support" / "paths.py"
     text = paths.read_text(encoding="utf-8")
@@ -112,9 +138,13 @@ def ask(run: Path, prompt: str, command: list[str], limit: int, memory: bool, on
     (run / "prompt.txt").write_text(prompt, encoding="utf-8")
     program = shutil.which(command[0]) or sys.exit(f"error: {command[0]} isn't installed")
     env = dict(os.environ) | ({} if memory else {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"})
+    connector = run / "mcp.json"
+    if connector.exists():
+        env["container"] = "eval"  # so that folders.py sees signs of a temporary machine
     start = time.monotonic()
     with open(run / "out.jsonl", "wb") as out, open(run / "err.txt", "wb") as err:
-        agent = subprocess.Popen([program, *(a.replace("{prompt}", prompt) for a in command[1:])], cwd=run / "work",
+        agent = subprocess.Popen([program, *(a.replace("{mcp}", str(connector)).replace("{prompt}", prompt)
+                                             for a in command[1:])], cwd=run / "work",
                                  env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
         end, size, quiet = "", 0, start  # quiet: since when it has printed nothing
         while not end:
@@ -256,6 +286,10 @@ def report(out: Path) -> None:
             links = analysis_links(answers[-1][1])
             broken = [why for why in links.values() if why]
             print(f"  analysis links: {len(links)}, {len(broken)} broken" + "".join(f"\n    {why}" for why in broken))
+        if (run / "mcp.json").exists():
+            log = run / "storage.log"
+            calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+            print("  storage: " + ("".join(f"\n    {call}" for call in calls) or "never used"))
     if answers and not (out / "answers").exists():
         random.shuffle(answers)
         (out / "answers").mkdir()
@@ -280,27 +314,30 @@ def run(args: argparse.Namespace) -> None:
     versions = dict(v.split("=", 1) if "=" in v else (v, v) for v in args.version or ["new=."])
     if bad := [name for name in versions if not re.fullmatch(r"\w+", name)]:
         sys.exit(f"error: a version is NAME=REF, and {bad[0]!r} can't be a name: use letters and digits")
-    requests = [(i, evals[i]["prompt"], evals[i].get("files", [])) for i in args.eval]
+    requests = [(i, evals[i]["prompt"], evals[i].get("files", []), evals[i].get("storage")) for i in args.eval]
     wanted, held_out = {}, set()
     if args.triggers:
         for n, t in enumerate(json.loads((HERE / "triggers.json").read_text(encoding="utf-8")), 1):
-            requests.append((f"trigger{n:02}", t["query"], []))
+            requests.append((f"trigger{n:02}", t["query"], [], None))
             wanted[f"trigger{n:02}"] = t["should_trigger"]
             if t.get("held_out"):
                 held_out.add(f"trigger{n:02}")
     if not requests:
         sys.exit(f"error: say what to run: --triggers, or --eval with {', '.join(evals)}")
+    if args.command and "{mcp}" not in args.command and any(storage is not None for *_, storage in requests):
+        sys.exit("error: these requests need a connector, so --command has to say with {mcp} where its file goes")
     for name, ref in versions.items():
         copy_skill(ref, args.out / "versions" / name)
     command = shlex.split(args.command) if args.command else [*CLAUDE, "--model", args.model, "--effort", args.effort]
     before, right = written(), {v: dict.fromkeys(wanted, 0) for v in versions}
     # The versions take turns, so that whatever changes meanwhile (the network, the model) changes for all of them.
     for n in range(1, args.times + 1):
-        for name, prompt, files in requests:
+        for name, prompt, files, storage in requests:
             for version in versions:
                 folder = args.out / "runs" / f"{name}-{version}-{n}"
-                prepare(folder, args.out / "versions" / version, files)
-                end = ask(folder, prompt, command, args.limit, args.memory, name in wanted)
+                prepare(folder, args.out / "versions" / version, files, storage)
+                connected = [*command, "--mcp-config", "{mcp}"] if storage is not None and not args.command else command
+                end = ask(folder, prompt, connected, args.limit, args.memory, name in wanted)
                 close_board(folder)
                 if name in wanted:
                     ok = loaded(folder) == wanted[name]
@@ -320,7 +357,7 @@ def run(args: argparse.Namespace) -> None:
             if names:
                 print(f"{version}, messages {kind}: the skill loaded when it should, and only then, in "
                       f"{sum(counts[n] for n in names)} of {len(names) * args.times}")
-        for name, prompt, _ in requests:
+        for name, prompt, *_ in requests:
             if name in wanted and counts[name] < args.times:
                 print(f"  {name}: right in {counts[name]} of {args.times}: {prompt}")
 

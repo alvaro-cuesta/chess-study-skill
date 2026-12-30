@@ -4,23 +4,24 @@
 
 | Lesson | Missed | Applied | Last missed |
 |---|---|---|---|
-| Before a piece moves, ask what it was guarding | 3 | 0 | 2026-12-20 |
-| Look at every check first | 2 | 1 | 2026-11-30 |
+| [Before a piece moves, ask what it was guarding](#before-a-piece-moves-ask-what-it-was-guarding) | 3 | 0 | 2026-12-20 |
+| [Look at every check first](#look-at-every-check-first) | 2 | 1 | 2026-11-30 |
 
 ## Look at every check first
 > Before choosing a move, list every check, for both sides.
 
-**Missed 2 · Applied 1** · first 2026-10-02 · last 2026-11-30 · Training: [mateIn2](https://lichess.org/training/mateIn2)
+**Missed 2 · Applied 1** · first 2026-10-02 · last 2026-11-30 · gap ~2 months · Training: [mateIn2](https://lichess.org/training/mateIn2)
 
 | Date | | Game | Move | Clock | What happened | Links |
 |---|---|---|---|---|---|---|
 | 2026-11-30 | Missed | Italian Game vs knightowl12 (aaaaaaa1), White, rapid | 24. h3 | 6:10 left | 24. Qg6+ mated in two; h3 let Black defend. | |
+| 2026-11-10 | Applied | Scotch Game vs slowbishop8 (aaaaaaa7), White, rapid | 21. Qh7+ | 5:55 left | Listed the checks first, and 21. Qh7+ won the exchange. | |
 | 2026-10-02 | Missed | Scotch Game vs pawnstorm9 (aaaaaaa2), White, rapid | 18. Rd1 | 4:02 left | 18. Bxh7+ won a pawn and the queen; not looked at. | |
 
 ## Before a piece moves, ask what it was guarding
 > Before a piece moves, ask what it was guarding.
 
-**Missed 3 · Applied 0** · first 2026-11-01 · last 2026-12-20 · Training: [hangingPiece](https://lichess.org/training/hangingPiece)
+**Missed 3 · Applied 0** · first 2026-11-01 · last 2026-12-20 · gap ~15 days · Training: [hangingPiece](https://lichess.org/training/hangingPiece)
 
 | Date | | Game | Move | Clock | What happened | Links |
 |---|---|---|---|---|---|---|

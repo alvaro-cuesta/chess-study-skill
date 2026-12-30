@@ -23,6 +23,13 @@ What it says:
   allowed that folder yet.
 - The signs of a temporary machine are only signs: a container can be permanent, and having seen
   none doesn't prove that files stay.
+- "Waiting in inbox/" are changes that a session couldn't make, for you to apply. The possible second
+  copies go by the name: a note, or a file that the tools write under a fixed name, next to another
+  one with the same name and something added. So one of them can be a file of its own: read it
+  before you merge it. For both: references/SYNC.md.
+- "Only online" are files that a sync app hasn't brought to this disk. The system marks them for some
+  apps, such as OneDrive. Google Drive's own disk on Windows doesn't, so there it only says that they could
+  be. Saying nothing doesn't prove that they are all here.
 - Free space is for the drives that are connected now, without network ones on Windows.
 
 Chess in two folders: the tools that use it stop when the current folder has a data/ with chess that
@@ -189,6 +196,77 @@ def temporary_signs(env=os.environ) -> list[str]:
     return signs
 
 
+FIXED = re.compile(r".+\.md|(profile|history|meta|theme)\.json|games\.jsonl|source\.pgn|\d{4}-\d\d\.pgn")
+
+
+def waiting(data: Path) -> tuple[list[str], list[str]]:
+    """The notes in inbox/, and the files that a sync app may have made when two places changed the same one.
+    Each app adds something else to the name: " (1)", "-MYPC", ".sync-conflict-...", " (conflicted copy...)"."""
+    inbox, copies = [], []
+    for folder, dirs, files in os.walk(data):
+        dirs[:] = sorted(d for d in dirs if d != ".git")
+        here = Path(folder).relative_to(data)
+        if here.parts[:1] == ("inbox",):
+            inbox += [(here / name).as_posix() for name in sorted(files)]
+            continue
+        originals = [os.path.splitext(name) for name in files if FIXED.fullmatch(name)]
+        copies += [(here / name).as_posix() for name in sorted(files)
+                   if any(name.endswith(end) and re.match(r"[ ._(-]", name[len(stem):-len(end)])
+                          for stem, end in originals if name.startswith(stem))]
+    return inbox, copies
+
+
+def volume(path: Path) -> str:
+    """The name of the drive, on Windows."""
+    if sys.platform != "win32":
+        return ""
+    import ctypes
+    name = ctypes.create_unicode_buffer(261)
+    ctypes.windll.kernel32.GetVolumeInformationW(ctypes.c_wchar_p(existing(path).anchor), name, len(name), None, None, None, None, 0)
+    return name.value
+
+
+def not_here(entry: os.DirEntry) -> bool:
+    """Whether the system marks a file as not on this disk. Looking at the mark doesn't download it."""
+    try:
+        found = entry.stat(follow_symlinks=False)
+    except OSError:
+        return False
+    # Windows: FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS and _OFFLINE. macOS: SF_DATALESS, in Python's stat since 3.13.
+    return bool(getattr(found, "st_file_attributes", 0) & 0x401000 or
+                sys.platform == "darwin" and getattr(found, "st_flags", 0) & 0x40000000)
+
+
+def only_online(data: Path) -> str:
+    """What to say about files that a sync app may not have brought here, if anything."""
+    if volume(data) == "Google Drive":
+        return "on Google Drive's disk: its files can be only online, and nothing here says which ones are"
+    total = away = 0
+    folders = [data]
+    while folders:
+        try:
+            with os.scandir(folders.pop()) as entries:
+                for entry in entries:
+                    if entry.is_dir(follow_symlinks=False):
+                        folders.append(entry.path)
+                    else:
+                        total, away = total + 1, away + not_here(entry)
+        except OSError:
+            continue
+    return f"{away} of its {total} files are only online" if away else ""
+
+
+def has_remote(data: Path) -> bool:
+    """Whether it's a git repository of its own that is also somewhere else."""
+    if repository(data) != existing(data):
+        return False
+    try:
+        return bool(subprocess.run(["git", "remote"], cwd=data, stdin=subprocess.DEVNULL, capture_output=True,
+                                   timeout=20).stdout.strip())
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def report() -> None:
     how = {"environment": "by $CHESS_STUDY_DATA and $CHESS_STUDY_CACHE", "settings": f"in {paths.SETTINGS}",
            "here": "by what is in the current folder, without a settings file: from another folder, the tools won't find it"}
@@ -203,6 +281,14 @@ def report() -> None:
         print(f"Not used: {os.path.abspath(paths.HERE[0])} has chess too")
     if paths.HOW and paths.has_engines(paths.HERE[1]) and not paths.same(paths.HERE[1], cache):
         print(f"Not used: {os.path.abspath(paths.HERE[1])} has engines too (to use them: --save --cache .cache)")
+    inbox, copies = waiting(data) if paths.HOW else ([], [])
+    if inbox:
+        print("\nWaiting in inbox/, to read with the notes and apply:", *inbox, sep="\n  ")
+    if copies:
+        print("\nPossible second copies from a sync app, which the tools ignore or count twice:", *copies, sep="\n  ")
+    online = only_online(data) if paths.HOW else ""
+    if online:
+        print(f"\ndata/ is {online}" if online.startswith("on ") else f"\ndata/: {online}")
     print("\nFree space:", *free_space([data, cache]), sep="\n  ")
     signs = temporary_signs()
     print(f"\nSigns of a temporary machine: {'; '.join(signs) or 'none seen'}")
@@ -214,6 +300,13 @@ def report() -> None:
     print("\nBefore you save anything in this session, read references/FILES.md: "
           + ("the names and formats of what is saved" if paths.HOW in ("environment", "settings") else
              "how to choose the folders, and the names and formats of what is saved"))
+    if signs:
+        print("Before you use their notes or save, if this is a temporary machine, read references/SYNC.md too: "
+              "they may have a shared copy that you can reach")
+    elif inbox or copies or online or paths.HOW and has_remote(data):
+        print("Before you use their notes, read references/SYNC.md too: "
+              + ("how to apply what is waiting" if inbox or copies else "what to do about files that are only online" if online
+                 else "data/ is shared with git, so it may be out of date"))
 
 
 # --------------------------------------------------------------------------- settling it

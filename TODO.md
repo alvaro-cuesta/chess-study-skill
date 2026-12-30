@@ -70,12 +70,14 @@ Should we reorganize the skill so that the coach reads less, at the start of a s
 
 ## Online persistence
 
-My games, notes and preferences should follow me to other computers and to Claude chat.
+My games, notes and preferences should follow me to other computers and to Claude chat. The rules are in `references/SYNC.md` since 2026-12-30. They worked with a stand-in for the storage (`evals/`), and with made-up notes in my Google Drive, from Claude Chat on the web and on the phone and from this computer.
 
-- Simplest start: a private git repo only for the study data (`data/`, all in one folder since 2026-12-28), separate from the skill. Claude chat would need something more
-  - It can be `data/` itself, right where it is: this repo ignores it, so a `git init` inside makes a second repo and the settings don't change
-  - To settle: does the agent commit by itself after each session, or only when I ask? And does it push, or is that up to me?
-- To explore for Claude chat: a small server of my own that Claude connects to (MCP), as blunderbase has. It could hold the data and the live board, but it has to run on the internet
-- For me: should the study data be in the same folder as the skill's development, or not? For now it stays there (2026-12-28), until we get to the rest of this section. Together, the coach can fix the skill while we use it (`AGENTS.md`). Apart, I'd use it as everyone else does, and my data wouldn't sit inside a public repo's folder. `folders.py --save` changes it
-- A folder per tool, for example only Maia on another drive. `--dest` already installs an engine elsewhere, but then the engine tools don't find it. What works today: replacing `engines/<engine>` in the cache with a link to the other folder (a junction on Windows), as I have with Maia on E: since 2026-12-28. Would explaining that be enough?
-- Maybe Git submodules, but also other sync solutions like rsync or cloud storage could be considered for keeping the study data consistent across machines.
+- For my own data I prefer git, or something like it, and not Google Drive (2026-12-30). A private repo can be `data/` itself, right where it is: this repo ignores it
+  - To find out: can Claude Chat read and change a private repo? Its GitHub connector only reads, but a chat on my phone also used something called "List repos"
+- See whether it works in other agents, such as ChatGPT with its own connectors
+- To explore, for the live board: a small server of my own that Claude connects to (MCP), as blunderbase has. It has to run on the internet
+- BTW, note than when Claude Chat is working on a computer through the desktop app it might also be able to touch the computer's files, or even in mobile but when the PC is open, so maybe we want to support that case too?
+
+## A folder per tool
+
+For example, only Maia on another drive. `--dest` already installs an engine elsewhere, but then the engine tools don't find it. What works today: replacing `engines/<engine>` in the cache with a link to the other folder (a junction on Windows), as I have with Maia on E: since 2026-12-28. Would explaining that be enough?

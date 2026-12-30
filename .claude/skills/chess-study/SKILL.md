@@ -21,11 +21,12 @@ Position-based tools (`eval_position`, `inspect_position`, `links`, `tablebase`,
 
 This file is for every session. These are for particular ones: when one applies, read it and follow it.
 
-- **`references/SETUP.md`**, setting up: when the user wants to set up, install or change something. It isn't needed to start ("What this person needs now").
 - **`references/coach/COACH.md`**, coaching: whenever the user wants to learn or to do something with you, not just see a fact. It has the rules for any coaching. With it, read the one for what they asked, one file at a time (some agents cut long outputs, and what they cut is lost):
   - **`references/coach/REVIEW.md`**, looking back at games: "review my game", "what did I do wrong", "help me find it myself", patterns, opening or opponent prep, recording lessons.
   - **`references/coach/PRACTICE.md`**, doing something now: playing against you or playing a position out ("let's play it from here"), "quiz me", drills, the live board.
 - **`references/FILES.md`**, the user's files: before you first save something in a session, and when `folders.py` says that nothing is settled.
+- **`references/SYNC.md`**, the same chess in several places: on a temporary machine, when what they ask needs their notes or there is something to save, and anywhere when they want their chess on another computer or in chats, or `folders.py` tells you to.
+- **`references/SETUP.md`**, setting up: when the user wants to set up, install or change something. It isn't needed to start ("What this person needs now").
 - **`references/THEMING.md`**, the look of the diagrams and the live board: when the user wants other colors, pieces, a font, or a board like one in a screenshot.
 
 ## Where the files are
@@ -34,8 +35,8 @@ Run `folders.py` at the start of a session that uses their files or saves someth
 
 - **If nothing is settled,** the tools can still answer, but the ones that save something stop. When you first need to save, read `references/FILES.md` and settle it.
 - **If there is chess in two places,** the current folder and the one in the settings, the tools that use it stop and show both. Don't choose for them, not even to answer quickly: ask which one is theirs. The answer is remembered, and `folders.py --help` says how to give it and how to combine the two.
-- **On a temporary machine,** such as a chat app's, their files are lost with it. Once there are new notes worth keeping, tell them so in a sentence and ask whether they want a ZIP of `data/`, to upload at the start of their next chat. Make it only when they say yes to that.
-- **If `data/` is in a git repository,** never commit or push it unless they ask. It has notes about them and the people they play, so say so before the first ones go into a repository that is public or for something else.
+- **On a temporary machine,** such as a chat app's, their files are lost with it. But they may have a shared copy in storage that you can reach, so read `references/SYNC.md` before you use their notes or save. If there is none, once there are new notes worth keeping, tell them so in a sentence and ask whether to keep them for next time: in storage that they have connected, or else in a ZIP of `data/`, to upload at the start of their next chat. Do it only when they say yes to that.
+- **If `data/` is in a git repository,** never commit or push it unless they ask, or have agreed to keep it in sync that way (`references/SYNC.md`). It has notes about them and the people they play, so say so before the first ones go into a repository that is public or for something else.
 
 ## What this person needs now
 

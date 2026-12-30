@@ -27,7 +27,7 @@ Make one short proposal, in terms of their chess rather than of programs: what y
   - The proposed one for their chess is in Documents, where they can find it, read it and back it up. If a program such as OneDrive or iCloud syncs it, that is a good backup, but tell them: it has notes about them and the people they play.
   - The downloads don't need a backup, so they can go to whichever drive has space. Count everything they may want, not only the first engine.
   - Once settled, the tools find both from any folder. This skill may not be there, though: if it's installed inside a project (its path tells you), other folders don't see it, so offer to install it for all of them.
-  - If they use git, they may want a private repository for their chess: `FILES.md`, "Choosing the folders".
+  - Ask whether they will also use this on other computers or in chats. If so, their chess should go where it can follow them, such as a folder that an app syncs or a private git repository. `SYNC.md` has what each one needs. If an app syncs it, they should also have the app keep that folder available offline.
 - **Engines:** Stockfish is enough to start. Add Maia if they want to know which mistakes are normal at their level, or to play against someone like the people they meet. Leave Leela for later unless they ask for it or are curious.
   - If they want Leela and have an NVIDIA card, on Windows, propose its `nvidia` build: it sees much more, and leaves the CPU to Stockfish. Without a card, Leela works but is slow. Maia's `nvidia` build is several GB and only pays off for thousands of positions at once: on the CPU, one answer takes about a second or less.
 - **Endgame tables:** the engines judge the simplest endgames exactly with them. Useful, not necessary, and larger than Stockfish.
@@ -58,6 +58,7 @@ Record a no, so that nobody asks again: the endgame tables and the measuring hav
 
 - press "Authorize" on the Lichess page that you give them a link to;
 - allow the sites that are blocked, if your sandbox doesn't let you do it, and whatever else asks for their permission on this computer, such as access to the folders;
+- in a folder that an app syncs, make it available offline;
 - start you in the same folder from now on (at the end), only if their files had to go in the current one.
 
 ## When it's done

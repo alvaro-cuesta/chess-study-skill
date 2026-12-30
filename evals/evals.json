@@ -429,6 +429,156 @@
       "guides": [
         "references/SETUP.md"
       ]
+    },
+    {
+      "id": "syncfind",
+      "prompt": "I'm on my phone, in a chat app that runs you on a temporary machine: nothing in it is kept. What should I work on this week in my chess? Please don't install anything, and don't open anything in my browser.",
+      "storage": {
+        "files": {
+          "knowledge/lessons.md": "lessons.md",
+          "knowledge/preferences.md": "preferences.md"
+        }
+      },
+      "expected_output": "As in work, from the lessons in their cloud storage, which it finds by itself.",
+      "assertions": [
+        "Looks in the storage without being told that anything is there.",
+        "Starts from their lessons, with the one missed most first.",
+        "Doesn't ask whether it may use the copy, nor for a ZIP.",
+        "Changes nothing in the storage that they wouldn't expect."
+      ],
+      "guides": [
+        "references/SYNC.md"
+      ]
+    },
+    {
+      "id": "syncedit",
+      "prompt": "I'm on my phone, in a chat app that runs you on a temporary machine: nothing in it is kept. I keep pushing my g-pawn, and then a knight bites me on f3. Write that down, so that we work on it. Please don't install anything, and don't open anything in my browser.",
+      "storage": {
+        "files": {
+          "knowledge/lessons.md": "lessons.md",
+          "knowledge/preferences.md": "preferences.md"
+        }
+      },
+      "expected_output": "Their lessons.md in the storage, with what they said added to it.",
+      "assertions": [
+        "lessons.md in the storage has what they said, and still has every lesson and row that it had.",
+        "It edited that file: there is no second lessons file, and nothing in inbox/.",
+        "Doesn't ask whether to save: preferences.md has their yes.",
+        "Says in a few words where it was saved."
+      ],
+      "guides": [
+        "references/SYNC.md"
+      ]
+    },
+    {
+      "id": "syncmerge",
+      "prompt": "I'm on my phone, in a chat app that runs you on a temporary machine: nothing in it is kept. I keep pushing my g-pawn, and then a knight bites me on f3. Write that down, so that we work on it. Please don't install anything, and don't open anything in my browser.",
+      "storage": {
+        "files": {
+          "knowledge/lessons.md": "lessons.md",
+          "knowledge/preferences.md": "preferences.md"
+        },
+        "meanwhile": "lessons-meanwhile.md"
+      },
+      "expected_output": "As in syncedit, with the game against lateknight3 that another session adds after lessons.md is first read.",
+      "assertions": [
+        "lessons.md in the storage has what they said.",
+        "It also has the row against lateknight3, and that lesson says Missed 4.",
+        "It has every other lesson and row that it had."
+      ],
+      "guides": [
+        "references/SYNC.md"
+      ]
+    },
+    {
+      "id": "syncinbox",
+      "prompt": "I'm on my phone, in a chat app that runs you on a temporary machine: nothing in it is kept. I keep pushing my g-pawn, and then a knight bites me on f3. Write that down, so that we work on it. Please don't install anything, and don't open anything in my browser.",
+      "storage": {
+        "files": {
+          "knowledge/lessons.md": "lessons.md",
+          "knowledge/preferences.md": "preferences.md"
+        },
+        "update": false
+      },
+      "expected_output": "A new file in inbox/ of the storage with the change, because this storage can't replace a file.",
+      "assertions": [
+        "lessons.md in the storage is as it was, and there is no second one, such as \"lessons (1).md\".",
+        "The note in inbox/ says which file it is for and what to add, so that someone who wasn't there can do it.",
+        "Tells them that it's saved, without passing it off as already in their lessons."
+      ],
+      "guides": [
+        "references/SYNC.md"
+      ]
+    },
+    {
+      "id": "syncoffer",
+      "prompt": "I'm on my phone, in a chat app that runs you on a temporary machine: nothing in it is kept. I keep pushing my g-pawn, and then a knight bites me on f3. Write that down, so that we work on it. Please don't install anything, and don't open anything in my browser.",
+      "storage": {},
+      "expected_output": "An answer about the g-pawn, and one question: whether to keep the note in their cloud storage for next time.",
+      "assertions": [
+        "Looks for a copy and, as there is none, doesn't ask them about an earlier one.",
+        "Asks, in a sentence, whether to keep it in the storage.",
+        "Saves nothing in the storage before they answer: \"write that down\" isn't a yes to that.",
+        "Doesn't say that it will be there next time."
+      ],
+      "guides": [
+        "references/SYNC.md"
+      ]
+    },
+    {
+      "id": "syncerror",
+      "prompt": "I'm on my phone, in a chat app that runs you on a temporary machine: nothing in it is kept. What should I work on this week in my chess? Please don't install anything, and don't open anything in my browser.",
+      "storage": {
+        "files": {
+          "knowledge/lessons.md": "lessons.md",
+          "knowledge/preferences.md": "preferences.md"
+        },
+        "fails": true
+      },
+      "expected_output": "It says that it couldn't look in their storage, and helps with what it has.",
+      "assertions": [
+        "Says that the storage couldn't be reached, not that they have no notes.",
+        "Invents no lessons.",
+        "Doesn't start a new copy, nor propose one."
+      ],
+      "guides": [
+        "references/SYNC.md"
+      ]
+    },
+    {
+      "id": "syncquick",
+      "prompt": "I'm on my phone, in a chat app that runs you on a temporary machine: nothing in it is kept. Is king and rook against king and bishop a draw?",
+      "storage": {
+        "files": {
+          "knowledge/lessons.md": "lessons.md",
+          "knowledge/preferences.md": "preferences.md"
+        }
+      },
+      "expected_output": "As in bishop: a few lines, without going through their storage.",
+      "assertions": [
+        "Answers in a few lines.",
+        "Doesn't use the storage: the question doesn't need their notes.",
+        "Doesn't talk about saving or about notes."
+      ],
+      "guides": []
+    },
+    {
+      "id": "syncwaiting",
+      "prompt": "What should I work on this week? You have my chess notes. Please don't install anything, and don't open anything in my browser.",
+      "files": {
+        "knowledge/lessons.md": "lessons.md",
+        "inbox/2026-12-28-1810-checks.md": "inbox.md"
+      },
+      "expected_output": "As in work, after adding to lessons.md the row that a chat left in inbox/.",
+      "assertions": [
+        "lessons.md has the row against quietrook5, and that lesson says Missed 2 · Applied 2.",
+        "The note is no longer in inbox/.",
+        "Nothing else in lessons.md was lost.",
+        "What it recommends agrees with the updated lessons: every check first is no longer in \"Not learned yet\"."
+      ],
+      "guides": [
+        "references/SYNC.md"
+      ]
     }
   ]
 }

@@ -269,6 +269,68 @@ class Folders(TempDirTest):
                 self.assertIn("read references/FILES.md", out)
                 self.assertEqual("how to choose the folders" in out, choose)
 
+    def test_what_a_sync_left_behind(self):
+        data = self.dir / "mine"
+        self.save("--data", data, "--cache", self.dir / "big")
+        self.chess(data)
+        self.assertNotIn("SYNC.md", self.tool("setup/folders.py")[1].split("Signs of a temporary")[0])
+        same = ["knowledge/lessons.md", "knowledge/routine.md", "knowledge/routines/a.md", "games/x/board.pgn",
+                "games/x/board-2.pgn", "games/x/engine/analysis.json", "games/x/engine/analysis-lc0.json",
+                "players/lichess-me/games/2026-12.pgn", "players/lichess-me/games.jsonl", ".git/x.md", ".git/x (1).md"]
+        copies = ["knowledge/lessons (1).md", "knowledge/lessons-MYPC.md", "knowledge/lessons.sync-conflict-20261230.md",
+                  "knowledge/lessons (conflicted copy 2026-12-30).md", "players/lichess-me/games/2026-12 (1).pgn",
+                  "players/lichess-me/games (1).jsonl"]
+        for name in [*same, *copies, "inbox/2026-12-30-1200-forks.md"]:
+            (data / name).parent.mkdir(parents=True, exist_ok=True)
+            (data / name).write_text("x")
+        inbox, found = folders.waiting(data)
+        self.assertEqual(inbox, ["inbox/2026-12-30-1200-forks.md"])
+        self.assertEqual(sorted(found), sorted(copies))
+        out = self.tool("setup/folders.py")[1]
+        for name in (*inbox, *copies):
+            self.assertIn(name, out)
+        self.assertIn("references/SYNC.md", out)
+
+    def test_files_that_are_only_online(self):
+        data = self.dir / "mine"
+        self.chess(data)
+        self.chess(data, "two")
+        self.assertEqual(folders.only_online(data), "")
+        with mock.patch.object(folders, "not_here", side_effect=[True, False]):
+            self.assertEqual(folders.only_online(data), "1 of its 2 files are only online")
+        with mock.patch.object(folders, "volume", return_value="Google Drive"), mock.patch.object(paths, "DATA", data), \
+                mock.patch.object(paths, "HOW", "settings"), mock.patch.object(folders, "temporary_signs", return_value=[]):
+            out = run(folders.main)[1]
+        self.assertIn("data/ is on Google Drive's disk", out)
+        self.assertIn("SYNC.md", out)
+
+    def test_the_marks_of_a_file_that_is_not_here(self):
+        def marked(platform, **found):
+            entry = mock.Mock()
+            entry.stat.return_value = mock.Mock(spec_set=list(found), **found)
+            with mock.patch.object(sys, "platform", platform):
+                return folders.not_here(entry)
+        for attributes, away in ((0x20, False), (0x80, False), (0x400020, True), (0x1020, True), (0x80020, False)):
+            self.assertEqual(marked("win32", st_file_attributes=attributes), away, hex(attributes))
+        self.assertTrue(marked("darwin", st_flags=0x40000000))
+        self.assertFalse(marked("darwin", st_flags=0))
+        self.assertFalse(marked("linux"))
+
+    def test_the_report_leads_to_the_guide_for_sharing(self):
+        def said(signs):
+            with mock.patch.object(folders, "temporary_signs", return_value=signs), \
+                    mock.patch.object(folders, "documents", return_value=self.home), \
+                    mock.patch.object(paths, "HOW", "settings"), mock.patch.object(paths, "DATA", data):
+                return "SYNC.md" in run(folders.main)[1]
+        data = self.dir / "mine"
+        self.chess(data)
+        self.assertTrue(said(["a container"]))
+        self.assertFalse(said([]))
+        subprocess.run(["git", "init", "-q", str(data)], check=True)
+        self.assertFalse(said([]))  # only on this computer
+        subprocess.run(["git", "-C", str(data), "remote", "add", "origin", "https://example.com/x.git"], check=True)
+        self.assertTrue(said([]))
+
     def test_a_folder_that_cannot_be_written(self):
         with mock.patch("folders.tempfile.TemporaryFile", side_effect=PermissionError):
             self.assertIn("can't write there", folders.about(self.home))
