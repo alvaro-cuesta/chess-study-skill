@@ -1,6 +1,7 @@
 # TODO and ideas
 
 - Suggest in `references/coach/COACH.md` asking me for my Lichess Tutor report (lichess.org/tutor) when it would help: it compares me with players at my rating, and only I can open it
+- Evals with a "setup" download it again in each run (200 MB for Maia-3 in `maiarating`): keep a copy, and give it to each run
 
 ## Pending tests
 
@@ -27,6 +28,7 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
   - Daily or correspondence: does Maia play like people who have days to think and may use opening books?
 - Make it better where it's weakest, below about 700 on Chess.com and in bullet: more games there, and more people who play on both sites (137 so far, 45 of them in bullet)
 - To guess a rating that somebody doesn't have, it exaggerates at both ends, because it matches ranks (about 730 in bullet for 800 in blitz, when most of those people have more). `README.md` warns about it. Is that enough, or do guesses need numbers of their own?
+- `measure.py games` and `people` start from zero if they stop halfway: they could go on from what they had already saved. The measurements of 2026-12-30 are in `.cache/ratings/`, to try other ideas without asking the sites or Maia again
 - Run `measure.py` from start to finish: its last step made the table, but the rest was only tried on small samples. Do it the next time that the table is measured, which it needs now and then because ratings drift. Leave time between requests to Chess.com
   - Try groups of players 100 points wide then, instead of 200. It should change little
 
