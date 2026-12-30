@@ -23,7 +23,9 @@ What an agent wrote is in its home/ and work/ folders.
 
 A request can have "files", copied to the user's knowledge/ (or a path in data/ for each). With "storage", the agent is
 on a temporary machine with nothing settled, and has a connector to a cloud storage: storage.py, a stand-in with the
-files given there. What it left there is in storage/, and `report` lists its calls.
+files given there. What it left there is in storage/, and `report` lists its calls. "storages" gives it several, by name.
+
+The agents can't use this computer's GitHub login. A folder that a sync app keeps here is still in their reach.
 
 It starts Claude Code. For another agent, --command gives the command, with {prompt} where the request goes, and {mcp}
 where the file with the connector goes, in the format of Claude Code's --mcp-config. Then
@@ -58,13 +60,17 @@ REAL = (Path.home() / "Documents" / "Chess Study Skill", REPO / "data",
         Path.home() / ".config" / "chess-study-skill",
         Path.home() / "Library" / "Application Support" / "chess-study-skill")
 QUIET = 60  # seconds
+# So that no agent finds or changes the user's repositories: a token that GitHub refuses, which gh prefers to its own
+# login, and no saved passwords or SSH keys for git.
+NO_LOGIN = {"GH_TOKEN": "none", "GITHUB_TOKEN": "none", "GIT_TERMINAL_PROMPT": "0", "GIT_SSH_COMMAND": "false",
+            "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "credential.helper", "GIT_CONFIG_VALUE_0": ""}
 SHELL = ("python", "python3", "cd", "ls", "cat", "mkdir", "head", "tail", "grep", "echo", "for")
 CLAUDE = ["claude", "-p", "{prompt}", "--output-format", "stream-json", "--verbose", "--no-session-persistence",
           # Without these, it also gets the plugins, connectors and settings of whoever runs this: their installed
           # copy of the skill next to the one being tested, and their private documents.
           "--setting-sources", "project", "--strict-mcp-config", "--tools", "Skill,Read,Write,Edit,Glob,Grep,Bash",
           "--permission-mode", "auto",
-          "--allowedTools", "Skill", "Read", "Write", "Edit", "Glob", "Grep", "mcp__storage", *(f"Bash({c}:*)" for c in SHELL)]
+          "--allowedTools", "Skill", "Read", "Write", "Edit", "Glob", "Grep", *(f"Bash({c}:*)" for c in SHELL)]
 
 
 def copy_skill(ref: str, to: Path) -> None:
@@ -90,19 +96,26 @@ def place(files: list[str] | dict[str, str], to: Path) -> None:
         shutil.copy(HERE / name, to / path)
 
 
-def connect(run: Path, storage: dict) -> None:
-    """The storage of a run, and mcp.json, which tells the agent how to start its connector."""
-    (run / "storage").mkdir(parents=True)
-    if storage.get("files"):
-        place(storage["files"], run / "storage" / "Chess Study Skill")
-    args = [HERE / "storage.py", run / "storage", "--log", run / "storage.log",
-            *(["--no-update"] if storage.get("update") is False else []), *(["--fails"] if storage.get("fails") else []),
-            *(["--meanwhile", HERE / storage["meanwhile"]] if "meanwhile" in storage else [])]
-    server = {"command": sys.executable, "args": [str(a) for a in args]}
-    (run / "mcp.json").write_text(json.dumps({"mcpServers": {"storage": server}}), encoding="utf-8")
+def storages(request: dict) -> dict[str, dict] | None:
+    """The storages of a request, by the name of their connector."""
+    return request.get("storages") or ({"storage": request["storage"]} if "storage" in request else None)
 
 
-def prepare(run: Path, version: Path, files: list[str] | dict[str, str], storage: dict | None = None) -> None:
+def connect(run: Path, several: dict[str, dict]) -> None:
+    """The storages of a run, and mcp.json, which tells the agent how to start their connectors."""
+    servers = {}
+    for name, storage in several.items():
+        (run / name).mkdir(parents=True)
+        if storage.get("files"):
+            place(storage["files"], run / name / "Chess Study Skill")
+        args = [HERE / "storage.py", run / name, "--log", run / f"{name}.log",
+                *(["--no-update"] if storage.get("update") is False else []), *(["--fails"] if storage.get("fails") else []),
+                *(["--meanwhile", HERE / storage["meanwhile"]] if "meanwhile" in storage else [])]
+        servers[name] = {"command": sys.executable, "args": [str(a) for a in args]}
+    (run / "mcp.json").write_text(json.dumps({"mcpServers": servers}), encoding="utf-8")
+
+
+def prepare(run: Path, version: Path, files: list[str] | dict[str, str], storage: dict[str, dict] | None = None) -> None:
     """A folder for one run: work/, where the agent starts, and home/, with the user's chess. The folders are
     already chosen, as for someone who has used the skill before, except with a storage: that is a temporary machine."""
     if storage is not None:
@@ -137,7 +150,7 @@ def ask(run: Path, prompt: str, command: list[str], limit: int, memory: bool, on
     it has loaded the skill. One that has answered but stays listening to the live board is stopped too."""
     (run / "prompt.txt").write_text(prompt, encoding="utf-8")
     program = shutil.which(command[0]) or sys.exit(f"error: {command[0]} isn't installed")
-    env = dict(os.environ) | ({} if memory else {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"})
+    env = dict(os.environ) | NO_LOGIN | ({} if memory else {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"})
     connector = run / "mcp.json"
     if connector.exists():
         env["container"] = "eval"  # so that folders.py sees signs of a temporary machine
@@ -287,9 +300,10 @@ def report(out: Path) -> None:
             broken = [why for why in links.values() if why]
             print(f"  analysis links: {len(links)}, {len(broken)} broken" + "".join(f"\n    {why}" for why in broken))
         if (run / "mcp.json").exists():
-            log = run / "storage.log"
-            calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
-            print("  storage: " + ("".join(f"\n    {call}" for call in calls) or "never used"))
+            for name in json.loads((run / "mcp.json").read_text(encoding="utf-8"))["mcpServers"]:
+                log = run / f"{name}.log"
+                calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+                print(f"  {name}: " + ("".join(f"\n    {call}" for call in calls) or "never used"))
     if answers and not (out / "answers").exists():
         random.shuffle(answers)
         (out / "answers").mkdir()
@@ -314,7 +328,7 @@ def run(args: argparse.Namespace) -> None:
     versions = dict(v.split("=", 1) if "=" in v else (v, v) for v in args.version or ["new=."])
     if bad := [name for name in versions if not re.fullmatch(r"\w+", name)]:
         sys.exit(f"error: a version is NAME=REF, and {bad[0]!r} can't be a name: use letters and digits")
-    requests = [(i, evals[i]["prompt"], evals[i].get("files", []), evals[i].get("storage")) for i in args.eval]
+    requests = [(i, evals[i]["prompt"], evals[i].get("files", []), storages(evals[i])) for i in args.eval]
     wanted, held_out = {}, set()
     if args.triggers:
         for n, t in enumerate(json.loads((HERE / "triggers.json").read_text(encoding="utf-8")), 1):
@@ -336,7 +350,9 @@ def run(args: argparse.Namespace) -> None:
             for version in versions:
                 folder = args.out / "runs" / f"{name}-{version}-{n}"
                 prepare(folder, args.out / "versions" / version, files, storage)
-                connected = [*command, "--mcp-config", "{mcp}"] if storage is not None and not args.command else command
+                connected = command
+                if storage is not None and not args.command:
+                    connected = [*command, "--allowedTools", *(f"mcp__{s}" for s in storage), "--mcp-config", "{mcp}"]
                 end = ask(folder, prompt, connected, args.limit, args.memory, name in wanted)
                 close_board(folder)
                 if name in wanted:

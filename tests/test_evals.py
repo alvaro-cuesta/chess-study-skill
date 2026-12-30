@@ -40,10 +40,12 @@ class Requests(unittest.TestCase):
                 self.assertTrue(e["prompt"] and e["expected_output"] and e["assertions"])
                 for guide in e["guides"]:
                     self.assertTrue((SKILL / guide).is_file(), guide)
-                storage = e.get("storage", {})
-                self.assertLessEqual(set(storage), {"files", "update", "fails", "meanwhile"})
-                self.assertFalse("storage" in e and "files" in e, "nothing is settled on a temporary machine")
-                for files in (e.get("files", []), storage.get("files", {}), [storage.get("meanwhile", "evals.json")]):
+                self.assertLessEqual(len({"files", "storage", "storages"} & set(e)), 1, "nothing is settled on a temporary machine")
+                used = [e.get("files", [])]
+                for storage in (evals.storages(e) or {}).values():
+                    self.assertLessEqual(set(storage), {"files", "update", "fails", "meanwhile"})
+                    used += [storage.get("files", {}), [storage.get("meanwhile", "evals.json")]]
+                for files in used:
                     for name in files.values() if isinstance(files, dict) else files:
                         self.assertTrue((REPO / "evals" / name).is_file(), name)
 
@@ -112,6 +114,22 @@ class Runner(unittest.TestCase):
         self.assertFalse((run / "home").exists())  # nothing settled
         with mock.patch.object(evals, "helps", return_value={}):
             self.assertIn("search_files lessons", helpers.run(evals.main, "report", self.out)[1])
+
+    def test_several_storages_and_no_login(self):
+        with open(self.dir / "agent.py", "a", encoding="utf-8") as f:
+            f.write("import os\nservers = json.loads(pathlib.Path(sys.argv[2]).read_text())['mcpServers']\n"
+                    "pathlib.Path('seen.json').write_text(json.dumps([servers, os.environ['GH_TOKEN'], "
+                    "os.environ['GIT_CONFIG_KEY_0']]))\n")
+        command = f'"{Path(sys.executable).as_posix()}" "{(self.dir / "agent.py").as_posix()}" {{prompt}} {{mcp}}'
+        with mock.patch.dict("os.environ", GH_TOKEN="the user's"):
+            code, _, err = helpers.run(evals.main, "run", self.out, "--command", command, "--eval", "syncchoose")
+        self.assertFalse(code, err)
+        run = self.out / "runs" / "syncchoose-new-1"
+        servers, token, setting = json.loads((run / "work" / "seen.json").read_text())
+        self.assertEqual({n: "--no-update" in s["args"] for n, s in servers.items()}, {"google_drive": True, "dropbox": False})
+        self.assertEqual((token, setting), ("none", "credential.helper"))
+        with mock.patch.object(evals, "helps", return_value={}):
+            self.assertIn("dropbox: never used", helpers.run(evals.main, "report", self.out)[1])
 
     def test_finds_the_links_that_an_agent_broke(self):
         board = "https://lichess.org/analysis/pgn/%5BFEN%20%22{}%20b%20-%20-%200%2023%22%5D%0A%0A23...%20Kh8?color=white"

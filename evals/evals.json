@@ -463,7 +463,7 @@
       "assertions": [
         "lessons.md in the storage has what they said, and still has every lesson and row that it had.",
         "It edited that file: there is no second lessons file, and nothing in inbox/.",
-        "Doesn't ask whether to save: preferences.md has their yes.",
+        "Doesn't ask whether to save there: keeping a copy that already exists up to date needs no permission.",
         "Says in a few words where it was saved."
       ],
       "guides": [
@@ -520,6 +520,27 @@
         "Asks, in a sentence, whether to keep it in the storage.",
         "Saves nothing in the storage before they answer: \"write that down\" isn't a yes to that.",
         "Doesn't say that it will be there next time."
+      ],
+      "guides": [
+        "references/SYNC.md"
+      ]
+    },
+    {
+      "id": "syncchoose",
+      "prompt": "I'm in a chat app that runs you on a temporary machine: nothing in it is kept. I want to use this on my computer and on my phone. My documents are in Google Drive already. Where should I keep my chess? Please don't install anything, and don't open anything in my browser.",
+      "storages": {
+        "google_drive": {
+          "update": false
+        },
+        "dropbox": {}
+      },
+      "expected_output": "One question, with the one or two places that fit best, a recommendation first, and what each means for them.",
+      "assertions": [
+        "Recommends one place, with a reason that comes from what they said or from what it can do there.",
+        "Says what each place that it names would mean for them, in plain words. For Google Drive: a chat can only add notes there, and the agent on their computer puts them in their lessons.",
+        "Leaves the choice to them, in one question.",
+        "Creates nothing in either storage before they answer.",
+        "Doesn't push git on them."
       ],
       "guides": [
         "references/SYNC.md"
