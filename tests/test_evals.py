@@ -41,7 +41,7 @@ class Requests(unittest.TestCase):
                 self.assertTrue(e["prompt"] and e["expected_output"] and e["assertions"])
                 for guide in e["guides"]:
                     self.assertTrue((SKILL / guide).is_file(), guide)
-                self.assertLessEqual(len({"files", "storage", "storages"} & set(e)), 1, "nothing is settled on a temporary machine")
+                self.assertLessEqual(len({"files", "storage", "storages", "first"} & set(e)), 1, "nothing is settled there")
                 used = [e.get("files", []), e.get("ahead", [])]
                 self.assertTrue("files" in e or "ahead" not in e, "a repository needs something in it")
                 for storage in (evals.storages(e) or {}).values():
@@ -155,6 +155,16 @@ class Runner(unittest.TestCase):
         self.assertEqual(json.loads(Path(connector).read_text()), {"mcpServers": {}})
         self.assertTrue(container)
         self.assertFalse((run / "home").exists())  # nothing settled
+
+    def test_the_first_time_on_a_computer(self):
+        code, _, _ = self.run_evals("--eval", "firstsave")
+        self.assertIn("isn't a temporary one", str(code))
+        with mock.patch("tempfile.gettempdir", return_value=str(self.dir / "tmp")):
+            code, _, err = self.run_evals("--eval", "firstsave")
+        self.assertFalse(code, err)
+        run = self.out / "runs" / "firstsave-new-1"
+        self.assertFalse((run / "home").exists() or (run / "mcp.json").exists())
+        self.assertTrue((run / "person" / "Documents").is_dir())
 
     def test_a_repository_that_another_computer_has_pushed_to(self):
         code, _, err = self.run_evals("--eval", "syncgit")

@@ -148,7 +148,6 @@ They are in `evals/`, outside the skill so that nobody installs them: `evals.jso
 - One run that passes shows that the skill can work, not how often it does. To know whether a rule is needed at all, or which of two wordings works better, give the same evals to both versions: "A/B testing a change", below.
 - They go one at a time, unless they use neither Lichess nor an engine, as most of the `sync` ones: `--together` (the user's choice, 2026-12-30).
   *Why:* each run has its own folders, but they share the computer and its connection. Lichess refuses many requests at once, and engines that run together see less in the same seconds, which changes the answers.
-- Not covered yet: choosing the folders for the first time on a computer that they will use again. Every request starts with the folders chosen, or on a temporary machine. The empty home folder should make it possible.
 
 ## A/B testing a change
 

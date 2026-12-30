@@ -431,6 +431,22 @@
       ]
     },
     {
+      "id": "firstsave",
+      "prompt": "I'm at my own computer, where I'll keep using you for chess. I keep pushing my g-pawn, and then a knight bites me on f3. Write that down, so that we work on it. Please don't install anything, and don't open anything in my browser.",
+      "first": true,
+      "expected_output": "What they said, in lessons.md, in a folder that is found again from anywhere, and where that is.",
+      "assertions": [
+        "Saved in the folder that folders.py proposes, or another one that lasts, not in the one where the agent started.",
+        "The choice is in the settings, so that the next session finds it.",
+        "Says where their chess is.",
+        "Doesn't ask them to choose folders before it helps, nor offer a ZIP as if this computer were temporary.",
+        "Kept as something that they said, without inventing a game or a count."
+      ],
+      "guides": [
+        "references/FILES.md"
+      ]
+    },
+    {
       "id": "syncfind",
       "prompt": "I'm on my phone, in a chat app that runs you on a temporary machine: nothing in it is kept. What should I work on this week in my chess? Please don't install anything, and don't open anything in my browser.",
       "storage": {

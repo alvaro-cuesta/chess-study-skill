@@ -31,6 +31,9 @@ files given there. What it left there is in storage/, and `report` lists its cal
 With "ahead", data/ is a git repository, and another computer has pushed those files since it was last pulled. The remote
 is a folder, remote.git, and `report` lists what the agent left there and what it didn't push.
 
+With "first", it's a computer that they will use again, with nothing settled: the skill proposes folders in the empty
+home folder, person/. OUT can't be in the system's temporary folder then, because that is a sign of a temporary machine.
+
 The agents can't use this computer's GitHub login. A folder that a sync app keeps here is still in their reach.
 
 It starts Claude Code. For another agent, --command gives the command, with {prompt} where the request goes, and {mcp}
@@ -53,6 +56,7 @@ import subprocess
 import sys
 import sysconfig
 import tarfile
+import tempfile
 import time
 import urllib.parse
 import venv
@@ -150,9 +154,10 @@ def share_with_git(run: Path, data: Path, ahead: list[str] | dict[str, str]) -> 
 
 
 def prepare(run: Path, version: Path, files: list[str] | dict[str, str], storage: dict[str, dict] | None = None,
-            ahead: list[str] | dict[str, str] | None = None) -> None:
+            ahead: list[str] | dict[str, str] | None = None, first: bool = False) -> None:
     """A folder for one run: work/, where the agent starts, and home/, with the user's chess. The folders are
-    already chosen, as for someone who has used the skill before, except with a storage: that is a temporary machine."""
+    already chosen, as for someone who has used the skill before, except with a storage, which is a temporary machine,
+    and the first time on a computer."""
     if storage is not None:
         connect(run, storage)
     home, skill = run / "home", run / "work" / SKILL
@@ -162,7 +167,7 @@ def prepare(run: Path, version: Path, files: list[str] | dict[str, str], storage
             shutil.copy(HERE / name, run / "work" / name)
         return
     data, cache, settings = home / "data", home / "cache", home / "settings.json"
-    if storage is None:
+    if storage is None and not first:
         (data / "knowledge").mkdir(parents=True)
         cache.mkdir()
         (data / ".chess-study").touch()
@@ -393,18 +398,21 @@ def run(args: argparse.Namespace) -> None:
     versions = dict(v.split("=", 1) if "=" in v else (v, v) for v in args.version or ["new=."])
     if bad := [name for name in versions if not re.fullmatch(r"\w+", name)]:
         sys.exit(f"error: a version is NAME=REF, and {bad[0]!r} can't be a name: use letters and digits")
-    requests = [(i, evals[i]["prompt"], evals[i].get("files", []), storages(evals[i]), evals[i].get("ahead")) for i in args.eval]
+    requests = [(i, evals[i]["prompt"], {"files": evals[i].get("files", []), "storage": storages(evals[i]),
+                                         "ahead": evals[i].get("ahead"), "first": evals[i].get("first", False)}) for i in args.eval]
     wanted, held_out = {}, set()
     if args.triggers:
         for n, t in enumerate(json.loads((HERE / "triggers.json").read_text(encoding="utf-8")), 1):
-            requests.append((f"trigger{n:02}", t["query"], [], None, None))
+            requests.append((f"trigger{n:02}", t["query"], {"files": []}))
             wanted[f"trigger{n:02}"] = t["should_trigger"]
             if t.get("held_out"):
                 held_out.add(f"trigger{n:02}")
     if not requests:
         sys.exit(f"error: say what to run: --triggers, or --eval with {', '.join(evals)}")
-    if args.command and "{mcp}" not in args.command and any(storage is not None for *_, storage, _ in requests):
+    if args.command and "{mcp}" not in args.command and any(given.get("storage") is not None for *_, given in requests):
         sys.exit("error: these requests need a connector, so --command has to say with {mcp} where its file goes")
+    if any(given.get("first") for *_, given in requests) and args.out.is_relative_to(Path(tempfile.gettempdir()).resolve()):
+        sys.exit("error: these requests are on a computer that they will use again, so give a folder that isn't a temporary one")
     for name, ref in versions.items():
         copy_skill(ref, args.out / "versions" / name)
     if not args.command:
@@ -416,9 +424,9 @@ def run(args: argparse.Namespace) -> None:
             for n in range(1, args.times + 1) for request in requests for version in versions]
 
     def one(job: tuple) -> str:
-        (name, prompt, files, storage, ahead), version, folder = job
-        prepare(folder, args.out / "versions" / version, files, storage, ahead)
-        connected = command
+        (name, prompt, given), version, folder = job
+        prepare(folder, args.out / "versions" / version, **given)
+        connected, storage = command, given.get("storage")
         if storage and not args.command:
             connected = [*command, "--allowedTools", *(f"mcp__{s}" for s in storage), "--mcp-config", "{mcp}"]
         end = ask(folder, prompt, connected, args.limit, args.memory, name in wanted)
