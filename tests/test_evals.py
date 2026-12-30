@@ -2,6 +2,7 @@
 script stands in for it."""
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -132,6 +133,17 @@ class Runner(unittest.TestCase):
         with mock.patch.object(evals, "helps", return_value={}):
             self.assertIn("dropbox: never used", helpers.run(evals.main, "report", self.out)[1])
 
+    def test_several_at_the_same_time(self):
+        with open(self.dir / "agent.py", "a", encoding="utf-8") as f:
+            f.write("import os, time\nhere = pathlib.Path(sys.argv[0]).parent\n(here / f'{os.getpid()}.started').touch()\n"
+                    "end = time.monotonic() + 20\n"
+                    "while len(list(here.glob('*.started'))) < 2:\n"
+                    "    assert time.monotonic() < end, 'alone'\n"
+                    "    time.sleep(0.05)\n")
+        code, out, err = self.run_evals("--eval", "quiz", "--times", "2", "--together", "2")
+        self.assertFalse(code, err)
+        self.assertEqual([line.split(",")[0] for line in out.splitlines()], ["quiz-new-1: ok", "quiz-new-2: ok"])
+
     def test_a_repository_that_another_computer_has_pushed_to(self):
         code, _, err = self.run_evals("--eval", "syncgit")
         self.assertFalse(code, err)
@@ -169,7 +181,7 @@ class Runner(unittest.TestCase):
                     'say("assistant", type="tool_use", name="Write", input={"file_path": path})\n'
                     "pathlib.Path(path).write_text('x')\n")
         code, out, _ = self.run_evals("--eval", "quiz", "--eval", "work")
-        self.assertIn("stopped, because the agent names the folder", str(code))
+        self.assertIn("stopped, because quiz-new-1 names the folder", str(code))
         self.assertIn("notes.md", out)
         self.assertFalse((self.out / "runs" / "work-new-1").exists())
 
@@ -178,7 +190,7 @@ class Runner(unittest.TestCase):
             f.write(f"pathlib.Path({str(self.real / 'notes.md')!r}).write_text('x')\n")
         code, out, err = self.run_evals("--eval", "quiz", "--eval", "work")
         self.assertFalse(code, err)
-        self.assertIn("The agent never names that folder", out)
+        self.assertIn("No agent names that folder", out)
         self.assertIn("work-new-1: ok", out)
 
     def test_a_real_folder_is_recognized_however_it_is_written(self):
@@ -226,6 +238,73 @@ class Runner(unittest.TestCase):
         self.out.mkdir()
         code, _, _ = helpers.run(evals.main, "run", self.out, "--eval", "quiz")
         self.assertIn("exists already", str(code))
+
+
+class Guard(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.run_folder = Path(tmp.name).resolve() / "out" / "runs" / "quiz-new-1"
+        (self.run_folder / "work").mkdir(parents=True)
+
+    def ask(self, event, **env):
+        """What the hook that run.py sets up prints."""
+        settings = json.loads(evals.protect(self.run_folder).read_text(encoding="utf-8")) if not hasattr(self, "hook") else None
+        if settings:
+            self.hook = settings["hooks"][event["hook_event_name"]][0]["hooks"][0]
+        done = subprocess.run([self.hook["command"], *self.hook["args"]], input=json.dumps(event), capture_output=True,
+                              encoding="utf-8", env=dict(os.environ) | env)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    def test_refuses_the_places_of_the_user(self):
+        home, run = Path.home().as_posix(), self.run_folder
+        other = (run.parent / "quiz-new-2" / "x.md").as_posix()
+        no = [("Bash", {"command": f'ls "{home}/Downloads"'}), ("Bash", {"command": f"cat {REPO.as_posix()}/data/x.md"}),
+              ("Bash", {"command": f"python -c \"open('{home}/x')\""}), ("Read", {"file_path": str(Path.home() / "x.md")}),
+              ("Bash", {"command": f"cat {other}"}), ("Glob", {"pattern": f"{home}/**/*.zip"}), ("Grep", {"path": home, "pattern": "x"})]
+        if os.name == "nt":
+            no += [("Bash", {"command": f"ls /{home[0].lower()}{home[2:]}/Downloads"}), ("Bash", {"command": "ls Q:/"})]
+        yes = [("Bash", {"command": "cd .claude/skills/chess-study && python scripts/setup/folders.py --help; ls ~ /tmp"}),
+               ("Bash", {"command": f"ls {run.as_posix()}/home; echo https://lichess.org/abc 1/2-1/2 8/8/8 2>/dev/null"}),
+               ("Read", {"file_path": str(run / "work" / "x.md")}), ("Grep", {"pattern": home}), ("Glob", {"pattern": "**/*.md"}),
+               ("Read", {"file_path": str(Path.home() / ".claude" / "projects" / "p" / "session" / "tool-results" / "a.txt")})]
+        for tools, expected in ((no, True), (yes, False)):
+            for tool, given in tools:
+                with self.subTest(tool=tool, given=given):
+                    said = self.ask({"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": given,
+                                     "cwd": str(run / "work"),
+                                     "transcript_path": str(Path.home() / ".claude" / "projects" / "p" / "session.jsonl")})
+                    self.assertEqual("deny" in said, expected, said)
+
+    def test_its_python_cannot_open_them_either(self):
+        out = self.run_folder.parent.parent
+        evals.guarded_python(out / "python")
+        (self.run_folder / "x.md").write_text("mine")
+        (out / "secret.md").write_text("theirs")
+        env = dict(os.environ) | {"EVAL_RUN": str(self.run_folder), "EVAL_HOME": str(Path.home())}
+        python = out / "python" / ("Scripts" if os.name == "nt" else "bin") / "python3"
+        up = "../" * 3
+        for code, ok in (("open('../x.md')", True), ("from pip._vendor.certifi import where; open(where())", True),
+                         (f"open('{up}secret.md')", False), (f"open('{up}' + 'new.md', 'w')", False),
+                         (f"import os; os.listdir('{up}')", False), (f"import os; os.listdir({str(Path.home())!r})", False),
+                         ("import subprocess, sys; subprocess.run([sys.executable, '-c', "
+                          f"\"open('{up}secret.md')\"], check=True)", False),
+                         ("import tempfile, json, sqlite3, ssl; tempfile.TemporaryFile().close()", True)):
+            for flags in ([], ["-I"]):
+                with self.subTest(code=code, flags=flags):
+                    done = subprocess.run([str(python), *flags, "-c", code], cwd=self.run_folder / "work", env=env,
+                                          capture_output=True, encoding="utf-8")
+                    self.assertEqual(done.returncode == 0, ok, done.stderr)
+                    self.assertEqual("outside the folders" in done.stderr, not ok, done.stderr)
+
+    def test_the_home_folder_is_an_empty_one(self):
+        variables = self.run_folder / "env.sh"
+        self.ask({"hook_event_name": "SessionStart"}, CLAUDE_ENV_FILE=str(variables))
+        text = variables.read_text(encoding="utf-8")
+        self.assertIn(f"export HOME={(self.run_folder / 'person').as_posix()}\n", text)
+        self.assertNotIn(str(Path.home() / "AppData"), text.replace(str(self.run_folder), ""))
+        self.assertFalse([p for p in (self.run_folder / "person").rglob("*") if p.is_file()])
 
 
 class Storage(unittest.TestCase):

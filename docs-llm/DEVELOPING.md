@@ -144,10 +144,11 @@ They are in `evals/`, outside the skill so that nobody installs them: `evals.jso
 - **Run the ones that your change could affect** when you change what an agent reads: a guide, `SKILL.md`, a tool's `--help` or its messages. Not all of them, nor for every change. They use up the user's plan: ask first, unless they have asked for the test, and say how many runs.
 - **The request says the situation, not what you hope to see.** `syncgit` never mentions git. *Why:* an agent that is told what to do shows nothing about the skill.
 - Most are what a real user asked in past sessions. They are public, so leave out who asked, and use games of other people or of well-known players. Check the facts in `expected_output` with the tools, because the answers are graded by them.
-- **Keep real things out of reach,** and look afterward at what changed. *Why:* the agents are real ones, on the user's computer. Until 2026-12-30 they could use the GitHub login there, which can change the user's repositories, and nobody had noticed.
+- **Keep real things out of reach,** and look afterward at what changed. *Why:* the agents are real ones, on the user's computer. Until 2026-12-30 they could use the GitHub login there, which can change the user's repositories, and nobody had noticed. The same day, one looked for notes in the home folder, and read the user's real ones in a ZIP in their downloads, so its run said nothing about someone without notes. `evals/guard.py` now gives the agent an empty home folder, and refuses the places of the user's that a command names or that its Python opens. It's simple on purpose (the user's choice): Docker or `bubblewrap` in WSL would close what is left open, but they need another login to Claude and more to install.
 - One run that passes shows that the skill can work, not how often it does. To know whether a rule is needed at all, or which of two wordings works better, give the same evals to both versions: "A/B testing a change", below.
-- They go one at a time. *Why:* agents running together had shared a folder (the user's choice, 2026-12-29).
-- Not covered: choosing the folders for the first time on a computer that they will use again, because there the skill proposes the real home folder.
+- They go one at a time, unless they use neither Lichess nor an engine, as most of the `sync` ones: `--together` (the user's choice, 2026-12-30).
+  *Why:* each run has its own folders, but they share the computer and its connection. Lichess refuses many requests at once, and engines that run together see less in the same seconds, which changes the answers.
+- Not covered yet: choosing the folders for the first time on a computer that they will use again. Every request starts with the folders chosen, or on a temporary machine. The empty home folder should make it possible.
 
 ## A/B testing a change
 

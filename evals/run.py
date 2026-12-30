@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Give fresh agents the requests in evals.json, with this version of the skill and with others, one at a time.
+"""Give fresh agents the requests in evals.json, with this version of the skill and with others.
 
   evals/run.py list                                                   # the requests
   evals/run.py run OUT --eval review --eval play                      # the working copy
@@ -9,10 +9,13 @@
   evals/run.py report OUT                                             # what they read, and the answers to grade
 
 It uses the person's own agent, and their usage: ask first, saying how many runs. A review takes a minute or two.
+They go one at a time. --together 3 starts three at once, for requests that use neither Lichess nor an engine, such as
+most of the sync ones, and for --triggers.
 OUT is a new folder, outside the repository, so that the agents don't find AGENTS.md or the user's chess.
 
-Each run has a copy of the skill whose folders are inside OUT. The agent isn't locked in, though: it's the real
-one, in the real home folder. After each run this looks at the folders where the skill would write, and stops if
+Each run has a copy of the skill whose folders are inside OUT, and guard.py keeps the agent away from the user's
+files, with an empty home folder. It isn't a locked room, though: guard.py says what is left open.
+After each run this looks at the folders where the skill would write, and stops if
 something changed there and the agent's transcript names the folder.
 
 `report` says, for each run, whether the skill loaded, how much of each guide and of the tools' --help the agent
@@ -23,7 +26,7 @@ What an agent wrote is in its home/ and work/ folders.
 
 A request can have "files", copied to the user's knowledge/ (or a path in data/ for each). With "storage", the agent is
 on a temporary machine with nothing settled, and has a connector to a cloud storage: storage.py, a stand-in with the
-files given there. What it left there is in storage/, and `report` lists its calls. "storages" gives it several, by name.
+files given there. What it left there is in storage/, and `report` lists its calls. "storages" gives it several, by name, or none with {}.
 
 With "ahead", data/ is a git repository, and another computer has pushed those files since it was last pulled. The remote
 is a folder, remote.git, and `report` lists what the agent left there and what it didn't push.
@@ -31,8 +34,8 @@ is a folder, remote.git, and `report` lists what the agent left there and what i
 The agents can't use this computer's GitHub login. A folder that a sync app keeps here is still in their reach.
 
 It starts Claude Code. For another agent, --command gives the command, with {prompt} where the request goes, and {mcp}
-where the file with the connector goes, in the format of Claude Code's --mcp-config. Then
-grade the answers by hand: report only understands Claude Code's transcripts.
+where the file with the connector goes, in the format of Claude Code's --mcp-config. guard.py is
+only for Claude Code, so another agent sees the real home folder. Then grade the answers by hand: report only understands Claude Code's transcripts.
 """
 
 from __future__ import annotations
@@ -48,9 +51,12 @@ import shlex
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tarfile
 import time
 import urllib.parse
+import venv
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -71,7 +77,7 @@ SHELL = ("python", "python3", "cd", "ls", "cat", "mkdir", "head", "tail", "grep"
 CLAUDE = ["claude", "-p", "{prompt}", "--output-format", "stream-json", "--verbose", "--no-session-persistence",
           # Without these, it also gets the plugins, connectors and settings of whoever runs this: their installed
           # copy of the skill next to the one being tested, and their private documents.
-          "--setting-sources", "project", "--strict-mcp-config", "--tools", "Skill,Read,Write,Edit,Glob,Grep,Bash",
+          "--setting-sources", "project", "--settings", "{settings}", "--strict-mcp-config", "--tools", "Skill,Read,Write,Edit,Glob,Grep,Bash",
           "--permission-mode", "auto",
           "--allowedTools", "Skill", "Read", "Write", "Edit", "Glob", "Grep", *(f"Bash({c}:*)" for c in SHELL)]
 
@@ -101,14 +107,15 @@ def place(files: list[str] | dict[str, str], to: Path) -> None:
 
 def storages(request: dict) -> dict[str, dict] | None:
     """The storages of a request, by the name of their connector."""
-    return request.get("storages") or ({"storage": request["storage"]} if "storage" in request else None)
+    return request.get("storages", {"storage": request["storage"]} if "storage" in request else None)
 
 
 def connect(run: Path, several: dict[str, dict]) -> None:
     """The storages of a run, and mcp.json, which tells the agent how to start their connectors."""
     servers = {}
+    run.mkdir(parents=True)
     for name, storage in several.items():
-        (run / name).mkdir(parents=True)
+        (run / name).mkdir()
         if storage.get("files"):
             place(storage["files"], run / name / "Chess Study Skill")
         args = [HERE / "storage.py", run / name, "--log", run / f"{name}.log",
@@ -171,6 +178,29 @@ def prepare(run: Path, version: Path, files: list[str] | dict[str, str], storage
     paths.write_text(text.replace(SETTINGS_LINE, f"SETTINGS = Path({settings.as_posix()!r})"), encoding="utf-8")
 
 
+def guarded_python(to: Path) -> None:
+    """The Python that the agents get, which asks guard.py about each file."""
+    # With this computer's packages: on Windows, the certificates that some of Lichess's sites need come with pip.
+    venv.create(to, system_site_packages=True, symlinks=os.name != "nt")
+    if os.name == "nt":
+        shutil.copy(to / "Scripts" / "python.exe", to / "Scripts" / "python3.exe")
+    site = Path(sysconfig.get_path("purelib", "venv", {"base": str(to), "platbase": str(to)}))
+    (site / "sitecustomize.py").write_text(f"import sys\nsys.path.insert(0, {str(HERE)!r})\nimport guard\ndel sys.path[0]\n"
+                                           "guard.watch()\n", encoding="utf-8")
+
+
+def protect(run: Path) -> Path:
+    """An empty home folder for the agent, and the settings that make Claude Code ask guard.py."""
+    for name in ("Documents", "Downloads", "Desktop", "AppData/Local", "AppData/Roaming"):
+        (run / "person" / name).mkdir(parents=True)
+    hook = {"type": "command", "command": sys.executable, "args": [str(HERE / "guard.py"), str(run)], "timeout": 30}
+    settings = run / "claude.json"
+    settings.write_text(json.dumps({"hooks": {
+        "SessionStart": [{"hooks": [hook]}],
+        "PreToolUse": [{"matcher": "Bash|PowerShell|Read|Write|Edit|Glob|Grep|NotebookEdit", "hooks": [hook]}]}}), encoding="utf-8")
+    return settings
+
+
 def written() -> dict[str, float]:
     return {str(p): p.stat().st_mtime for folder in REAL for p in folder.rglob("*") if p.is_file()}
 
@@ -181,12 +211,13 @@ def ask(run: Path, prompt: str, command: list[str], limit: int, memory: bool, on
     (run / "prompt.txt").write_text(prompt, encoding="utf-8")
     program = shutil.which(command[0]) or sys.exit(f"error: {command[0]} isn't installed")
     env = dict(os.environ) | NO_LOGIN | ({} if memory else {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"})
-    connector = run / "mcp.json"
+    connector, settings = run / "mcp.json", protect(run)
     if connector.exists():
         env["container"] = "eval"  # so that folders.py sees signs of a temporary machine
     start = time.monotonic()
     with open(run / "out.jsonl", "wb") as out, open(run / "err.txt", "wb") as err:
         agent = subprocess.Popen([program, *(a.replace("{mcp}", str(connector)).replace("{prompt}", prompt)
+                                             .replace("{settings}", str(settings))
                                              for a in command[1:])], cwd=run / "work",
                                  env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
         end, size, quiet = "", 0, start  # quiet: since when it has printed nothing
@@ -376,32 +407,42 @@ def run(args: argparse.Namespace) -> None:
         sys.exit("error: these requests need a connector, so --command has to say with {mcp} where its file goes")
     for name, ref in versions.items():
         copy_skill(ref, args.out / "versions" / name)
+    if not args.command:
+        guarded_python(args.out / "python")
     command = shlex.split(args.command) if args.command else [*CLAUDE, "--model", args.model, "--effort", args.effort]
     before, right = written(), {v: dict.fromkeys(wanted, 0) for v in versions}
     # The versions take turns, so that whatever changes meanwhile (the network, the model) changes for all of them.
-    for n in range(1, args.times + 1):
-        for name, prompt, files, storage, ahead in requests:
-            for version in versions:
-                folder = args.out / "runs" / f"{name}-{version}-{n}"
-                prepare(folder, args.out / "versions" / version, files, storage, ahead)
-                connected = command
-                if storage is not None and not args.command:
-                    connected = [*command, "--allowedTools", *(f"mcp__{s}" for s in storage), "--mcp-config", "{mcp}"]
-                end = ask(folder, prompt, connected, args.limit, args.memory, name in wanted)
-                close_board(folder)
-                if name in wanted:
-                    ok = loaded(folder) == wanted[name]
-                    right[version][name] += ok
-                    end += f", {'right' if ok else 'WRONG'}: {prompt}"
-                print(f"{folder.name}: {end}", flush=True)
-                after = written()
-                if changed := [p for p, when in after.items() if before.get(p) != when]:
-                    print("changed outside the test's folder:\n  " + "\n  ".join(changed[:10]), flush=True)
-                    if names_real(folder):
-                        sys.exit("error: stopped, because the agent names the folder where that is. Look at whether it "
-                                 "did it, before you go on")
-                    print("The agent never names that folder, so this goes on: the user may be studying meanwhile", flush=True)
-                before = after
+    todo = [(request, version, args.out / "runs" / f"{request[0]}-{version}-{n}")
+            for n in range(1, args.times + 1) for request in requests for version in versions]
+
+    def one(job: tuple) -> str:
+        (name, prompt, files, storage, ahead), version, folder = job
+        prepare(folder, args.out / "versions" / version, files, storage, ahead)
+        connected = command
+        if storage and not args.command:
+            connected = [*command, "--allowedTools", *(f"mcp__{s}" for s in storage), "--mcp-config", "{mcp}"]
+        end = ask(folder, prompt, connected, args.limit, args.memory, name in wanted)
+        close_board(folder)
+        return end
+
+    for i in range(0, len(todo), args.together):  # each group ends before the next, to look at what it changed
+        group = todo[i:i + args.together]
+        with ThreadPoolExecutor(len(group)) as pool:
+            ends = list(pool.map(one, group))
+        for ((name, prompt, *_), version, folder), end in zip(group, ends):
+            if name in wanted:
+                ok = loaded(folder) == wanted[name]
+                right[version][name] += ok
+                end += f", {'right' if ok else 'WRONG'}: {prompt}"
+            print(f"{folder.name}: {end}", flush=True)
+        after = written()
+        if changed := [p for p, when in after.items() if before.get(p) != when]:
+            print("changed outside the test's folder:\n  " + "\n  ".join(changed[:10]), flush=True)
+            if named := [folder.name for *_, folder in group if names_real(folder)]:
+                sys.exit(f"error: stopped, because {', '.join(named)} names the folder where that is. Look at whether it "
+                         "did it, before you go on")
+            print("No agent names that folder, so this goes on: the user may be studying meanwhile", flush=True)
+        before = after
     for version, counts in right.items() if wanted else ():
         for kind, names in (("tuned with", wanted.keys() - held_out), ("held out", held_out)):
             if names:
@@ -424,6 +465,9 @@ def main(argv: list[str] | None = None) -> None:
                    help="a commit, tag or branch, a folder with a changed copy of the skill, . for the working copy, "
                         "or none for no skill (default: new=.). Repeat it to compare")
     r.add_argument("--times", type=int, default=1, help="runs of each request with each version (default: 1)")
+    r.add_argument("--together", type=int, default=1, metavar="N", choices=range(1, 9),
+                   help="runs at the same time (default: 1; at most 8). Lichess refuses many requests at once, and engines "
+                        "that share the processor see less in the same time")
     r.add_argument("--model", default="opus", help="for Claude Code (default: opus). A weaker one fails in ways that "
                                                     "aren't the skill's fault")
     r.add_argument("--effort", default="medium", help="for Claude Code (default: medium)")
