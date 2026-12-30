@@ -15,9 +15,10 @@ matching the folder, a description of at most 1024 characters, and no text that 
 misread.
 
 The version is the plugin's, in .claude-plugin/marketplace.json. A build that isn't a release
-adds the last commit that changed the skill folder (0.1.0+e8e4606), plus "-dirty" when the
-folder has uncommitted changes, so that two different skills never get the same version.
-Outside a git repository it adds the build's local time instead. The version is also written
+adds the last commit that changed the skill folder (0.1.0+e8e4606). With uncommitted changes
+it also adds "-dirty" and the build's local time (0.1.0+e8e4606-dirty-2026-12-30-114633), so
+that two different skills never get the same version. Outside a git repository it adds only
+the time. The version is also written
 to the packaged SKILL.md as `metadata.version`, because the file name is lost once the skill
 is installed; the SKILL.md in the repo isn't changed.
 
@@ -96,10 +97,10 @@ def build_version(skill: Path, release: bool = False) -> str:
         if dirty:
             raise SystemExit("error: a release can't have uncommitted changes")
         return version
-    commit = git("log", "-1", "--format=%h", "--", folder)
+    commit, now = git("log", "-1", "--format=%h", "--", folder), f"{dt.datetime.now():%Y-%m-%d-%H%M%S}"
     if not commit:
-        return f"{version}+{dt.datetime.now():%Y%m%d%H%M}"
-    return f"{version}+{commit}" + ("-dirty" if dirty else "")
+        return f"{version}+{now}"
+    return f"{version}+{commit}" + (f"-dirty-{now}" if dirty else "")
 
 
 def stamp_version(skill_md: Path, version: str) -> bytes:
