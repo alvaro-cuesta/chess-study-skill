@@ -14,7 +14,7 @@ game_databases.py needs to read .zst files.
   measure.py people people.json                  # the same people's ratings, by speed and site: 20 minutes
   measure.py jumps people.json                   # is one number enough for a person?
   measure.py table people.json li-maia.jsonl li-clock-maia.jsonl cc-clock-maia.jsonl li-long-maia.jsonl cc-long-maia.jsonl
-                                                 # the table, in Markdown
+                                                 # ratings.csv, and what each clock changes
   graphs.py people.json li-maia.jsonl cc-maia.jsonl li-clock-maia.jsonl cc-clock-maia.jsonl     # METHOD.md's graphs
 
 Be gentle with both sites: this asks for one thing at a time and stops if Chess.com refuses. Put the files
@@ -449,17 +449,15 @@ def table(people_path: str, paths: list[str]) -> str:
     all_of_it = together(people_path, paths)
     person, clock = all_of_it["person"], all_of_it["clock"]
     cells = [c for w in ("lichess", "chesscom") for c in ((w, s) for s in (*SPEEDS, "classical", "daily")) if c in person(1500)]
-    lines = ["| Maia-3 | " + " | ".join(f"{'Lichess' if w == 'lichess' else 'Chess.com'} {s}" for w, s in cells) + " |",
-             "|" + "---|" * (len(cells) + 1)]
+    lines = [",".join(["maia", *(f"{w}-{s}" for w, s in cells)])]
     for maia in range(800, 2401, 100):
         ratings = person(maia)
         # Nobody below 400 was looked at
-        lines.append(f"| **{maia}** | " + " | ".join(str(round(ratings[c] / 10) * 10) if ratings[c] >= 400 else "under 400"
-                                                     for c in cells) + " |")
+        lines.append(",".join([str(maia), *(str(round(ratings[c] / 10) * 10) if ratings[c] >= 400 else "" for c in cells)]))
     at = range(1000, 2201, 400)
-    lines += ["", "| Clock | " + " | ".join(f"Maia {m}" for m in at) + " |", "|" + "---|" * (len(at) + 1)]
+    lines += ["", ",".join(["clock", *map(str, at)])]
     for c in (c for c in SPEED_OF | LONG if clock(1500, c)):
-        lines.append(f"| {c} | " + " | ".join(" / ".join(f"{x:+.0f}" for x in clock(m, c)) for m in at) + " |")
+        lines.append(",".join([c, *("/".join(f"{x:+.0f}" for x in clock(m, c)) for m in at)]))
     return "\n".join(lines)
 
 
@@ -482,7 +480,7 @@ def main(argv: list[str] | None = None) -> int:
         x.add_argument("--minutes", type=float, default=20, help="stop after this long (default 20)")
     sub.add_parser("fit", help="the Maia rating of each group").add_argument("answers", nargs="+")
     sub.add_parser("jumps", help="from one speed to another").add_argument("people")
-    t = sub.add_parser("table", help="the table, and what each clock changes: by Lichess / by Chess.com")
+    t = sub.add_parser("table", help="ratings.csv, and what each clock changes: by Lichess/by Chess.com")
     t.add_argument("people")
     t.add_argument("answers", nargs="+", help="of Lichess by speed, and of both sites by clock")
     opts = ap.parse_args(argv)

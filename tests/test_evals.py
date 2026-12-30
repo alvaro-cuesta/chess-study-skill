@@ -102,7 +102,9 @@ class Runner(unittest.TestCase):
 
     def test_tells_apart_the_guides_with_the_same_name(self):
         self.run_evals("--eval", "quiz")
-        page = (self.out / "versions" / "new" / "data" / "ratings" / "README.md").read_text(encoding="utf-8")
+        page = "A line of the guide that is long enough to count.\n"
+        guide = self.out / "versions" / "new" / "data" / "ratings" / "README.md"
+        guide.write_text(page, encoding="utf-8")
         said = [("use", "Bash", {"command": "cat data/ratings/README.md"}), ("result", "", page)]
         with mock.patch.object(evals, "helps", return_value={}), mock.patch.object(evals, "events", lambda _: iter(said)):
             code, out, err = helpers.run(evals.main, "report", self.out)

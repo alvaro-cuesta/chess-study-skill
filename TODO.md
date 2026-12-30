@@ -19,11 +19,11 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
 
 ## The table of ratings
 
-`data/ratings/README.md` in the skill, since 2026-12-30: which rating to give Maia-3 to play like somebody, and how Lichess's and Chess.com's ratings compare. What was measured, why it was done like that and its limits are in `METHOD.md`, there. What is left:
+`convert_rating.py` and its tables in `data/ratings/`, since 2026-12-30: which rating to give Maia-3 to play like somebody, and how Lichess's and Chess.com's ratings compare. What was measured, why it was done like that and its limits are in `METHOD.md`, there. What is left:
 
 - Make it better where it's weakest, below about 700 on Chess.com, in bullet and in daily: more games there, and more people who play on both sites (137 so far, 45 of them in bullet)
   - Why does 15+10 change Maia's number much less on Chess.com than on Lichess? More games would say if it's only chance
-- To guess a rating that somebody doesn't have, it exaggerates at both ends, because it matches ranks (about 730 in bullet for 800 in blitz, when most of those people have more). `README.md` warns about it. Is that enough, or do guesses need numbers of their own?
+- To guess a rating that somebody doesn't have, it exaggerates at both ends, because it matches ranks (about 730 in bullet for 800 in blitz, when most of those people have more). The tool warns about it. Is that enough, or do guesses need numbers of their own?
 - `measure.py games` and `people` start from zero if they stop halfway: they could go on from what they had already saved. The measurements of 2026-12-30 are in `.cache/ratings/`, to try other ideas without asking the sites or Maia again
 - Run `measure.py` from start to finish: its last step made the table, but the rest was only tried on small samples. Do it the next time that the table is measured, which it needs now and then because ratings drift. Leave time between requests to Chess.com
   - Try groups of players 100 points wide then, instead of 200. It should change little

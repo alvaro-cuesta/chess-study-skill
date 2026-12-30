@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""Estimate one rating from another: Lichess, Chess.com, their speeds, and the number to give Maia-3 (--elo).
+
+Read first:
+- It's a guess about people like this one, from our own measurements (December 2026), not an official
+  conversion. Say so, with the margin that it prints.
+- For Maia-3, say which time control it will play (--clock): Maia has no clock, and people play worse with less.
+- If they have several ratings, start from the speed they will play, if they play it often.
+
+Examples:
+  convert_rating.py 1010 --from chesscom-blitz --to maia --clock 3+2     # what to give maia3 as --elo
+  convert_rating.py 1500 --from lichess-blitz --to chesscom-blitz        # from one site to the other
+  convert_rating.py 1200 --from chesscom-blitz --to lichess-rapid --to lichess-blitz
+  convert_rating.py 1500 --from lichess-blitz                            # everything
+
+Ratings (--from, --to): lichess-bullet, lichess-blitz, lichess-rapid, lichess-classical, chesscom-bullet,
+chesscom-blitz, chesscom-rapid, chesscom-daily, and maia. Chess.com counts long games as rapid.
+
+Clocks (--clock): minutes+seconds, such as 3+2, or daily. One that wasn't measured gets the most similar, and
+the output says which.
+
+How far to trust it:
+- Half of the people are within the margin that it prints. The rest are further off, a few by 300 or more.
+- It's weakest in bullet and at both ends, above all under 700 on Chess.com. Daily varies the most from
+  person to person.
+- It says nothing about FIDE or other federations, variants, correspondence ratings on Lichess, or new
+  accounts, whose rating hasn't settled.
+
+How it was measured: data/ratings/METHOD.md, in the skill's own folder. You don't need it to use this.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+import os
+import re
+import sys
+from pathlib import Path
+
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
+from helptext import from_docstring  # noqa: E402
+
+TABLES = Path(SCRIPTS).parent / "data" / "ratings"
+MAIA = "maia"
+MAIA_RANGE = 600, 2600
+LOWEST = 400  # nobody below it was measured
+CLOCK = re.compile(r"(\d+)\+(\d+)")
+SITES = {"lichess": "Lichess", "chesscom": "Chess.com"}
+
+
+def tables() -> tuple[dict, dict, dict]:
+    """The rating of each row in each column, what each clock adds at some of Maia's ratings, and how far half of the
+    people are between two ratings. METHOD.md, next to them, says what each file has."""
+    def read(name: str) -> list[dict]:
+        with open(TABLES / f"{name}.csv", encoding="utf-8", newline="") as f:
+            return list(csv.DictReader(f))
+    rows = read("ratings")
+    ladder = {name: [(int(r[MAIA]), int(r[name])) for r in rows if r[name]] for name in rows[0]}
+    adds = {r.pop("clock"): [(int(maia), int(more)) for maia, more in r.items()] for r in read("clocks")}
+    within = {(frozenset((r["speed"], r["other"])), r["site"] == "same"): int(r["within"]) for r in read("margins")}
+    return ladder, adds, within
+
+
+def between(points: list[tuple[float, float]], x: float) -> float:
+    """Along the line through these points, and beyond its ends as the last part goes."""
+    i = next((i for i in range(1, len(points) - 1) if x <= points[i][0]), len(points) - 1)
+    (a, u), (b, v) = points[i - 1], points[i]
+    return u + (x - a) * (v - u) / (b - a)
+
+
+def how_far(a: str, b: str, within: dict) -> int | None:
+    """Half of the people are within this many points. Several steps add up as independent errors do."""
+    best = {a: 0.0}
+    for _ in range(4):
+        for one, so_far in list(best.items()):
+            for other in ALL:
+                if MAIA in (one, other):
+                    continue
+                (site, speed), (site2, speed2) = one.split("-"), other.split("-")
+                step = within.get((frozenset((speed, speed2)), site == site2))
+                if step and so_far + step ** 2 < best.get(other, math.inf):
+                    best[other] = so_far + step ** 2
+    return round(math.sqrt(best[b]) / 5) * 5 if b in best else None
+
+
+def nearest_clock(clock: str, adds: dict) -> str:
+    if clock in adds:
+        return clock
+    m = CLOCK.fullmatch(clock)
+    if not m:
+        raise ValueError(f"--clock is minutes+seconds, such as 3+2, or daily, not {clock!r}")
+    minutes, seconds = map(int, m.groups())
+
+    def unlike(other: str) -> float:
+        a, b = map(int, CLOCK.fullmatch(other).groups())
+        return abs(math.log((minutes + 1) / (a + 1))) + abs(math.log((seconds + 1) / (b + 1)))
+    return min((c for c in adds if CLOCK.fullmatch(c)), key=unlike)
+
+
+def said(name: str) -> str:
+    if name == MAIA:
+        return "Maia-3"
+    site, speed = name.split("-")
+    return f"{SITES[site]} {speed}"
+
+
+ALL = [f"{site}-{speed}" for site, speeds in (("lichess", ("bullet", "blitz", "rapid", "classical")),
+                                              ("chesscom", ("bullet", "blitz", "rapid", "daily"))) for speed in speeds] + [MAIA]
+
+
+def column(text: str) -> str:
+    name = re.sub(r"[\s_-]+", "-", text.lower().replace(".", "").strip())
+    name = {"maia3": MAIA, "maia-3": MAIA}.get(name, name)
+    if name not in ALL:
+        raise argparse.ArgumentTypeError(f"{text!r} isn't one of {', '.join(ALL)}")
+    return name
+
+
+def convert(rating: int, start: str, to: list[str], clock: str | None) -> dict:
+    ladder, adds, within = tables()
+    points = [(there, maia) for maia, there in ladder[start]]
+    row = between(points, rating)
+    answer = {"rating": rating, "from": start, "to": {},
+              "measured": points[0][0] <= rating <= points[-1][0]}
+    for name in to:
+        if name == MAIA:
+            by_clock = {c: round(min(max(row + between(p, min(max(row, p[0][0]), p[-1][0])), MAIA_RANGE[0]), MAIA_RANGE[1]) / 10) * 10
+                        for c, p in adds.items()}
+            used = nearest_clock(clock, adds) if clock else None
+            answer["to"][MAIA] = {"elo": by_clock[used]} if used else {"by_clock": by_clock}
+            answer |= {"clock": clock, "clock_used": used} if used else {}
+        else:
+            there = round(between(ladder[name], row) / 10) * 10
+            answer["to"][name] = {"rating": there if there >= LOWEST else None, "within": None if start == MAIA else how_far(start, name, within)}
+    return answer
+
+
+def show(answer: dict) -> None:
+    start = answer["from"]
+    print(f"{answer['rating']} in {said(start)} is about:")
+    for name, got in answer["to"].items():
+        if name != MAIA:
+            near = f", and half of the people are within {got['within']} points" if got["within"] else ""
+            print(f"  {said(name)}: {got['rating'] or f'under {LOWEST}'}{near}")
+        elif "elo" in got:
+            like = "" if answer["clock"] == answer["clock_used"] else f" (not measured: as in {answer['clock_used']}, the most similar)"
+            print(f"  Maia-3 at {answer['clock']}: --elo {got['elo']}{like}, give or take 50 to 100")
+        else:
+            groups: dict[int, list[str]] = {}
+            for clock, elo in got["by_clock"].items():
+                groups.setdefault(elo, []).append(clock)
+            print("  Maia-3, by the time control it will play, give or take 50 to 100:")
+            for elo, clocks in sorted(groups.items()):
+                print(f"    --elo {elo}: {', '.join(clocks)}")
+    print()
+    if not answer["measured"]:
+        print("That rating is outside what was measured, so this is only a rough guess.")
+    if MAIA in answer["to"]:
+        if answer.get("clock_used") == "daily":
+            print("In daily games people blunder less than Maia's random moves: its likeliest move is closer to them.")
+        else:
+            print("Play the move that Maia draws at random (\"would play\"), not its likeliest, which is stronger than the person.")
+        elos = answer["to"][MAIA].get("by_clock", {}).values() or [answer["to"][MAIA]["elo"]]
+        if max(elos) >= 2000:
+            print("From 2000 up, Maia's larger networks (23m and 79m) may need about 50 more.")
+    if any(n not in (MAIA, start) for n in answer["to"]):
+        print("Some people are simply better at one speed or on one site.")
+        if {n.split("-")[-1] for n in answer["to"] if n != MAIA} != {start.split("-")[-1]} and start != MAIA:
+            print("From one speed to another, very low and very high ratings come out too extreme.")
+    print("An estimate of our own from December 2026, not an official conversion.")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(**from_docstring(__doc__))
+    ap.add_argument("rating", type=int)
+    ap.add_argument("--from", dest="start", type=column, required=True, metavar="RATING", help="what that number is, such as chesscom-blitz")
+    ap.add_argument("--to", type=column, action="append", metavar="RATING", help="what to estimate; can be repeated (default: everything)")
+    ap.add_argument("--clock", help="with maia: the time control that it will play, such as 3+2")
+    ap.add_argument("--json", action="store_true", help="print it as data")
+    opts = ap.parse_args(argv)
+    to = list(dict.fromkeys(opts.to or [n for n in ALL if n != opts.start]))
+    try:
+        if not 100 <= opts.rating <= 3500:
+            raise ValueError("the rating must be between 100 and 3500")
+        if opts.clock and (MAIA not in to or opts.start == MAIA):
+            raise ValueError("--clock is for the number to give Maia-3, from a person's rating (--to maia)")
+        answer = convert(opts.rating, opts.start, to, opts.clock.lower().replace(" ", "") if opts.clock else None)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    if opts.json:
+        print(json.dumps(answer))
+    else:
+        show(answer)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

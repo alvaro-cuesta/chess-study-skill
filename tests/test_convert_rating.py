@@ -1,0 +1,97 @@
+"""convert_rating.py, on the skill's own tables: they are part of what it needs to get right."""
+
+import contextlib
+import io
+import json
+import sys
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1] / ".claude/skills/chess-study/scripts"
+sys.path[:0] = [str(d) for d in SCRIPTS.iterdir() if d.is_dir()]
+import convert_rating  # noqa: E402
+
+
+def run(*args: str) -> tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = convert_rating.main(list(args))
+    return code, out.getvalue(), err.getvalue()
+
+
+def data(*args: str) -> dict:
+    code, out, err = run(*args, "--json")
+    assert code == 0, err
+    return json.loads(out)
+
+
+class ConvertRating(unittest.TestCase):
+    def test_reads_every_table(self):
+        ladder, adds, within = convert_rating.tables()
+        self.assertEqual(set(ladder), set(convert_rating.ALL))
+        for name, points in ladder.items():
+            self.assertGreater(len(points), 10, name)
+            self.assertEqual([p[1] for p in points], sorted(p[1] for p in points), name)
+        self.assertEqual(adds["1+0"], [(1000, -150), (1400, -250), (1800, -350), (2200, -400)])
+        self.assertIn("daily", adds)
+        self.assertEqual(within[frozenset(["blitz", "rapid"]), True], 80)
+        self.assertEqual(within[frozenset(["blitz"]), False], 80)
+
+    def test_a_row_gives_its_own_numbers_both_ways(self):
+        ladder, _, _ = convert_rating.tables()
+        for name in convert_rating.ALL[:-1]:
+            maia, there = ladder[name][len(ladder[name]) // 2]
+            self.assertEqual(data(str(there), "--from", name, "--to", "maia", "--clock", "3+2")["to"]["maia"]["elo"], maia)
+            self.assertAlmostEqual(data(str(maia), "--from", "maia", "--to", name)["to"][name]["rating"], there, delta=5)
+
+    def test_the_usual_questions(self):
+        for clock, elo in ("3+2", 1500), ("1+0", 1220):
+            self.assertEqual(data("1010", "--from", "chesscom-blitz", "--to", "maia", "--clock", clock)["to"]["maia"]["elo"], elo)
+        got = data("1500", "--from", "Lichess blitz", "--to", "Chess.com blitz")["to"]["chesscom-blitz"]
+        self.assertEqual(got, {"rating": 1120, "within": 80})
+
+    def test_everything_without_to(self):
+        code, out, _ = run("1500", "--from", "lichess-blitz")
+        self.assertEqual(code, 0)
+        for said in "Chess.com daily", "Lichess classical", "2+1, 3+2, 5+0", "half of the people", "not an official":
+            self.assertIn(said, out)
+        self.assertNotIn("Lichess blitz:", out)
+
+    def test_several_steps_are_less_sure_than_one(self):
+        within = {k: v["within"] for k, v in data("1500", "--from", "lichess-blitz")["to"].items() if k != "maia"}
+        self.assertTrue(all(within.values()))
+        self.assertGreater(within["chesscom-rapid"], within["lichess-rapid"])
+
+    def test_a_clock_that_was_not_measured(self):
+        for clock, like in ("3+1", "2+1"), ("45+45", "30+20"), ("60+0", "30+0"):
+            code, out, _ = run("1500", "--from", "lichess-blitz", "--to", "maia", "--clock", clock)
+            self.assertEqual(code, 0)
+            self.assertIn(f"not measured: as in {like}", out)
+
+    def test_outside_what_was_measured(self):
+        low, high = (data(r, "--from", "lichess-blitz", "--to", "maia", "--clock", "1+0") for r in ("150", "3400"))
+        self.assertFalse(low["measured"] or high["measured"])
+        self.assertEqual(low["to"]["maia"]["elo"], 600)
+        self.assertLessEqual(high["to"]["maia"]["elo"], 2600)
+        self.assertIn("rough guess", run("150", "--from", "lichess-blitz")[1])
+        self.assertIn("Chess.com bullet: under 400", run("800", "--from", "lichess-blitz", "--to", "chesscom-bullet")[1])
+
+    def test_says_how_to_use_the_number(self):
+        ask = "--from", "lichess-blitz", "--to", "maia", "--clock"
+        self.assertIn("at random", run("1500", *ask, "3+2")[1])
+        self.assertIn("likeliest move is closer", run("1500", *ask, "daily")[1])
+        self.assertNotIn("23m", run("1500", *ask, "3+2")[1])
+        self.assertIn("23m", run("2200", *ask, "3+2")[1])
+
+    def test_explains_a_wrong_request(self):
+        self.assertIn("3+2", run("1500", "--from", "lichess-blitz", "--to", "maia", "--clock", "blitz")[2])
+        self.assertIn("--to maia", run("1500", "--from", "lichess-blitz", "--to", "chesscom-blitz", "--clock", "3+2")[2])
+        self.assertIn("between 100", run("15", "--from", "lichess-blitz")[2])
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            convert_rating.main(["1500", "--from", "fide"])
+        self.assertIn("chesscom-blitz", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

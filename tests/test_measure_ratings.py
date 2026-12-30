@@ -178,16 +178,16 @@ class Fit(unittest.TestCase):
         found, people = self.world()
         with mock.patch.object(measure, "answers", return_value=found), mock.patch.object(measure, "Path", return_value=people):
             text = measure.table("people.json", [])
-        row = next(line for line in text.splitlines() if "**1550**" in line or "**1600**" in line)
-        cells = [int(c) for c in row.replace("*", "").strip("| ").split("|")]
+        row = next(line for line in text.splitlines() if line.startswith("1600,"))
+        cells = [int(c) for c in row.split(",")]
         for got, right in zip(cells, [1600, 1550, 1550, 1650, 1700, 1250, 1250, 1350, 1300]):
             self.assertAlmostEqual(got, right, delta=20)
-        clock = next(line for line in text.splitlines() if line.startswith("| 3+2"))
-        for change in clock.split("|")[3].split("/"):
+        clock = next(line for line in text.splitlines() if line.startswith("3+2,"))
+        for change in clock.split(",")[2].split("/"):
             self.assertAlmostEqual(int(change), 0, delta=20)
         for kind in measure.LONG:
-            line = next(line for line in text.splitlines() if line.startswith(f"| {kind} "))
-            self.assertAlmostEqual(int(line.split("|")[3]), 150, delta=20)
+            line = next(line for line in text.splitlines() if line.startswith(f"{kind},"))
+            self.assertAlmostEqual(int(line.split(",")[2]), 150, delta=20)
 
     def test_draws_the_graphs(self):
         with mock.patch.object(sys, "path", sys.path[:]), mock.patch.dict(sys.modules, measure=measure):

@@ -59,7 +59,7 @@ Coaching happens in the chat, with short headings, moves and links: a Socratic e
 
 Pitch explanations to the user's level, even when the game is someone else's. The level sets the words and the depth; *what* to explain comes from the game's own errors.
 
-Estimate it from their rating in the speed of the game, from `data/players/<site>-<me>/profile.json` (refresh with `fetch_user.py --me` if it's old), and from how they talk about chess. Rating scales differ between sites (Lichess runs higher than Chess.com, both differ from FIDE) and between speeds; `data/ratings/README.md`, in the skill's own folder, has a table to go from one to another. And a rating with few games says little, so the bands below are rough; adjust as you learn what they know. With no rating, go by how they talk, or ask.
+Estimate it from their rating in the speed of the game, from `data/players/<site>-<me>/profile.json` (refresh with `fetch_user.py --me` if it's old), and from how they talk about chess. Rating scales differ between sites (Lichess runs higher than Chess.com, both differ from FIDE) and between speeds; `convert_rating.py` goes from one to another. And a rating with few games says little, so the bands below are rough; adjust as you learn what they know. With no rating, go by how they talk, or ask.
 
 | Level | Rough rating | Language and depth |
 |---|---|---|
