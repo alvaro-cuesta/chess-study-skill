@@ -1,4 +1,5 @@
 import json
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -65,10 +66,12 @@ class Benchmark(TempDirTest):
                     for k in ("lc0:nvidia:small", "lc0:cpu:small")}
 
     @staticmethod
-    def ask_maia(kind, asked, elos, batch):
+    def ask_maia(kind, asked, elos, batch, half):
         if batch == 256:
             raise chesskit.ChessError("out of memory")
-        yield from ({} for _ in asked)
+        for _ in asked:
+            time.sleep(0 if half else 0.0002)
+            yield {}
 
     def test_leelas_threads_are_measured_per_configuration(self):
         got = self.benchmark("--engine", "lc0", "--build", "nvidia", "--net", "small", nps=lambda t: 900 // t)
@@ -82,6 +85,11 @@ class Benchmark(TempDirTest):
         saved = json.loads(Path(".cache/machine.json").read_text())["engines"]["maia3::5m"]
         self.assertGreater(saved["answer_seconds"], 0)
         self.assertEqual((saved["many"]["batch"], len(saved["many"]["results"])), (32, 1))
+
+    def test_half_precision_is_tried_on_a_card_and_kept_if_it_is_faster(self):
+        self.benchmark("--engine", "maia3", "--build", "nvidia", "--net", "79m")
+        many = json.loads(Path(".cache/machine.json").read_text())["engines"]["maia3:nvidia:79m"]["many"]
+        self.assertEqual(([r["half"] for r in many["results"]], many["half"]), ([False, True], True))
 
     def test_the_positions_for_batches_have_their_history(self):
         asked = benchmark_engine.played_out(300)

@@ -33,7 +33,8 @@ def _stockfish(key: str) -> list[str]:
 # installed, when none is asked for; otherwise, the first. `files` are the files of the release to try on
 # each system, best first (maia3 has an installer of its own).
 # `nets` (--net): the networks, for engines that come without one, with their size in MB; the
-# first is the default.
+# first is the default. `larger_for_one`: for one position, take the largest that is installed
+# instead, because it's better and still quick.
 ENGINES: dict[str, dict] = {
     "stockfish": {"about": "the strongest: best moves and lines, and checking moves", "mb": 110,
                   "repo": "official-stockfish/Stockfish", "path": "stockfish",
@@ -55,6 +56,7 @@ ENGINES: dict[str, dict] = {
                       "stockfish-macos-universal.tar.gz":
                           "a1f0e3bcc5a6927a11fe6fc8e54a779754645f3c2bae2cf13420fd1957adaa77"})},
     "maia3": {"about": "what people of a rating would play, with chances", "mb": 200, "disk": 850,
+              "larger_for_one": True,
               "builds": {"cpu": {"mb": 180},
                          "nvidia": {"mb": 2600, "disk": 4400, "systems": ("windows-x86-64", "linux-x86-64")}},
               "nets": {"5m": (21, "Maia3-5M", "b6559de2398d7140b985f28fd2c19fb5e47ddabe",

@@ -103,6 +103,14 @@ class Settings(TempDirTest):
             self.assertEqual(chosen("maia3", "5m", cpu=(2, 4), nvidia=(1, 1)), ["nvidia", "nvidia"])
             self.assertEqual(chosen("maia3", "5m", nvidia=(1, 1)), ["cpu", "cpu"])
 
+    def test_the_network_when_none_is_asked_for(self):
+        """Maia's larger ones are better and still quick for one position. Leela's aren't clearly better."""
+        have = {"builds": {"cpu": {}}, "nets": {"large": {}, "small": {}, "23m": {}, "5m": {}}}
+        with mock.patch("engines.installed", return_value=have):
+            self.assertEqual([chesskit.configured(name, many=many) for name in ("maia3", "lc0") for many in (False, True)],
+                             ["maia3:cpu:23m", "maia3:cpu:5m", "lc0:cpu:small", "lc0:cpu:small"])
+            self.assertEqual(chesskit.configured("maia3", net="5m"), "maia3:cpu:5m")
+
     def test_hash_grows_with_the_search_and_shrinks_with_the_memory(self):
         self.assertEqual(chesskit.hash_size("stockfish", 1), chesskit.ANALYSIS_HASH)
         self.assertEqual(chesskit.hash_size("stockfish", 7, 5), 256)

@@ -100,6 +100,21 @@ class EvalMany(TempDirTest):
                 self.assertEqual((asked.call_args[0][0], asked.call_args[0][3]), (f"maia3:{build}:5m", 32 if said else 256))
                 self.assertIn(said, err)
 
+    def test_it_says_how_long_the_more_accurate_networks_take(self):
+        Path(".cache").mkdir(parents=True, exist_ok=True)
+        Path(".cache/machine.json").write_text(json.dumps({"logical_cpus": 8, "engines": {"maia3:nvidia:23m": {
+            "engine_tag": "v1", "single": None, "many": {"batch": 32, "half": True, "ms_per_position": 60_000}}}}))
+        have = {"builds": {"nvidia": {}}, "nets": {"5m": {}, "23m": {}, "79m": {}}}
+        with mock.patch("engines.installed", return_value=have), mock.patch("eval_many.installed", return_value=have), \
+                mock.patch("chesskit.installed_engine", return_value={"tag": "v1"}), \
+                mock.patch("chesskit.available_cpus", return_value=8), \
+                mock.patch("eval_many.ask_maia", side_effect=lambda *a: iter([{}])) as asked:
+            _, _, err = self.ask([{"fen": START}], "--engine", "maia3", "--elo", "1500,1900")
+            self.assertIn("with --net: 23m (about 2.0 min), 79m (not measured)", err)
+            _, _, err = self.ask([{"fen": START}], "--engine", "maia3", "--elo", "1500", "--net", "23m")
+            self.assertNotIn("with --net", err)
+        self.assertEqual([(c[0][0], c[0][4]) for c in asked.call_args_list], [("maia3:nvidia:5m", False), ("maia3:nvidia:23m", True)])
+
     def test_maia_gets_batches_and_the_moves_before(self):
         rows = [{"fen": AFTER_E4, "history": {"fen": START, "moves": ["e2e4"]}, "n": n} for n in range(600)] + [{"fen": START}]
         code, out, err = self.ask_maia(rows, "--elo", "1500,1900")
@@ -107,6 +122,15 @@ class EvalMany(TempDirTest):
         self.assertEqual([r.get("n") for r in out], [*range(600), None])
         self.assertEqual(out[0]["maia3"], {"1500": {"w e2e4": 1.0}, "1900": {"w e2e4": 1.0}})
         self.assertEqual(out[-1]["maia3"]["1500"], {"w": 1.0})
+
+    def test_half_precision_only_when_asked(self):
+        """Maia's own default is to use it, so leaving the option out isn't a no."""
+        for half, option in ((True, "--use-amp"), (False, "--no-use-amp")):
+            with mock.patch("eval_many.engine_command", return_value=["python", "maia3_uci.py"]), \
+                    mock.patch("eval_many.subprocess.Popen", side_effect=OSError) as popen:
+                with self.assertRaises(OSError):
+                    next(eval_many.ask_maia("maia3", [], [1500], 32, half))
+                self.assertEqual(popen.call_args[0][0][-1], option)
 
     def test_what_maia_says_when_it_fails(self):
         code, out, err = self.ask_maia([{"fen": START}], "--elo", "666")

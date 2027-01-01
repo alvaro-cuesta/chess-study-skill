@@ -40,7 +40,7 @@ Builds and networks (--build, --net):
 - They are kept side by side, and each one you install is added to the rest. The engine tools
   take the same options to choose one: eval_position.py ... --engine lc0 --build cpu --net medium.
   Without them, they use the faster build here if both were benchmarked, or else nvidia for lc0
-  and cpu for maia3, and the first network of --list that is installed.
+  and cpu for maia3, and the first network of --list that is installed (maia3 has its own rule, below).
 - lc0 has a build for the CPU and one for an NVIDIA graphics card (`nvidia-smi` says if there is
   one). On a GTX 1060, nvidia saw 11 times more than a 6-core CPU, or 5 times once both had
   their best threads (see benchmark_engine.py). It can also search at the same time as
@@ -51,8 +51,19 @@ Builds and networks (--build, --net):
 - lc0's networks: small (the default), medium, large, and elite (taught by the games of strong
   Lichess players instead of its own). The larger ones judge better but see less in the same
   time: on a GTX 1060, medium and large found no better moves than small. Try them on a faster
-  card, or with more time. maia3's, 5m (the default), 23m and
-  79m, are each more accurate and slower.
+  card, or with more time.
+- maia3's networks: 5m (the default), 23m and 79m. The larger ones are closer to what people play, both to
+  play against and to say what people of a rating do. On 5,730 moves of people of every level:
+
+        guessed the move   from 2200 on Lichess   download, all   10,000 positions (6-core CPU)
+    5m        54.6%               56.3%               200 MB               0.6 min
+    23m       55.2%               59.1%               270 MB               2 min
+    79m       55.8%               59.5%               500 MB               6 min
+
+  On a computer used again and again, propose 23m, which has most of the gain, or 79m for the closest. With 5m
+  too, thousands of positions can go faster. On a temporary machine, 5m is enough. About one position, all take
+  0.1 s or less, so the tools use the largest installed; for many, eval_many.py uses the smallest and says
+  how long the others would take.
 - --build also takes a part of the name of any other file of the release, and that is then its
   name for the engine tools too.
 

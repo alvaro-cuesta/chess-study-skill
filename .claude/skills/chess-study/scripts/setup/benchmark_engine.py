@@ -23,7 +23,8 @@ depends on it:
              - Many positions, with one copy and with several. On the CPU several do better; on a
                graphics card they only share it.
   maia3      - How long it takes to start and to answer about one position.
-             - Many positions, 32 and 256 at once.
+             - Many positions, 32 and 256 at once. On a graphics card, also in half precision (fp16),
+               which on some is much faster and changes no chance by more than 0.5 points.
 
 Of the settings within 5% of the fastest it keeps the smallest: fewest engines, threads or
 positions at once.
@@ -59,6 +60,8 @@ Notes:
                when that made it smaller.
   --threads, --workers, --hash and --verify-hash override all this.
 - --show is to know what a larger network or many positions would cost here, not which plays better.
+- Only what is installed can be measured. For how maia3's networks compare before installing one, in
+  accuracy and time, see install_engine.py --help.
 - Nodes per second compare the settings of one engine, not two engines or two networks: each
   counts differently, and a larger network sees fewer but judges each better.
 - Sources for stockfish's defaults: its FAQ
@@ -80,6 +83,7 @@ import subprocess
 import sys
 import threading
 import time
+from itertools import product
 from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -88,7 +92,7 @@ from helptext import from_docstring  # noqa: E402
 from chesskit import (ANALYSIS_HASH, MACHINE_FILE, ChessError, add_engine_choice, benchmarks, configured,  # noqa: E402
                       hash_size, installed_engine, label, open_engine, open_engines, play_line)
 from eval_many import NODES, Asked, ask_engines, ask_maia, start  # noqa: E402
-from engines import ENGINES, base, installed  # noqa: E402
+from engines import ENGINES, base, installed, parts  # noqa: E402
 from paths import need  # noqa: E402
 from machine import available_cpus  # noqa: E402
 
@@ -331,8 +335,9 @@ def played_out(n: int) -> list[Asked]:
 def measure_batches(kind: str, count: int) -> dict:
     print(f"\nMany positions ({count}, one rating):", file=sys.stderr)
     results, failed = [], None
-    for batch in (32, 256):
-        answers = ask_maia(kind, played_out(batch + count), [1500], batch)
+    for batch, half in product((32, 256), (False, True) if parts(kind)[1] == "nvidia" else (False,)):
+        how = f"{batch:>3} at once" + (", fp16" if half else "")
+        answers = ask_maia(kind, played_out(batch + count), [1500], batch, half)
         try:
             for _ in range(batch):  # it starts with the first ones
                 next(answers)
@@ -341,14 +346,14 @@ def measure_batches(kind: str, count: int) -> dict:
                 pass
         except ChessError as e:  # such as a card without memory for so many
             failed = e
-            print(f"  {batch:>3} at once: {e}", file=sys.stderr)
+            print(f"  {how}: {e}", file=sys.stderr)
             continue
         ms = round((time.perf_counter() - t0) / count * 1000, 2)
-        results.append({"batch": batch, "ms_per_position": ms})
-        print(f"  {batch:>3} at once: {ms} ms per position", file=sys.stderr)
+        results.append({"batch": batch, "half": half, "ms_per_position": ms})
+        print(f"  {how}: {ms} ms per position", file=sys.stderr)
     if not results:
         raise failed
-    return {**fewest(results, "ms_per_position", "batch"), "results": results}
+    return {**fewest(results, "ms_per_position", "half", "batch"), "results": results}
 
 
 MEASURE = {"stockfish": measure_stockfish, "lc0": measure_lc0, "maia3": measure_maia3}
@@ -400,7 +405,7 @@ def show(data: dict) -> None:
         else:
             said.append(f"one position: {entry['answer_seconds']} s, after {entry['start_seconds']} s to start")
         if many := entry.get("many"):
-            how = (f"{many['batch']} at once" if "batch" in many
+            how = (f"{many['batch']} at once" + (", fp16" if many.get("half") else "") if "batch" in many
                    else f"engines {many['workers']}, threads {many['threads']}, {many['nodes']:,} nodes each")
             said.append(f"many positions (eval_many.py): {many['ms_per_position'] / 6:.1f} min for 10,000 ({how})")
         print(f"{base(kind)}{label(kind)}, measured {entry['benchmarked']}", *said, sep="\n  ")

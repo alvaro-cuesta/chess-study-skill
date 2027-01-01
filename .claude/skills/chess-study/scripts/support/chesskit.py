@@ -242,8 +242,8 @@ def engine_settings(kind: str) -> dict:
     "benchmarked", "speed", "many"}; fill_per_second is the hash (MB) a single_threads search
     fills. speed only compares the builds of one engine, for one position: the nodes it sees per
     second, or how soon it starts and answers if it doesn't search. None unless measured.
-    "many" is for eval_many.py: {"workers", "threads", "batch", "ms_per_position"}, the last one
-    None unless it was measured.
+    "many" is for eval_many.py: {"workers", "threads", "batch", "half", "ms_per_position"}, the
+    last one None unless it was measured.
     """
     cpus = available_cpus()
     ours = engines.base(kind) == "stockfish"
@@ -281,7 +281,7 @@ def engine_settings(kind: str) -> dict:
         per_core = engines.parts(kind)[:2] == ("lc0", "cpu")
         settings["many"] = {"workers": max(1, cpus // 2) if per_core else 1,
                             "threads": 1 if per_core else settings["single_threads"],
-                            "batch": 256, "ms_per_position": None, **many}
+                            "batch": 256, "half": False, "ms_per_position": None, **many}
         return settings
     # Each engine needs its thread's memory plus twice the smallest hash (see hash_size).
     fits = (_free_mb() - NETWORK_MB) // (THREAD_MB * settings["analysis_threads"] + 2 * MIN_HASH)
@@ -351,13 +351,15 @@ def configured(name: str, build: str | None = None, net: str | None = None, many
     installed, that is for open_engine to say.
 
     With no build, the one that benchmark_engine.py found faster here, if it measured them all:
-    for `many` positions, or for one."""
+    for `many` positions, or for one. With no network, see `nets` in engines.py."""
     nets = engines.ENGINES[name].get("nets", {})
     if net and net not in nets:
         raise ChessError(f"{name} has no --net {net}" + (f": {', '.join(nets)}" if nets else ""))
     builds = list(dict.fromkeys([*engines.ENGINES[name]["builds"], *engines.installed(name)["builds"]]))
     if build and build not in builds:
         raise ChessError(f"{name} has no --build {build}: {', '.join(builds)}")
+    if not net and not many and engines.ENGINES[name].get("larger_for_one"):
+        net = next((n for n in reversed(nets) if n in engines.installed(name)["nets"]), None)
     kind = engines.joined(name, build, net)
     kind = engines.resolve(kind) or kind
     there = engines.installed(name)["builds"]
@@ -464,7 +466,7 @@ def add_engine_choice(ap: argparse.ArgumentParser, **kw) -> None:
                                     "faster one here, if benchmark_engine.py measured both; else, nvidia for lc0 and "
                                     "cpu for maia3). install_engine.py --list shows them")
     ap.add_argument("--net", help="which of its installed networks, for lc0 and maia3 (default: the first that "
-                                  "install_engine.py --list shows as installed)")
+                                  "install_engine.py --list shows as installed; for one position, maia3 takes the last)")
 
 
 def engine_limit(opts) -> chess.engine.Limit:

@@ -51,7 +51,7 @@ def main() -> None:
         found = [{} for _ in legal]
         for elo in asked["elos"]:
             rating = torch.full((len(x),), elo, dtype=torch.long, device=cfg.device)
-            with torch.no_grad():
+            with torch.no_grad(), torch.autocast("cuda", torch.float16, enabled=cfg.use_amp):
                 logits = model(x, rating, rating)[0].float().cpu()
             for answer, row, moves, at in zip(found, logits, legal, where):
                 chances = torch.softmax(row[at], -1).tolist() if at else []

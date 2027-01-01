@@ -37,8 +37,8 @@ Examples (PICK and COUNT are scripts that you write):
 
 How long it takes: benchmark_engine.py --show has it for this computer, if it was measured; it also
 says how much is left while it works. For 10,000 positions on a 6-core CPU and a GTX 1060:
-- maia3: 45 s for each rating with the 5m network, 17 s with its nvidia build. It gets many
-  positions at once.
+- maia3: 45 s for each rating with the 5m network, 13 s with its nvidia build. It gets many
+  positions at once. 23m takes about 2 minutes and 79m 6, or 20 s and 45 s with nvidia.
 - stockfish: 13 minutes with the default --nodes, 20 with --played. Several engines work at the same
   time, one per thread: 3 times faster than one engine with them all. A position that comes up
   again is only searched once.
@@ -47,6 +47,10 @@ says how much is left while it works. For 10,000 positions on a 6-core CPU and a
 
 The benchmark also chooses these settings, and the build if you leave --build out: the faster one
 for many positions, which may not be the one that is faster for one.
+
+Without --net, maia3 uses the smallest network that is installed, and says how long the others would take. The
+larger ones are more accurate (install_engine.py --help), so if the user is in no hurry, or it takes little,
+ask again with --net. Ten thousand games are about 300,000 positions of each player, not 10,000.
 
 Notes:
 - The default --nodes (200,000 for stockfish, 200 for lc0, whose nodes aren't comparable) is a quick
@@ -74,7 +78,7 @@ sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other a
 from helptext import from_docstring  # noqa: E402
 from chesskit import (ChessError, add_engine_choice, configured, engine_settings, fmt_pov, hash_size,  # noqa: E402
                       label, open_engines, win_percent)
-from engines import base, engine_command, missing  # noqa: E402
+from engines import ENGINES, base, engine_command, installed, missing, parts  # noqa: E402
 
 import chess  # noqa: E402
 import chess.engine  # noqa: E402
@@ -123,11 +127,12 @@ def read(lines) -> list[Asked]:
     return asked
 
 
-def ask_maia(kind: str, asked: list[Asked], elos: list[int], batch: int) -> Iterator[dict]:
+def ask_maia(kind: str, asked: list[Asked], elos: list[int], batch: int, half: bool = False) -> Iterator[dict]:
     command = engine_command(kind)
     if not command:
         raise ChessError(missing(kind))
     command[1] = str(Path(command[1]).with_name("maia3_many.py"))  # instead of the one that speaks UCI
+    command.append("--use-amp" if half else "--no-use-amp")  # half precision (fp16), only for a card; its default is yes
     with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as log, \
             subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
                              encoding="utf-8") as maia:
@@ -146,6 +151,17 @@ def ask_maia(kind: str, asked: list[Asked], elos: list[int], batch: int) -> Iter
                 yield from json.loads(answer)
         finally:
             maia.kill()
+
+
+def other_nets(kind: str, build: str | None, positions: int) -> str:
+    """How long the other installed networks would take: "23m (about 2.0 min), 79m (not measured)"."""
+    name, _, used = parts(kind)
+    said = []
+    for net in ENGINES[name]["nets"]:
+        if net != used and net in installed(name)["nets"]:
+            ms = engine_settings(configured(name, build, net, many=True))["many"]["ms_per_position"]
+            said.append(f"{net} ({f'about {ms * positions / 60_000:.1f} min' if ms else 'not measured'})")
+    return ", ".join(said)
 
 
 def start(kind: str, workers: int, threads: int | None) -> list[chess.engine.SimpleEngine]:
@@ -239,7 +255,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{len(asked)} positions for {name}{label(kind)}"
               + (f", about {guess:.1f} min by the benchmark" if guess else ""), file=sys.stderr, flush=True)
         if name == "maia3":
-            answers = ask_maia(kind, asked, elos, many["batch"])
+            if not opts.net and (others := other_nets(kind, opts.build, cost * len(asked))):
+                print(f"  more accurate, with --net: {others}", file=sys.stderr, flush=True)
+            answers = ask_maia(kind, asked, elos, many["batch"], many["half"])
         else:
             engines = start(kind, min(opts.workers or many["workers"], len(asked)), many["threads"])
             answers = ask_engines(engines, asked, chess.engine.Limit(depth=opts.depth, time=opts.movetime, nodes=nodes),
