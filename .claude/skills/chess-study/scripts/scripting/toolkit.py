@@ -136,6 +136,7 @@ from links import analysis_link, game_link, game_meta  # noqa: E402
 from network import FetchError  # noqa: E402
 from paths import DATABASES, GAMES  # noqa: E402
 from player_games import History, add_filters, apply_filters, find_pgns, move_rows  # noqa: E402
+from progress import Progress  # noqa: E402
 
 import chess  # noqa: E402
 import chess.pgn  # noqa: E402
@@ -353,8 +354,10 @@ def games(*sources: str, headers: Callable[[chess.pgn.Headers], object] | None =
 
 def _read(histories: list[History], files: list[Path], options: argparse.Namespace, wanted) -> Iterator[Game]:
     seen, cut, count, skipped = set(), 0, 0, 0
+    progress = Progress()
 
     def reader() -> _Reader:
+        progress(lambda: f"{count + skipped:,} games read so far")
         builder = _Reader()
         builder.wanted = wanted
         return builder

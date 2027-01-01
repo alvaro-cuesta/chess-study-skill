@@ -99,6 +99,7 @@ sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other a
 from helptext import from_docstring  # noqa: E402
 from network import DROPPED, USER_AGENT, FetchError, blocked_hint, dropped, http_get, urlopen  # noqa: E402
 from paths import DATABASES, need  # noqa: E402
+from progress import Progress  # noqa: E402
 from chesskit import openings_by_position  # noqa: E402
 
 import chess  # noqa: E402
@@ -199,20 +200,16 @@ class Download:
         return data
 
     def save(self, to: Path, sha256: str | None = None) -> Path:
-        digest = hashlib.sha256()
+        digest, progress = hashlib.sha256(), Progress(one_line=True)
         with self.answer, open(to, "wb") as f:
             while data := self.read():
                 f.write(data)
                 digest.update(data)
-                progress(f"{self.got / 1e6:.0f} of {self.size / 1e6:.0f} MB")
+                progress(f"downloaded {self.got / 1e6:.0f} of {self.size / 1e6:.0f} MB")
+        progress.end()
         if sha256 and digest.hexdigest() != sha256:
             raise FetchError(f"{self.url}: what arrived isn't what the site says it should be (checksum); try again")
         return to
-
-
-def progress(text: str) -> None:
-    if sys.stderr.isatty():
-        print(f"\r  {text}   ", end="", file=sys.stderr, flush=True)
 
 
 # --------------------------------------------------------------------------- unpacking, as pieces of bytes
@@ -687,13 +684,13 @@ def add(opts) -> None:
                 print(f"{part}: not needed, there are {total:,} games already")
                 continue
             pieces, got = start()
-            writer, looked, enough = Writer(folder, part, openings), 0, 0
+            writer, looked, enough, progress = Writer(folder, part, openings), 0, 0, Progress(one_line=True)
             try:
                 for headers, text in split(pieces, lambda: bool(got and got.cut)):
                     looked += 1
-                    if looked % 20000 == 0:
-                        progress(f"{part}: {writer.games.total():,} of {looked:,} games" +
-                                 (f", {got.got / 1e6:.0f} MB read" if got else ""))
+                    if looked % 1000 == 0:
+                        progress(lambda: f"{part}: kept {writer.games.total():,} of {looked:,} games read" +
+                                 (f", {got.got / 1e6:.0f} MB" if got else ""))
                     why = left_out(headers, text, filters)
                     if not why and source == "classics":
                         same = _same(headers, text)
@@ -711,8 +708,7 @@ def add(opts) -> None:
                 pieces.close()
                 if got:
                     got.answer.close()
-            if sys.stderr.isatty():
-                print(file=sys.stderr)
+            progress.end()
             print(f"{part}: kept {writer.games.total():,} of the {looked:,} games read" + (
                 "; left out: " + ", ".join(f"{n:,} {why}" for why, n in writer.out.most_common()) if writer.out else ""))
             if writer.named:

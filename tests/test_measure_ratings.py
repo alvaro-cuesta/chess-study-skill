@@ -13,6 +13,8 @@ from xml.etree import ElementTree
 
 from helpers import SCRIPTS, TempDirTest
 
+import progress  # noqa: E402
+
 spec = importlib.util.spec_from_file_location("measure", SCRIPTS.parent / "data/ratings/measure.py")
 measure = importlib.util.module_from_spec(spec)
 with mock.patch.object(sys, "path", sys.path[:]):
@@ -60,6 +62,11 @@ class Games(unittest.TestCase):
             self.assertIn(measure.chess.Move.from_uci(r["uci"]), board.legal_moves)
         self.assertNotIn("someone", json.dumps(rows))
 
+    def test_says_how_far_it_got(self):
+        with mock.patch.object(progress, "FIRST", 0), mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.lichess(pgn(1350, 3000) * 3, self.sample())
+        self.assertRegex(err.getvalue(), r"bullet 0, blitz 2, rapid 0 of 22 games each; 3 games read; at most \d+ s left")
+
     def test_stops_at_enough_games_of_a_rating_and_leaves_bots_out(self):
         s = self.sample()
         self.lichess(pgn(1350, 3000) * 5 + pgn(900, 3000, headers='[WhiteTitle "BOT"]\n'), s)
@@ -96,6 +103,30 @@ class ChessCom(unittest.TestCase):
         self.assertEqual({k: n for k, n in s.have.items() if n}, {("blitz", 800): 1})
         self.assertIn("https://api.chess.com/pub/player/first/games/2026/11", asked)
         self.assertNotIn("someone", s.out.getvalue())
+
+    def test_says_how_far_it_got_and_that_it_waits(self):
+        answers, asked = self.answer([]), []
+
+        def get(url, **_):
+            asked.append(url)
+            if len(asked) == 3:
+                raise measure.FetchError("HTTP 429 for https://api.chess.com/pub/player/somebody")
+            return answers(url)
+        with mock.patch.object(measure, "http_get_json", side_effect=get), mock.patch.object(measure.time, "sleep") as sleep, \
+                mock.patch.object(progress, "FIRST", 0), mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            measure.chesscom_games(self.sample(), "2026-11", 1, Nothing())
+        self.assertIn(mock.call(60), sleep.call_args_list)
+        self.assertRegex(err.getvalue(), r"Chess.com refuses \(HTTP 429\): waiting 60 s, and then asking every 0.7 s")
+        self.assertRegex(err.getvalue(), r"blitz \d+.* of 55 games each; \d+ players asked; at most \d+ s left")
+        self.assertNotIn("somebody", err.getvalue())
+
+    def test_says_when_it_does_not_answer(self):
+        api = measure.ChessCom()
+        with mock.patch.object(measure, "http_get_json", side_effect=measure.FetchError("timed out")), mock.patch.object(measure.time, "sleep"), \
+                mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertIsNone(api.ask("player/somebody"))
+        self.assertIn("Chess.com didn't answer (1 in a row, and it stops at 5)", err.getvalue())
+        self.assertNotIn("somebody", err.getvalue())
 
     def test_stops_when_only_the_strongest_are_missing(self):
         def asked_with(lacking):

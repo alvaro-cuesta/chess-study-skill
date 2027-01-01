@@ -121,6 +121,13 @@ class Search(TempDirTest):
         self.assertIn("searched lichess:Me: 2 games", self.said)
         self.assertEqual(found[1].link(), "https://lichess.org/second02/black#4")
 
+    def test_a_long_search_says_how_far_it_got(self):
+        self.quietly(toolkit.games, "library")
+        self.assertNotIn("so far", self.said)
+        with mock.patch("progress.FIRST", 0):
+            self.quietly(toolkit.games, "library")
+        self.assertIn("2 games read so far", self.said)
+
     def test_a_fen_counts_for_what_it_says(self):
         pieces = self.position.board_fen()
         self.assertEqual(len(self.quietly(find_position, pieces, "me")), 2)

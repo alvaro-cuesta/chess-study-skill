@@ -21,7 +21,7 @@ game_databases.py needs to read .zst files.
 `games`, `people` and `speeds` save what they get as it arrives. If they stop halfway, or if you want more, give the same
 command again and they go on from there, with --minutes more. What they need for that is in a file next to the
 other, out.progress, with usernames: delete it when you don't want more. eval_many.py answers in order: if it was
-cut, give it only the rows that lack an answer, and add them at the end.
+cut, give it only the rows that lack an answer, and add them at the end. All of them say how far they got, and when they wait.
 
 Be gentle with both sites: this asks for one thing at a time and stops if Chess.com refuses. Put the files
 outside the repository. The ones from `games` have public games without names, and the ones from `people`
@@ -49,6 +49,7 @@ sys.path[:0] = [str(d) for d in SCRIPTS.iterdir() if d.is_dir()]
 sys.path.insert(0, str(SCRIPTS / "vendor"))
 from game_databases import DatabaseError, split, unzstd  # noqa: E402
 from network import USER_AGENT, FetchError, http_get_json, urlopen  # noqa: E402
+from progress import Progress, say  # noqa: E402
 
 import chess  # noqa: E402
 import chess.pgn  # noqa: E402
@@ -181,9 +182,18 @@ class Sample:
         first = 800 if self.site == "lichess" else 400
         return all(self.have[k, b] >= self.games for k in self.kinds for b in range(first, 2201, 200))
 
+    def so_far(self) -> str:
+        groups = range(400, 2401, 200)
+        return ", ".join(f"{k} {sum(min(self.have[k, b], self.games) for b in groups):,}" for k in self.kinds) + f" of {self.games * len(groups):,} games each"
+
     def report(self) -> None:
         for kind in dict.fromkeys(k for k, _ in self.have):
             print(f"{self.site} {kind}: " + ", ".join(f"{b} {n}" for (k, b), n in sorted(self.have.items()) if k == kind))
+
+
+def left(end: float) -> str:
+    seconds = max(0, end - time.time())
+    return f"at most {seconds / 60:.0f} min left" if seconds > 90 else f"at most {seconds:.0f} s left"
 
 
 def kinds_of(site: str, by: str) -> tuple:
@@ -215,12 +225,14 @@ def lichess_games(sample: Sample, month: str, minutes: float, kept: Kept) -> Non
     quickly, and doesn't count as time."""
     if sample.enough():
         return
-    before, end = kept.found.get("read", 0), time.time() + 60 * minutes
+    before, end, progress = kept.found.get("read", 0), time.time() + 60 * minutes, Progress()
     with lichess_month(month) as source:
         for n, (raw, text) in enumerate(split(unzstd(source))):
             if n < before:
+                progress(lambda: f"passing over the {before:,} games read before: {n:,}")
                 end = time.time() + 60 * minutes
                 continue
+            progress(lambda: f"{sample.so_far()}; {n + 1:,} games read; {left(end)}")
             if n > before and n % EVERY == 0:
                 kept.add("read", n)
             h = {k.decode(): v.decode("utf-8", "replace") for k, v in raw.items()}
@@ -261,12 +273,14 @@ class ChessCom:
                 if self.refused > 1:
                     sys.exit("Chess.com refuses: stopped. Give the same command again later to go on")
                 self.pause = min(2 * self.pause, 6)
+                say(f"Chess.com refuses (HTTP {code}): waiting 60 s, and then asking every {self.pause:.1f} s")
                 time.sleep(60)
                 return self.ask(path)
             if not code or code[0] != "4":
                 self.lost += 1
                 if self.lost >= 5:
                     sys.exit(f"Chess.com doesn't answer: stopped ({e}). Give the same command again later to go on")
+                say(f"Chess.com didn't answer ({self.lost} in a row, and it stops at 5)")
                 return None
             found = {}
         self.refused = self.lost = 0
@@ -295,7 +309,9 @@ def chesscom_games(sample: Sample, month: str, minutes: float, kept: Kept) -> No
             seen.add(key.removeprefix("games "))
             for kind, group, who in met:
                 known[kind, group].append(who)
+    progress = Progress()
     while time.time() < end and not sample.enough():
+        progress(lambda: f"{sample.so_far()}; {len(seen)} players asked; {left(end)}")
         lacking = sorted((k for k, names in known.items() if names and sample.have[k] < sample.games),
                          key=lambda k: sample.have[k])
         if first and (len(seen) < 120 or not lacking):
@@ -417,9 +433,11 @@ def lichess_people(names: list[str]) -> list[tuple]:
 
 def lichess_names(month: str) -> list[str]:
     names: set[str] = set()
+    progress = Progress()
     with lichess_month(month) as source:
         for raw, _ in split(unzstd(source)):
             names |= {raw[k].decode("utf-8", "replace") for k in (b"White", b"Black") if k in raw}
+            progress(lambda: f"{len(names):,} of 30,000 names from Lichess's games")
             if len(names) >= 30_000:
                 break
     return _some(random.Random(9), sorted(names), 7800)  # Lichess answers for 8,000 every 10 minutes
@@ -464,8 +482,9 @@ def daily_people(api: ChessCom, rng: random.Random, month: str, end: float, kept
         return None if games is None else sorted({g[side]["username"].lower() for g in games.get("games", []) if g.get("time_class") == "daily"
                                                   for side in ("white", "black")})
     first = random_players(api, kept, rng)
-    found, seen, known = [], set(), []
+    found, seen, known, progress = [], set(), [], Progress()
     while (first or known) and time.time() < end:
+        progress(lambda: f"who plays daily: {len(seen)} players asked, {len(found)} with several ratings; {left(end)}")
         name = known.pop(rng.randrange(len(known))) if known else first.pop()
         if name in seen:
             continue
@@ -495,8 +514,10 @@ def people_of_every_rating(api: ChessCom, rng: random.Random, month: str, end: f
     have: dict[tuple, int] = {(s, g): 0 for s in SAME_PEOPLE for g in range(0, 2401, 200)}
     known: dict[tuple, list] = {cell: [] for cell in have}  # not asked yet for their ratings
     places: dict[str, dict[str, int]] = {}                  # not asked yet for their games: their rating by speed
-    found, seen, met_by = [], set(), set()
+    found, seen, met_by, progress = [], set(), set(), Progress()
     while time.time() < end and (lacking := [c for c in have if have[c] < wanted]):
+        progress(lambda: f"who plays blitz and rapid: {len(found)} found, {len(seen)} players asked, {len(lacking)} of {len(have)} groups "
+                 f"not full; {left(end)}")
         cell = min(lacking, key=lambda c: (have[c], not known[c], rng.random()))
         if len(known[cell]) < 10:  # look for more around that rating, or as near as we can get
             speed, group = cell
@@ -532,8 +553,9 @@ def chesscom_speeds(found: list[dict]) -> list[dict]:
 def people(out: str, month: str, minutes: float, kept: Kept) -> None:
     """Active Lichess players, and their accounts on Chess.com: linked, or with the same long name."""
     rng, api = random.Random(9), ChessCom()
-    names, users = kept("names", lambda: lichess_names(month)), []
+    names, users, progress = kept("names", lambda: lichess_names(month)), [], Progress()
     for i in range(0, len(names), 300):
+        progress(f"{i:,} of {len(names):,} names looked up on Lichess")
         users += kept(f"lichess {i}", lambda: lichess_people(names[i:i + 300]))
     result = {"lichess": [r for _, r, _ in users if len(r) > 1], "both": [],
               "classical": [{s: r[s] for s in ("rapid", "classical")} for _, r, _ in users if "rapid" in r and "classical" in r]}
@@ -541,9 +563,10 @@ def people(out: str, month: str, minutes: float, kept: Kept) -> None:
     same = [(u, r, "name") for u, r, link in users if not link and len(u) >= 9]
     rng.shuffle(same)
     end = time.time() + 60 * minutes
-    for name, ratings, how in linked + same:
+    for n, (name, ratings, how) in enumerate(linked + same):
         if time.time() > end:
             break
+        progress(lambda: f"on both sites: {len(result['both'])} found, {n:,} of {len(linked + same):,} names looked up on Chess.com; {left(end)}")
         if there := chesscom_person(api, name, kept):
             result["both"].append({"lichess": ratings, "chesscom": there, "how": how})
     there = daily_people(api, rng, month, time.time() + 60 * minutes, kept)

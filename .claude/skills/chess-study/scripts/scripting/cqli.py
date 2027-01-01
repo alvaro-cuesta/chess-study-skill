@@ -97,6 +97,7 @@ from fetch_user import my_accounts, parse_user, player_dir  # noqa: E402
 from install_engine import fetch, safe_extract, system  # noqa: E402
 from network import FetchError  # noqa: E402
 from paths import CACHE, need  # noqa: E402
+from progress import say  # noqa: E402
 
 VERSION = "1.0.8"  # the one that was tried. For another: its checksums, and run the examples again
 URL = f"https://cql64.com/downloads/cqli-{VERSION}-%s.zip"
@@ -216,6 +217,8 @@ def search(sources: list[str], query: str, found: Path, extra: list[str]) -> Non
         last = [query]
     else:
         last = ["--cql", query]
+    say(f"searching {len(files)} PGN file{'s' if len(files) > 1 else ''} ({sum(p.stat().st_size for p in files) / 1e6:.1f} MB) "
+        "with CQLi, which says nothing until it ends")
     if len(files) == 1:
         said = run_cqli(exe, files[0], last, found, extra)
     else:

@@ -94,7 +94,8 @@ class Cqli(TempDirTest):
     def test_search(self):
         self.put_program()
         code, out, err = run(cqli.main, "search", "a.pgn", "-q", "mate", "-o", "o.pgn", "--", "--limit", "3")
-        self.assertEqual((code, out.strip(), err), (0, self.says, ""))
+        self.assertEqual((code, out.strip()), (0, self.says))
+        self.assertIn("searching 1 PGN file (0.0 MB) with CQLi", err)  # before it starts, because it can take minutes
         self.assertEqual(self.command[-4:], ["--limit", "3", "--cql", "mate"])
         self.assertIn("--secure", self.command)
         Path("s.cql").write_text("mate")

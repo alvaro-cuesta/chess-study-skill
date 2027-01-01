@@ -236,6 +236,19 @@ class Databases(TempDirTest):
                 self.assertEqual([g.pgn.headers["Opening"] for g in toolkit.games(f"db:{name[0]}")][1], "Grünfeld Defense")
         self.assertIn("a: 2 standard; ", self.tool("list")[1])
 
+    def test_says_how_far_it_got_also_when_nobody_sees_the_terminal(self):
+        Path("many.pgn").write_text(game() * 1000, encoding="utf-8")
+        self.assertEqual(self.tool("add", "many.pgn", "--name", "quick")[2], "")
+        with mock.patch("progress.FIRST", 0):
+            _, out, err = self.tool("add", "many.pgn", "--name", "slow")
+        self.assertRegex(err, r"^  \S+: kept [\d,]+ of 1,000 games read\n$", out)
+
+    def test_a_download_says_how_far_it_got(self):
+        server = RawServer(b"HTTP/1.1 200 OK\r\nContent-Length: 3000000\r\nConnection: close\r\n\r\n" + b"x" * 3_000_000)
+        with mock.patch("progress.FIRST", 0), mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            Download(server.url).save(Path("it"))
+        self.assertIn("  downloaded 1 of 3 MB\n", err.getvalue())
+
     def test_groups_are_kept_apart_and_chosen_when_used(self):
         fen = "bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w KQkq - 0 1"
         Path("a.pgn").write_text(game() * 2 + game(Variant="Chess960", FEN=fen, moves="1. e4 e5 *") + game(3500, 3500))
