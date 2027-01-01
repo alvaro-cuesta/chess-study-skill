@@ -239,13 +239,13 @@ class Databases(TempDirTest):
     def test_says_how_far_it_got_also_when_nobody_sees_the_terminal(self):
         Path("many.pgn").write_text(game() * 1000, encoding="utf-8")
         self.assertEqual(self.tool("add", "many.pgn", "--name", "quick")[2], "")
-        with mock.patch("progress.FIRST", 0):
+        with mock.patch("progress.LAST", 0):
             _, out, err = self.tool("add", "many.pgn", "--name", "slow")
         self.assertRegex(err, r"^  \S+: kept [\d,]+ of 1,000 games read\n$", out)
 
     def test_a_download_says_how_far_it_got(self):
         server = RawServer(b"HTTP/1.1 200 OK\r\nContent-Length: 3000000\r\nConnection: close\r\n\r\n" + b"x" * 3_000_000)
-        with mock.patch("progress.FIRST", 0), mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+        with mock.patch("progress.LAST", 0), mock.patch("sys.stderr", new_callable=io.StringIO) as err:
             Download(server.url).save(Path("it"))
         self.assertIn("  downloaded 1 of 3 MB\n", err.getvalue())
 

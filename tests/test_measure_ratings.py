@@ -63,7 +63,7 @@ class Games(unittest.TestCase):
         self.assertNotIn("someone", json.dumps(rows))
 
     def test_says_how_far_it_got(self):
-        with mock.patch.object(progress, "FIRST", 0), mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+        with mock.patch.object(progress, "LAST", 0), mock.patch("sys.stderr", new_callable=io.StringIO) as err:
             self.lichess(pgn(1350, 3000) * 3, self.sample())
         self.assertRegex(err.getvalue(), r"bullet 0, blitz 2, rapid 0 of 22 games each; 3 games read; at most \d+ s left")
 
@@ -71,6 +71,12 @@ class Games(unittest.TestCase):
         s = self.sample()
         self.lichess(pgn(1350, 3000) * 5 + pgn(900, 3000, headers='[WhiteTitle "BOT"]\n'), s)
         self.assertEqual({k: n for k, n in s.have.items() if n}, {("blitz", 1200): 2})
+
+    def test_leaves_out_ratings_that_have_not_settled(self):
+        moved = lambda white, black: f'[WhiteRatingDiff "{white}"]\n[BlackRatingDiff "{black}"]\n'
+        # Ten of each, because it takes either side at random
+        rows = self.lichess(pgn(900, 1100, headers=moved("+12", "-80")) * 10 + pgn(1300, 1500, headers=moved("-13", "+5")) * 10, self.sample(games=10))
+        self.assertEqual({r["rating"] for r in rows}, {900, 1500})
 
     def test_by_clock(self):
         rows = self.lichess(pgn(1350, 3000, "120+1", "Rated Bullet game") + pgn(1350, 3000, "61+0"), self.sample("clock"))
@@ -113,7 +119,7 @@ class ChessCom(unittest.TestCase):
                 raise measure.FetchError("HTTP 429 for https://api.chess.com/pub/player/somebody")
             return answers(url)
         with mock.patch.object(measure, "http_get_json", side_effect=get), mock.patch.object(measure.time, "sleep") as sleep, \
-                mock.patch.object(progress, "FIRST", 0), mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+                mock.patch.object(progress, "LAST", 0), mock.patch("sys.stderr", new_callable=io.StringIO) as err:
             measure.chesscom_games(self.sample(), "2026-11", 1, Nothing())
         self.assertIn(mock.call(60), sleep.call_args_list)
         self.assertRegex(err.getvalue(), r"Chess.com refuses \(HTTP 429\): waiting 60 s, and then asking every 0.7 s")

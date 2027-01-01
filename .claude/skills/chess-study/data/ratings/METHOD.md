@@ -126,6 +126,14 @@ Half of the people made the curve and the other half tested it, 60 times. They h
 
 As in the shorter games, the increment matters more than the minutes: 30+0 adds about what 10+5 does.
 
+**Checked with new games on 1 January 2027,** from any player and not only from those who play these often:
+
+- **Classical** (3,462 games of October 2026 on Lichess): with all of them, the tool's number was 65 points off on average without increment and 93 with it, and the increment seemed to add nothing. But in more than a third of those games the player's rating moved by more than 12 points, so it hadn't settled and said little about how they play, which flattens the curve. In the 2,115 others, the tool is 31 and 41 points off, and the increment adds about 70 points at 1500. Drawing the line at 8 or 20 points gives much the same. So the figures stay.
+- **Daily** (1,852 games of December 2026 on Chess.com): 31 points off on average, and 113 too high for a rating of 1800. So at Maia 2200 it's now -50.
+- **The shorter clocks on Lichess** have fewer unsettled ratings: 5 to 10% of the new games in bullet and blitz, and 14 to 25% in rapid. Without them, Maia's number moves by less than the 50 points that `clocks.csv` is rounded to, except in 2+1, where it goes up by 70 to 95 for ratings of 800 to 1000. So 2+1 on Lichess is now 200 at Maia 1000. The tables and graphs of "The clock" are still with all the games.
+
+Chess.com's games don't say how much they moved a rating, so there we can't tell.
+
 **Does Maia play like people who have days to think?** Nearly. It predicts their moves about as well as in 10+0, except under 800, where it's worse. But it blunders more than they do on Chess.com (see "Does Maia err like them?"). The opening books that daily games allow hardly count here, because the positions are from after move 10.
 
 **Lichess's correspondence has no column,** because only 70 people had both that rating and a settled one in blitz, and half of them were 146 points away or more from what the curve said.
@@ -299,7 +307,7 @@ An earlier trial, with 1,629 positions of one player's opponents, says the same,
 
 ## Making it again
 
-`measure.py`, in this folder. `graphs.py` draws the graphs again, from the same files, and `compare.py --save` compares the new table with ChessGoals'. `measure.py --help` has the steps in order: positions from both sites, Maia's answers, the ratings of the same people, and `table`, which puts everything together and prints `ratings.csv` and `clocks.csv`. It was tidied from the scripts that made these measurements, but the classical and daily games and people came from other scripts: its own way of finding classical and daily games (`--by long`) has only been tried in tests. `games --by clock`, `speeds` and `table` made the table as it is now. The rest was only tried on small samples: nobody has run it from start to finish yet. Allow an hour or two, mostly waiting. Chess.com refuses to go on if asked too much (it did in the end this time), so leave it time in between: `games`, `people` and `speeds` save each answer, and the same command goes on from there. That also serves to add more games or people to the same files. Lichess publishes each month's games some days after it ends. The check with Stockfish isn't in the script: it was `eval_many.py --played` on the moves of both.
+`measure.py`, in this folder. `graphs.py` draws the graphs again, from the same files, and `compare.py --save` compares the new table with ChessGoals'. `measure.py --help` has the steps in order: positions from both sites, Maia's answers, the ratings of the same people, and `table`, which puts everything together and prints `ratings.csv` and `clocks.csv`. It was tidied from the scripts that made these measurements, but the classical and daily games and people of the table came from other scripts. Its own way of finding those games (`--by long`) made the check of 1 January 2027. `games --by clock`, `speeds` and `table` made the table as it is now, except two clock figures that were corrected by hand after that check (2+1 on Lichess and daily). The rest was only tried on small samples: nobody has run it from start to finish yet. Allow an hour or two, mostly waiting. Chess.com refuses to go on if asked too much (it did in the end this time), so leave it time in between: `games`, `people` and `speeds` save each answer, and the same command goes on from there. That also serves to add more games or people to the same files. Lichess publishes each month's games some days after it ends. The check with Stockfish isn't in the script: it was `eval_many.py --played` on the moves of both.
 
 It's worth doing if a site changes how it rates, if a new Maia comes out, or if the table stops matching the people it's used for.
 
@@ -309,12 +317,12 @@ It's worth doing if a site changes how it rates, if a new Maia comes out, or if 
 - 5+3 was only measured on Lichess, so for a Chess.com rating it's less sure. The same goes for the classical clocks, and for daily with a Lichess rating.
 - Few people were found on both sites, above all in bullet and at the bottom. Finding them is slow: 30,000 names of Lichess take 40 minutes at its limit, and gave 5 linked people under 1100 in Chess.com bullet.
 - People who play on both sites, or at several speeds, may not be like the rest.
-- Ratings of new accounts, which still move a lot, weren't left out of the games.
+- Ratings that hadn't settled weren't left out of the games that made the table. It hardly matters on Lichess ("Classical and daily"), and can't be seen on Chess.com. `measure.py` leaves them out of Lichess's from now on.
 - It's weakest at both ends, above all under 700 on Chess.com and in bullet, where the two signals between the sites disagree. Daily varies the most from person to person.
 - To guess a rating that somebody doesn't have, it exaggerates at both ends ("How far off it can be").
 - Between speeds on Chess.com, rapid is further off than on Lichess. At both ends, ours and ChessGoals' differ by about 100, and we don't know which is closer, although both of our groups of people agree with each other.
 - Nothing was measured in FIDE or other federations, in variants, or below 400.
-- Few games were found from daily players over 2000, and from classical ones under 800 or over 2200.
+- Few games were found from daily players over 2200, and from classical ones under 800 or over 2400. With an increment, the margin in classical is still 110 points or more in most of the ladder, and about 250 at 2100.
 - The people who play daily were found by their opponents' games, so those who play a lot of it weigh more.
 - UltraBullet is left out because Chess.com has no rating to match it.
 - A Maia rating under 600 or over 2600 can't be used, so the curves there are only a guess.

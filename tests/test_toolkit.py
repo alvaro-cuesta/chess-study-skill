@@ -124,7 +124,7 @@ class Search(TempDirTest):
     def test_a_long_search_says_how_far_it_got(self):
         self.quietly(toolkit.games, "library")
         self.assertNotIn("so far", self.said)
-        with mock.patch("progress.FIRST", 0):
+        with mock.patch("progress.LAST", 0):
             self.quietly(toolkit.games, "library")
         self.assertIn("2 games read so far", self.said)
 

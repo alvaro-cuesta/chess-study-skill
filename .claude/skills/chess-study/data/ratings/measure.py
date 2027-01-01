@@ -75,6 +75,7 @@ MIN_PLIES = 30
 ELOS = list(range(600, 2601, 200))
 SAME_PEOPLE = "blitz", "rapid"  # what nearly everybody plays on Chess.com
 EVERY = 5000            # games of Lichess's file between one note of how far it got and the next
+SETTLED = 12            # a game that moves a rating by more points than this says that it hadn't settled
 UNLIKELY = 1e-4         # the chance given to a move that Maia didn't expect at all
 
 
@@ -222,7 +223,8 @@ def lichess_month(month: str):
 
 def lichess_games(sample: Sample, month: str, minutes: float, kept: Kept) -> None:
     """From the start of the month's file, without downloading the rest. What was read another time is passed over
-    quickly, and doesn't count as time."""
+    quickly, and doesn't count as time. Ratings that haven't settled are left out: in classical they are a third, and
+    say little about how somebody plays. Chess.com's games don't tell."""
     if sample.enough():
         return
     before, end, progress = kept.found.get("read", 0), time.time() + 60 * minutes, Progress()
@@ -244,7 +246,8 @@ def lichess_games(sample: Sample, month: str, minutes: float, kept: Kept) -> Non
             except (KeyError, ValueError):
                 continue
             if "BOT" not in (h.get("WhiteTitle"), h.get("BlackTitle")):
-                sides = [w for w, r in ratings.items() if sample.wants(kind, r)]
+                moved = {w: abs(int(h.get(f"{'White' if w else 'Black'}RatingDiff") or 0)) for w in ratings}
+                sides = [w for w, r in ratings.items() if moved[w] <= SETTLED and sample.wants(kind, r)]
                 if sides:
                     white = sample.rng.choice(sides)
                     sample.add(kind, ratings[white], white, h.get("Site", "")[-8:], text.decode("utf-8", "replace"))
