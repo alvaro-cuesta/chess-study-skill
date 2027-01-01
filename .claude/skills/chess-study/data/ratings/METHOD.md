@@ -291,6 +291,50 @@ Everywhere else the usual miss is under 30 points. The tool says which way and a
 
 **Guesses don't get numbers of their own:** we tried a curve made only for guessing (the median of the people with that rating; half of the people made it and the other half tested it, 60 times). It took away most of the lean at the ends, but half of the people were within 113 points instead of 114 from blitz to bullet, and within 1 to 7 of the table's figure in the other five. Even in the lowest tenth it only helped clearly when guessing between bullet and rapid (from 183 to 150 and from 176 to 157). It would also be a second table, which can't be read both ways.
 
+### Several ratings, and how settled they are
+
+Somebody may have several ratings, and not all of them settled. We tested what to do with them on 27,044 active Lichess people (from the ones asked for their puzzles), with each rating's games and its deviation (`rd`), which is how unsure the site is of it: low with many recent games, high with few or old ones.
+
+**The deviation and the number of games say how much less a rating is worth.** Half of the people are within this, from their blitz rating to a settled rapid one:
+
+| Deviation of the blitz rating | Under 30 games | 30 to 100 | 100 to 300 | 300 to 1,000 | Over 1,000 |
+|---|---|---|---|---|---|
+| 65 to 80 | | 108 | 89 | 86 | 79 |
+| 80 to 110 | 118 | 114 | 102 | 77 | 80 |
+| 110 to 150 | 153 | 133 | 124 | 91 | 111 |
+| 150 to 220 | 172 | 125 | 132 | 105 | 107 |
+
+So somebody who played a lot long ago is worth more than the deviation says, and a new player less. The tool adds both to the margin, as independent errors: 0.8 times what the deviation has above 50 (the usual one of a settled rating, which the margins already include), divided by 1.48 to go from a deviation to where half are; and 500 divided by the square root of the games plus 5. Half of the people chose those three numbers, for the six pairs of bullet, blitz and rapid together, and this is how many of the other half are inside the margin, where it should be 50%:
+
+| | The margin alone | With the deviation | With both |
+|---|---|---|---|
+| Everybody | 40% | 48% | 50% |
+| Deviation under 80, under 100 games | 45% | 47% | 53% |
+| Deviation under 80, over 1,000 games | 50% | 51% | 51% |
+| 80 to 150, under 100 games | 37% | 43% | 49% |
+| 80 to 150, over 1,000 games | 47% | 53% | 51% |
+| 150 and up, under 30 games | 22% | 41% | 47% |
+| 150 and up, over 1,000 games | 41% | 60% | 55% |
+
+If the games aren't known, it only adds the deviation, whole. What isn't corrected is that an unsettled rating is usually low for that person, often by 50 to 100 points and by more with very few games.
+
+**Each answer starts from the rating with the smallest margin,** not from an average of all. Averaging the two others only helped for blitz, which is between them. Half of the people were within:
+
+| | People | From the nearest one | From both |
+|---|---|---|---|
+| Lichess blitz | 3,222 | 88 | 69 |
+| Lichess bullet | 3,222 | 117 | 129 |
+| Lichess rapid | 3,222 | 76 | 82 |
+| Chess.com blitz | 590 | 115 | 89 |
+| Chess.com bullet | 590 | 110 | 111 |
+| Chess.com rapid | 590 | 121 | 128 |
+
+Even with the best weights, bullet was no closer (116) and neither was rapid (77). Between the sites, adding the other speeds made no clear difference (80 to 161 people).
+
+**The finished tool,** guessing a settled rating from all the others of the same person, 8,275 times: in bullet, blitz, rapid and classical, 48%, 50%, 50% and 57% are inside the margin that it prints. Starting from the nearest speed without looking at how settled it is, it would be 46%, 37%, 44% and 50%. The guesses themselves are only closer in blitz, where half are within 91 points instead of 123, thanks to averaging: for the rest, what improves is knowing how sure each one is.
+
+**Not tested:** Chess.com's deviation and its games, because we only saved settled ratings from there, so the tool takes it to work like Lichess's. A rating that hasn't settled, for its own speed: its margin is only what the deviation says. And Maia's number when both sites have a settled rating in the speed that it will play: nothing says which one is right, so the tool goes halfway and shows both.
+
 ### How the signals become the table
 
 1. **Lichess blitz gives Maia's number**, by the curve above: level 1580 is somebody with 1500 there.

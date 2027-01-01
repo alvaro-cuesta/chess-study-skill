@@ -5,8 +5,10 @@ import io
 import itertools
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parents[1] / ".claude/skills/chess-study/scripts"
 sys.path[:0] = [str(d) for d in SCRIPTS.iterdir() if d.is_dir()]
@@ -24,6 +26,119 @@ def data(*args: str) -> dict:
     code, out, err = run(*args, "--json")
     assert code == 0, err
     return json.loads(out)
+
+
+
+class SeveralRatings(unittest.TestCase):
+    def test_starts_from_the_rating_that_says_most(self):
+        got = data("--from", "lichess-blitz=1500:50", "--from", "lichess-rapid=1700:50", "--to", "chesscom-rapid", "--to", "chesscom-blitz", "--to", "lichess-classical")["to"]
+        self.assertEqual([got[n]["used"] for n in ("chesscom-rapid", "chesscom-blitz", "lichess-classical")], [["lichess-rapid"], ["lichess-blitz"], ["lichess-rapid"]])
+        self.assertEqual(got["chesscom-blitz"]["rating"], data("1500", "--from", "lichess-blitz", "--to", "chesscom-blitz")["to"]["chesscom-blitz"]["rating"])
+        self.assertEqual(got["chesscom-blitz"]["within"], 105)
+
+    def test_a_rating_that_has_not_settled_counts_for_less(self):
+        def rapid(blitz_deviation, *more):
+            return data("--from", f"lichess-blitz=1500:{blitz_deviation}", *more, "--to", "lichess-rapid")["to"]["lichess-rapid"]
+        margins = [rapid(d)["within"] for d in (45, 90, 150, 300)]
+        self.assertEqual(margins[0], 75)
+        self.assertEqual(margins, sorted(set(margins)))
+        for got, measured in zip(margins[1:], (95, 128, 206)):
+            self.assertAlmostEqual(got, measured, delta=15)
+        bullet = "--from", "lichess-bullet=1500:50"
+        self.assertEqual((rapid(50, *bullet)["used"], rapid(300, *bullet)["used"]), (["lichess-blitz"], ["lichess-bullet"]))
+
+    def test_few_games_make_it_less_sure_too(self):
+        def rapid(blitz):
+            return data("--from", f"lichess-blitz=1500:{blitz}", "--to", "lichess-rapid")["to"]["lichess-rapid"]["within"]
+        # Measured among people with a deviation of 65 to 80, and of 150 to 220
+        for blitz, measured in ("72:2000", 79), ("72:60", 108), ("185:10", 172), ("185:2000", 107):
+            self.assertAlmostEqual(rapid(blitz), measured, delta=20, msg=blitz)
+        self.assertGreater(rapid(":20"), rapid(":2000"))
+        self.assertIn("Lichess blitz 1500 (deviation 72, 60 games)", run("--from", "lichess-blitz=1500:72:60")[1])
+
+    def test_blitz_is_guessed_from_bullet_and_rapid_together(self):
+        for site, lower in ("lichess", 85), ("chesscom", 115):
+            ask = [x for s in ("bullet=1400", "rapid=1500") for x in ("--from", f"{site}-{s}")]
+            got = data(*ask, "--to", f"{site}-blitz")["to"][f"{site}-blitz"]
+            self.assertEqual(got["used"], [f"{site}-bullet", f"{site}-rapid"])
+            self.assertLess(got["within"], lower - 10)
+            one, other = (data(r, "--from", f"{site}-{s}", "--to", f"{site}-blitz")["to"][f"{site}-blitz"]["rating"] for r, s in (("1400", "bullet"), ("1500", "rapid")))
+            self.assertTrue(min(one, other) <= got["rating"] <= max(one, other))
+            maia = data(*ask, "--to", "maia", "--clock", "3+2")["to"]["maia"]
+            self.assertEqual(maia["used"], [f"{site}-bullet", f"{site}-rapid"])
+        # Bullet and rapid are at both ends, and averaging made them worse
+        self.assertEqual(data("--from", "lichess-blitz=1500", "--from", "lichess-rapid=1600", "--to", "lichess-bullet")["to"]["lichess-bullet"]["used"], ["lichess-blitz"])
+
+    def test_what_they_have_is_only_guessed_if_it_has_not_settled(self):
+        have = "--from", "lichess-blitz=1517:48", "--from", "lichess-classical=1704:424", "--from", "lichess-bullet=1396:113"
+        got = data(*have)["to"]
+        self.assertNotIn("lichess-blitz", got)
+        self.assertEqual(got["lichess-classical"]["used"], ["lichess-blitz"])
+        self.assertEqual((got["lichess-bullet"]["used"], got["lichess-bullet"]["rating"]), (["lichess-bullet"], 1396))
+        self.assertGreater(got["lichess-bullet"]["within"], 50)
+        out = run(*have)[1]
+        self.assertIn("Lichess bullet 1396 (deviation 113)", out)
+        self.assertIn("from Lichess blitz", out)
+        self.assertIn("from that rating itself", out)
+
+    def test_maia_starts_from_the_speed_it_will_play(self):
+        have = "--from", "lichess-bullet=1400:50", "--from", "lichess-rapid=1650:60", "--to", "maia"
+        for clock, used in ("1+0", ["lichess-bullet"]), ("10+0", ["lichess-rapid"]), ("3+2", ["lichess-bullet", "lichess-rapid"]):
+            self.assertEqual(data(*have, "--clock", clock)["to"]["maia"]["used"], used, clock)
+        got = data(*have)["to"]["maia"]
+        self.assertEqual(got["by_clock"]["1+0"], data("1400", "--from", "lichess-bullet", "--to", "maia", "--clock", "1+0")["to"]["maia"]["elo"])
+        self.assertEqual(got["used"]["10+0"], ["lichess-rapid"])
+        self.assertIsNone(got["within"]["10+0"])
+        self.assertRegex(run(*have)[1], r"1\+0, give or take 50 to 100, from Lichess bullet")
+
+    def test_maia_uses_both_sites_if_both_have_that_speed(self):
+        def maia(deviation):
+            return data("--from", "lichess-blitz=1517:48", "--from", f"chesscom-blitz=850:{deviation}", "--to", "maia", "--clock", "3+2")["to"]["maia"]
+        both = maia(32)
+        each = {n: data(r, "--from", n, "--to", "maia", "--clock", "3+2")["to"]["maia"]["elo"] for n, r in (("lichess-blitz", "1517"), ("chesscom-blitz", "850"))}
+        self.assertEqual(both["each"], each)
+        self.assertAlmostEqual(both["elo"], sum(each.values()) / 2, delta=5)
+        self.assertEqual(maia(200)["used"], ["lichess-blitz"])
+        self.assertNotIn("each", maia(200))
+        for ask in ((), ("--clock", "3+2")):
+            out = run("--from", "lichess-blitz=1517:48", "--from", "chesscom-blitz=850:32", "--to", "maia", *ask)[1]
+            self.assertIn(f"from Lichess blitz ({each['lichess-blitz']}) and Chess.com blitz ({each['chesscom-blitz']})", out)
+            self.assertIn("plays more seriously", out)
+
+    def test_reads_a_saved_profile(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = lambda site, name: str(Path(d) / f"{site}-{name}")
+            for site, ratings in ("lichess", {"blitz": {"rating": 1517, "rd": 48, "games": 2612}, "ultraBullet": {"rating": 1900, "rd": 50}}), \
+                                 ("chesscom", {"rapid": {"rating": 1247, "rd": 53, "last_played": "2025-12-27T10:20:33+00:00"}, "puzzle": {"best": 1800}}):
+                Path(folder(site, "someone")).mkdir()
+                (Path(folder(site, "someone")) / "profile.json").write_text(json.dumps({"ratings": ratings, "fetched_at": "2027-01-01T10:00:00+00:00"}))
+            with mock.patch.object(convert_rating, "player_dir", folder), \
+                    mock.patch.object(convert_rating, "my_accounts", return_value={"lichess": "someone", "chesscom": "someone"}):
+                mine = data("--me")
+                self.assertEqual(mine["have"], {"lichess-blitz": {"rating": 1517, "deviation": 48, "games": 2612}, "chesscom-rapid": {"rating": 1247, "deviation": 53, "games": None}})
+                self.assertEqual(set(data("--player", "lichess:someone")["have"]), {"lichess-blitz"})
+                self.assertEqual(data("--me", "--from", "lichess-blitz=1600")["have"]["lichess-blitz"]["rating"], 1600)
+                out = run("--me")[1]
+                self.assertIn("Chess.com rapid was last played on 2025-12-27", out)
+                self.assertNotIn("someone", out)
+                code, _, err = run("--player", "lichess:nobody")
+            self.assertEqual(code, 1)
+            self.assertIn("fetch_user.py lichess:nobody", err)
+            with mock.patch.object(convert_rating, "my_accounts", return_value={}):
+                self.assertIn("--set-me", run("--me")[2])
+
+    def test_only_puzzles_do_not_give_maia(self):
+        self.assertNotIn("maia", data("--from", "lichess-puzzle=1800:70")["to"])
+
+    def test_explains_a_wrong_request(self):
+        for args, said in ((("1500", "--from", "lichess-blitz", "--from", "lichess-rapid"), "lichess-blitz=1500"), (("--from", "lichess-blitz"), "lichess-blitz=1500"),
+                           (("--from", "maia=1500", "--clock", "3+2"), "maia"), ((), "--from"), (("1500", "--from", "lichess-blitz=1400"), "once")):
+            code, _, err = run(*args)
+            self.assertEqual(code, 1, args)
+            self.assertIn(said, err)
+        for wrong in "lichess-blitz=", "lichess-blitz=1500:x", "fide=1500":
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                convert_rating.main(["--from", wrong])
 
 
 class ConvertRating(unittest.TestCase):
