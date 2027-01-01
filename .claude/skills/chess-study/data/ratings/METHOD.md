@@ -270,7 +270,26 @@ Each comes from 63 to 172 people, so it's sure within 20 to 60 points. Many of t
 
 On Chess.com, between bullet and rapid it also misses further up: under 1000, people usually have about 120 less rapid than it says from their bullet, and 90 to 115 more bullet from their rapid. Only 10 to 15 people were found at the top there for most of them, too few to say. To repeat this, count also the people whose other rating is under 400: without them, everybody at the bottom of Chess.com seemed to have more than the table says.
 
-The tool says which way, and by how much, where this shows. **Guesses don't get numbers of their own:** we tried a curve made only for guessing (the median of the people with that rating; half of the people made it and the other half tested it, 60 times). It took away most of the lean at the ends, but half of the people were within 113 points instead of 114 from blitz to bullet, and within 1 to 7 of the table's figure in the other five. Even in the lowest tenth it only helped clearly when guessing between bullet and rapid (from 183 to 150 and from 176 to 157). It would also be a second table, which can't be read both ways.
+The tool says which way, and by how much, where this shows. **Maia's number goes too far in the same places** when the rating is from another speed (1 January 2027). For the people where the tool warns about the rating in the speed that Maia will play, from 400 up, this is how much higher or lower their own rating in that speed puts it:
+
+| From a rating in | Maia will play | Ratings | People | Usual miss |
+|---|---|---|---|---|
+| Lichess rapid | 1+0, 2+1 | under 1120 | 124 | +177, +153 |
+| Lichess rapid | 3+0 to 5+3 | under 1120 | 262 | +60 to +75 |
+| Lichess blitz | 1+0, 2+1 | under 950 | 138 | +95, +91 |
+| Lichess bullet | 3+0 to 5+3 | under 870 | 108 | +96 to +106 |
+| Lichess bullet | 10+0 to 15+10 | under 870 | 80 | +135 to +157 |
+| Lichess rapid | 1+0, 2+1 | from 2190 | 136 | -143, -77 |
+| Lichess rapid | 3+0 to 5+3 | from 2190 | 171 | -43 to -60 |
+| Lichess blitz | 1+0, 2+1 | from 2130 | 446 | -40, -26 |
+| Chess.com rapid | 1+0, 2+1 | under 1000 | 209 | +78, +83 |
+| Chess.com rapid | 3+0 to 5+0 | under 580 | 120 | +33 to +60 |
+| Chess.com bullet | 10+0 to 15+10 | under 1000 | 213 | -127 to -148 |
+| Chess.com blitz | 10+0 to 15+10 | under 800 | 268 | -46 to -56 |
+
+Everywhere else the usual miss is under 30 points. The tool says which way and about how much, and doesn't correct the number: moving it to what the people with that rating usually have only helped clearly at a few ends (from Lichess rapid of 900 to 1100 to 1+0, half were within 116 points instead of 173), and over everybody by 0 to 6 points on Lichess and up to 18 on Chess.com.
+
+**Guesses don't get numbers of their own:** we tried a curve made only for guessing (the median of the people with that rating; half of the people made it and the other half tested it, 60 times). It took away most of the lean at the ends, but half of the people were within 113 points instead of 114 from blitz to bullet, and within 1 to 7 of the table's figure in the other five. Even in the lowest tenth it only helped clearly when guessing between bullet and rapid (from 183 to 150 and from 176 to 157). It would also be a second table, which can't be read both ways.
 
 ### How the signals become the table
 

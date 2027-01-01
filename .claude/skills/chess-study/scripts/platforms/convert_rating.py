@@ -60,6 +60,11 @@ ENDS = 1000, 2200  # the rows from which guesses at another speed go too far
 LOW_RAPID = 1350   # the row of 800 in Chess.com blitz: below it, the rapid there comes out too high
 LOW_PUZZLE = 1400  # the row of 1500 in Lichess puzzles: below it, the rapid and classical there come out too high
 LOW_THERE = {"chesscom-bullet": 1600, "chesscom-rapid": 1300}  # the rows of 1000: below them, each one misses the other
+# How much Maia's number usually misses where usually() says so, from a rating in another speed. METHOD.md has where it's from
+MAIA_MISSES = {("lichess-bullet", "blitz", "more"): 100, ("lichess-bullet", "rapid", "more"): 150, ("lichess-blitz", "bullet", "more"): 95,
+               ("lichess-blitz", "bullet", "less"): 35, ("lichess-rapid", "bullet", "more"): 165, ("lichess-rapid", "bullet", "less"): 110,
+               ("lichess-rapid", "blitz", "more"): 70, ("lichess-rapid", "blitz", "less"): 50, ("chesscom-bullet", "rapid", "less"): 135,
+               ("chesscom-blitz", "rapid", "less"): 50, ("chesscom-rapid", "bullet", "more"): 80, ("chesscom-rapid", "blitz", "more"): 45}
 FASTEST_FIRST = "bullet", "blitz", "rapid", "classical", "daily"
 SAME = ", give or take 50 to 100"  # Maia's number from a rating in the speed that it will play
 CLOCK = re.compile(r"(\d+)\+(\d+)")
@@ -152,6 +157,13 @@ def daily_side(start: str, name: str) -> str | None:
     return "less" if name == DAILY and start in lichess else "more" if start == DAILY and name in lichess else None
 
 
+def maia_side(start: str, clock: str, level: float) -> tuple[str, int] | None:
+    """Which way Maia's number usually misses, and by how much: where the rating in the speed that it will play does."""
+    site, speed = start.split("-")[0], speed_at(clock, start.split("-")[0])
+    side = usually(start, f"{site}-{speed}", level) if f"{site}-{speed}" in ALL and f"{site}-{speed}" != start else None
+    return (side, by) if (by := MAIA_MISSES.get((start, speed, side))) else None
+
+
 def alike(clock: str, measured: dict) -> list[tuple[str, float]]:
     """The measured clocks that stand for this one, and how much of each: itself, the two that it's between, or the
     most similar."""
@@ -225,9 +237,12 @@ def convert(rating: int, start: str, to: list[str], clock: str | None) -> dict:
             if clock:
                 answer["measured"] &= near(clocks)
                 answer["to"][MAIA] = {"elo": elo(clocks), "within": maia_within(start, clock, within, maias)}
+                if side := maia_side(start, clock, level):
+                    answer["to"][MAIA] |= dict(zip(("usually", "usually_by"), side))
             else:
                 answer["to"][MAIA] = {"by_clock": {c: elo([(c, 1.0)]) for c in plays[site]},
                                       "within": {c: maia_within(start, c, within, maias) for c in plays[site]},
+                                      "usually": {c: side for c in plays[site] if (side := maia_side(start, c, level))},
                                       "guesses": [c for c in plays[site] if not near([(c, 1.0)])]}
         else:
             there = round(between(ladder[name], level) / 10) * 10
@@ -239,6 +254,9 @@ def convert(rating: int, start: str, to: list[str], clock: str | None) -> dict:
 
 def show(answer: dict) -> None:
     start = answer["from"]
+
+    def usual(side: str, by: int) -> str:
+        return f" (usually about {by} {side})"
     unmeasured = ""
     if answer.get("clock_used", [answer.get("clock")]) != [answer.get("clock")]:
         unmeasured = f" (not measured: {'between ' if len(answer['clock_used']) > 1 else 'as in '}{' and '.join(answer['clock_used'])})"
@@ -252,15 +270,15 @@ def show(answer: dict) -> None:
             side = f" (usually {got['usually']})" if "usually" in got else ""
             print(f"  {said(name)}: {got['rating'] or f'under {LOWEST}'}{side}{near}")
         elif "elo" in got:
-            print(f"  Maia-3 at {answer['clock']}: --elo {got['elo']}{unmeasured}" + (f", and half of the people are within {got['within']} points" if got["within"] else SAME))
+            print(f"  Maia-3 at {answer['clock']}: --elo {got['elo']}{unmeasured}" + (f", and half of the people are within {got['within']} points" if got["within"] else SAME) + (usual(got["usually"], got["usually_by"]) if "usually" in got else ""))
         else:
             groups: dict[tuple, list[str]] = {}
             for clock, elo in got["by_clock"].items():
                 # If the rating itself wasn't measured, all of them are guesses, and that is said below
-                groups.setdefault((elo, got["within"][clock] or 0), []).append(clock + (" (rough guess)" if answer["measured"] and clock in got["guesses"] else ""))
+                groups.setdefault((elo, got["within"][clock] or 0, got["usually"].get(clock, ())), []).append(clock + (" (rough guess)" if answer["measured"] and clock in got["guesses"] else ""))
             print("  Maia-3, by the time control it will play:")
-            for (elo, within), clocks in sorted(groups.items()):
-                print(f"    --elo {elo}: {', '.join(clocks)}{f', half of the people within {within}' if within else SAME}")
+            for (elo, within, side), clocks in sorted(groups.items()):
+                print(f"    --elo {elo}: {', '.join(clocks)}{f', half of the people within {within}' if within else SAME}{usual(*side) if side else ''}")
     print()
     if not answer["measured"]:
         print("That rating is outside what was measured, so this is only a rough guess.")
@@ -277,6 +295,8 @@ def show(answer: dict) -> None:
             print("\"Give or take\" is for the average person with that rating. Each one may be further off.")
         if any(margins) and start != PUZZLE:
             print("If they have a settled rating in the speed that Maia will play, start from that one: it's surer.")
+        if answer["to"][MAIA].get("usually"):
+            print("Where Maia's number says \"usually\", guesses from another speed go too far for people this low or high, so lean that way.")
         elos = answer["to"][MAIA].get("by_clock", {}).values() or [answer["to"][MAIA]["elo"]]
         if max(elos) >= 2000:
             print("From 2000 up, Maia's larger networks (23m and 79m) may need about 50 more.")
@@ -288,7 +308,7 @@ def show(answer: dict) -> None:
         print("The puzzle rating is for people who have done 50 puzzles or more. Who hardly does any may be further off.")
     if any(n not in (MAIA, PUZZLE, start) for n in answer["to"]):
         print("Some people are simply better at one speed or on one site.")
-        sides = {got.get("usually") for name, got in answer["to"].items() if not daily_side(start, name)}
+        sides = {got.get("usually") for name, got in answer["to"].items() if name != MAIA and not daily_side(start, name)}
         if any(daily_side(start, name) for name in answer["to"]):
             more = start == DAILY
             print(f"Between Chess.com's daily and Lichess it's only a rough idea: the few people found with both usually have {'200 to 400 points more on Lichess' if more else '100 to 300 points less in daily'} than it says.")

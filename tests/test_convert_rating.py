@@ -118,6 +118,33 @@ class ConvertRating(unittest.TestCase):
         self.assertRegex(out, r"--elo \d+: 3\+0, give or take 50 to 100")
         self.assertRegex(out, r"--elo \d+: 1\+0, half of the people within 85")
 
+    def test_maia_from_another_speed_says_which_way_it_misses_at_both_ends(self):
+        def maia(rating, start, clock):
+            got = data(rating, "--from", start, "--to", "maia", "--clock", clock)["to"]["maia"]
+            return got.get("usually"), got.get("usually_by")
+        for rating, start, clock, usual in (("1000", "lichess-rapid", "1+0", ("more", 165)), ("2350", "lichess-rapid", "1+0", ("less", 110)),
+                                            ("800", "lichess-bullet", "3+2", ("more", 100)), ("700", "chesscom-bullet", "10+0", ("less", 135)),
+                                            ("700", "chesscom-rapid", "2+1", ("more", 80)), ("600", "chesscom-blitz", "15+10", ("less", 50))):
+            self.assertEqual(maia(rating, start, clock), usual, (rating, start, clock))
+        for rating, start, clock in (("1000", "lichess-rapid", "10+0"), ("1600", "lichess-rapid", "1+0"), ("1000", "lichess-rapid", "30+0"), ("1000", "lichess-rapid", "daily"),
+                                     ("700", "lichess-classical", "10+0"), ("500", "chesscom-daily", "10+0"), ("900", "lichess-puzzle", "3+2")):
+            self.assertEqual(maia(rating, start, clock), (None, None), (rating, start, clock))
+        out = run("1000", "--from", "lichess-rapid", "--to", "maia", "--clock", "1+0")[1]
+        self.assertIn("within 115 points (usually about 165 more)", out)
+        self.assertIn("lean that way", out)
+        out = run("1000", "--from", "lichess-rapid", "--to", "maia")[1]
+        self.assertRegex(out, r"1\+0, half of the people within 115 \(usually about 165 more\)")
+        self.assertRegex(out, r"10\+0, give or take 50 to 100\n")
+        self.assertNotIn("lean that way", run("1600", "--from", "lichess-rapid", "--to", "maia")[1])
+
+    def test_maias_misses_are_known_wherever_the_tool_warns(self):
+        found = {(a, b.split("-")[1], side) for a, b in itertools.permutations(convert_rating.ALL, 2) if a.split("-")[0] == b.split("-")[0]
+                 and {a.split("-")[-1], b.split("-")[-1]} <= {"bullet", "blitz", "rapid"}
+                 for level in range(600, 2401, 50) if (side := convert_rating.usually(a, b, level))}
+        # Only for who has under 400 in blitz there, where there are no games and the number is a rough guess anyway
+        found.remove(("chesscom-blitz", "bullet", "more"))
+        self.assertEqual(found, set(convert_rating.MAIA_MISSES))
+
     def test_daily_from_a_lichess_rating_is_too_high(self):
         for speed in "bullet", "blitz", "rapid":
             self.assertEqual(data("1500", "--from", f"lichess-{speed}", "--to", "chesscom-daily")["to"]["chesscom-daily"]["usually"], "less")
