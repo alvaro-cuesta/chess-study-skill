@@ -128,14 +128,15 @@ def of_each_speed(found: dict) -> str:
 
 
 def of_each_site(found: dict) -> str:
-    import numpy as np
     key = dict(zip(("by the moves", "by the people", "the table"), COLORS))
     panels = []
     for i, speed in enumerate(measure.SPEEDS):
         p = Panel(i, speed.capitalize(), (400, 2401, 400), (400, 2801, 400))
         p.line([(400, 400), (2400, 2400)], "", dashed=True)
-        for points, color in zip((*found["signals"][speed], np.polyval(found["site"][speed], measure.LADDER)), key.values()):
+        for points, color in zip(found["signals"][speed], key.values()):
             p.line(zip(measure.LADDER, points), color)
+        rows = [found["person"](maia) for maia in range(1000, 2401, 50)]
+        p.line([(r["chesscom", speed], r["lichess", speed]) for r in rows], key["the table"])
         panels.append(p)
     return picture("From Chess.com to Lichess, by each signal", "Lichess", "Chess.com", panels, {**key, "the same number": ""})
 

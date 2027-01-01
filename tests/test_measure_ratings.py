@@ -98,6 +98,7 @@ class ChessCom(unittest.TestCase):
                 mock.patch.object(measure.time, "time", return_value=1000):
             found = measure.daily_people(measure.ChessCom(), random.Random(1), "2026-11", 1001)
         self.assertEqual(found, [{"rapid": 900, "daily": 1100}])
+        self.assertEqual(measure.chesscom_speeds(found + [{"blitz": 800, "rapid": 900, "daily": 1100}]), [{"blitz": 800, "rapid": 900}])
         self.assertNotIn("not_this", str(asked.call_args_list))
 
     def test_stops_when_refused(self):
@@ -149,8 +150,9 @@ class Fit(unittest.TestCase):
         poly = measure.same_rank(np.stack([a, 0.9 * a + 300 + rng.normal(0, 20, 2000)], 1))
         self.assertAlmostEqual(np.polyval(poly, 1500), 1650, delta=20)
 
-    def world(self):
-        """Chess.com's ratings are 300 lower, rapid is 100 above blitz, and each clock is worth the same."""
+    def world(self, there=0):
+        """Chess.com's ratings are 300 lower, rapid is 100 above blitz, and each clock is worth the same. The
+        people who play several speeds on Chess.com have `there` more in bullet than that."""
         rng = np.random.default_rng(2)
 
         def asked(site, kind, more):
@@ -166,6 +168,7 @@ class Fit(unittest.TestCase):
         both = [{"lichess": p, "chesscom": {s: r - 300 for s, r in p.items()}} for p in lichess[:200]]
         # Classical is 50 above rapid and daily 50 below, and both are worth 150 more than a blitz game
         rare = {s: [{"rapid": b, s: b + more} for b in blitz] for s, more in (("classical", 50), ("daily", -50))}
+        rare["chesscom"] = [{"blitz": b - 300, "bullet": b - 300 + there, "rapid": b - 200} for b in blitz]
         for kind, more in (("lichess classical+0", 50), ("lichess classical+10", 50), ("chesscom daily", 450)):
             found[kind] = asked("", "", more)
         people = mock.Mock(read_text=lambda **_: json.dumps({"lichess": lichess, "both": both} | rare))
@@ -188,6 +191,17 @@ class Fit(unittest.TestCase):
         for kind in measure.LONG:
             line = next(line for line in text.splitlines() if line.startswith(f"{kind},"))
             self.assertAlmostEqual(int(line.split(",")[2]), 150, delta=20)
+
+    def test_the_speeds_of_chesscom_are_half_by_who_plays_several_there(self):
+        rows = []
+        for there in 0, -100:
+            found, people = self.world(there)
+            with mock.patch.object(measure, "answers", return_value=found), mock.patch.object(measure, "Path", return_value=people):
+                rows.append(measure.together("people.json", [])["person"](1600))
+        change = {k: rows[1][k] - rows[0][k] for k in rows[0]}
+        self.assertAlmostEqual(change.pop(("chesscom", "bullet")), -50, delta=5)
+        for k, v in change.items():
+            self.assertAlmostEqual(v, 0, delta=1, msg=k)
 
     def test_draws_the_graphs(self):
         with mock.patch.object(sys, "path", sys.path[:]), mock.patch.dict(sys.modules, measure=measure):

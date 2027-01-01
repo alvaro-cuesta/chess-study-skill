@@ -319,7 +319,7 @@ def chesscom_link(user: dict) -> str | None:
 
 
 def daily_people(api: ChessCom, rng: random.Random, month: str, end: float) -> list[dict]:
-    """The rapid and daily ratings of the opponents in random players' daily games: few people play daily."""
+    """The ratings of random players, and of the opponents in their daily games: few people play daily."""
     first = [p for c in COUNTRIES for p in _some(rng, api.ask(f"country/{c}/players").get("players", []), 50)]
     rng.shuffle(first)
     found, seen, known = [], set(), []
@@ -329,13 +329,18 @@ def daily_people(api: ChessCom, rng: random.Random, month: str, end: float) -> l
             continue
         seen.add(name)
         ratings = chesscom_ratings(api.ask(f"player/{name}/stats"), time.time())
-        if "rapid" in ratings and "daily" in ratings:
-            found.append({"rapid": ratings["rapid"], "daily": ratings["daily"]})
+        if len(ratings) > 1:
+            found.append(ratings)
         if len(known) < 100:
             games = api.ask(f"player/{name}/games/{month.replace('-', '/')}").get("games", [])
             met = {g[side]["username"].lower() for g in games if g.get("time_class") == "daily" for side in ("white", "black")}
             known += _some(rng, sorted(met - seen), 20)
     return found
+
+
+def chesscom_speeds(found: list[dict]) -> list[dict]:
+    """Who plays several speeds there."""
+    return [r for p in found if len(r := {s: p[s] for s in SPEEDS if s in p}) > 1]
 
 
 def people(out: str, month: str, minutes: float) -> None:
@@ -358,10 +363,13 @@ def people(out: str, month: str, minutes: float) -> None:
             break
         if there := chesscom_ratings(api.ask(f"player/{name}/stats"), now):
             result["both"].append({"lichess": ratings, "chesscom": there, "how": how})
-    result["daily"] = daily_people(api, rng, month, time.time() + 60 * minutes)
+    there = daily_people(api, rng, month, time.time() + 60 * minutes)
+    result["daily"] = [{s: p[s] for s in ("rapid", "daily")} for p in there if "rapid" in p and "daily" in p]
+    result["chesscom"] = chesscom_speeds([p["chesscom"] for p in result["both"]] + there)
     Path(out).write_text(json.dumps(result), encoding="utf-8")
     print(f"{len(result['lichess'])} with several speeds on Lichess, {len(result['both'])} on both sites, "
-          f"{len(result['classical'])} with classical and {len(result['daily'])} with daily")
+          f"{len(result['classical'])} with classical, {len(result['daily'])} with daily, "
+          f"{len(result['chesscom'])} with several speeds on Chess.com")
 
 
 def same_rank(pairs, degree: int = 2):
@@ -425,6 +433,9 @@ def together(people_path: str, paths: list[str]) -> dict:
         by_people = np.polyval(same_rank(pairs, 1), ladder)
         site[s], signals[s] = np.polyfit(ladder, (by_moves + by_people) / 2, 2), (by_moves, by_people)
 
+    # Bullet and rapid on Chess.com also come from its blitz, by the people who play both there
+    jump_there = {s: same_rank([(p["blitz"], p[s]) for p in found["chesscom"] if "blitz" in p and s in p]) for s in SPEEDS if s != "blitz"}
+
     # The others, by the people who also play rapid there
     rare = {(w, s): same_rank([(p["rapid"], p[s]) for p in found[s]]) for w, s in sorted(FROM_RAPID) if found.get(s)}
 
@@ -432,6 +443,8 @@ def together(people_path: str, paths: list[str]) -> dict:
         blitz = back(curves["lichess blitz"], maia)
         there = {("lichess", s): float(np.polyval(jump[s], blitz)) for s in SPEEDS}
         there |= {("chesscom", s): back(site[s], there["lichess", s]) for s in SPEEDS}
+        there |= {("chesscom", s): (there["chesscom", s] + float(np.polyval(poly, there["chesscom", "blitz"]))) / 2
+                  for s, poly in jump_there.items()}
         return there | {(w, s): float(np.polyval(poly, there[w, "rapid"])) for (w, s), poly in rare.items()}
 
     def clock(maia: float, c: str) -> list[float]:

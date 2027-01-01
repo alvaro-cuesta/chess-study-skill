@@ -93,12 +93,13 @@ def usually(start: str, name: str, row: float) -> str | None:
     """Which way people are from the guess at both ends, where it goes too far. METHOD.md has how much."""
     if MAIA in (start, name):
         return None
-    before, after = (n.split("-")[1] for n in (start, name))
+    before, (site, after) = start.split("-")[1], name.split("-")
     faster = FASTEST_FIRST.index(after) < FASTEST_FIRST.index(before)
-    if row < ENDS[0] and (faster or (before == "bullet" and after in ("blitz", "rapid"))):
-        return "more"
+    if row < ENDS[0]:
+        # Chess.com's blitz and bullet are under 400 here, and its rapid doesn't come out too low
+        return "more" if faster or (site == "lichess" and before == "bullet" and after in ("blitz", "rapid")) else None
     # Too few people were found this high on Chess.com
-    return "less" if row >= ENDS[1] and faster and name.startswith("lichess") else None
+    return "less" if row >= ENDS[1] and faster and site == "lichess" else None
 
 
 def nearest_clock(clock: str, adds: dict) -> str:
@@ -188,7 +189,7 @@ def show(answer: dict) -> None:
         print("Some people are simply better at one speed or on one site.")
         sides = {got.get("usually") for got in answer["to"].values()}
         if "more" in sides:
-            print("Where it says \"usually more\", people this low usually have 70 to 200 points more than that, or 200 to 350 from rapid to bullet.")
+            print("Where it says \"usually more\", people this low usually have 70 to 130 points more than that, or 100 to 200 from rapid to bullet.")
         if "less" in sides:
             print("Where it says \"usually less\", people this high usually have 50 to 100 points less than that, or about 200 from rapid to bullet.")
     print("An estimate of our own from December 2026, not an official conversion.")
