@@ -2,7 +2,7 @@
 """Estimate one rating from another: Lichess, Chess.com, their speeds, and the number to give Maia-3 (--elo).
 
 Read first:
-- It's a guess about people like this one, from our own measurements (December 2026), not an official
+- It's a guess about people like this one, from our own measurements (January 2027), not an official
   conversion. Say so, with the margin that it prints.
 - For Maia-3, say which time control it will play (--clock): Maia has no clock, and people play worse with less.
 - If they have several ratings, start from the speed they will play, if they play it often.
@@ -11,10 +11,11 @@ Examples:
   convert_rating.py 1010 --from chesscom-blitz --to maia --clock 3+2     # what to give maia3 as --elo
   convert_rating.py 1500 --from lichess-blitz --to chesscom-blitz        # from one site to the other
   convert_rating.py 1200 --from chesscom-blitz --to lichess-rapid --to lichess-blitz
+  convert_rating.py 1200 --from chesscom-blitz --to lichess-puzzle       # which Lichess puzzles suit them
   convert_rating.py 1500 --from lichess-blitz                            # everything
 
-Ratings (--from, --to): lichess-bullet, lichess-blitz, lichess-rapid, lichess-classical, chesscom-bullet,
-chesscom-blitz, chesscom-rapid, chesscom-daily, and maia. Chess.com counts long games as rapid.
+Ratings (--from, --to): lichess-bullet, lichess-blitz, lichess-rapid, lichess-classical, lichess-puzzle,
+chesscom-bullet, chesscom-blitz, chesscom-rapid, chesscom-daily, and maia. Chess.com counts long games as rapid.
 
 Clocks (--clock): minutes+seconds, such as 3+2, or daily. One that wasn't measured gets the most similar, and
 the output says which.
@@ -23,8 +24,9 @@ How far to trust it:
 - Half of the people are within the margin that it prints. The rest are further off, a few by 300 or more.
 - It's weakest at both ends, above all under 700 on Chess.com and in bullet. Daily varies the most from
   person to person.
-- It says nothing about FIDE or other federations, variants, correspondence ratings on Lichess, or new
-  accounts, whose rating hasn't settled.
+- A puzzle rating says less about how somebody plays than any game rating: start from a game rating if they have one.
+- It says nothing about Chess.com's puzzle ratings, FIDE or other federations, variants, correspondence ratings on
+  Lichess, or new accounts, whose rating hasn't settled.
 
 How it was measured: data/ratings/METHOD.md, in the skill's own folder. You don't need it to use this.
 """
@@ -47,9 +49,11 @@ from helptext import from_docstring  # noqa: E402
 TABLES = Path(SCRIPTS).parent / "data" / "ratings"
 MAIA = "maia"
 MAIA_RANGE = 600, 2600
+PUZZLE = "lichess-puzzle"
 LOWEST = 400  # nobody below it was measured
 ENDS = 1000, 2200  # the rows from which guesses at another speed go too far
 LOW_RAPID = 1350   # the row of 800 in Chess.com blitz: below it, the rapid there comes out too high
+LOW_PUZZLE = 1400  # the row of 1500 in Lichess puzzles: below it, the rapid and classical there come out too high
 LOW_BULLET = 1620  # the row of 1100 in Chess.com bullet: below it, Lichess's bullet comes out too low
 FASTEST_FIRST = "bullet", "blitz", "rapid", "classical", "daily"
 BETWEEN_BULLETS = "chesscom-bullet", "lichess-bullet"
@@ -69,8 +73,9 @@ def tables() -> tuple[dict, dict, dict]:
     # A clock that was only measured on the other site is taken from there
     adds = {site: {clock: measured.get((clock, site)) or next(v for (c, _), v in measured.items() if c == clock)
                    for clock, _ in measured} for site in SITES}
-    within = {(frozenset((r["speed"], r["other"])), r["site"]): int(r["within"]) for r in read("margins")}
-    return ladder, adds, within
+    within = {(r["speed"], r["other"], r["site"]): int(r["within"]) for r in read("margins")}
+    # The same both ways, unless the other way has its own row
+    return ladder, adds, {(b, a, site): n for (a, b, site), n in within.items()} | within
 
 
 def between(points: list[tuple[float, float]], x: float) -> float:
@@ -81,15 +86,20 @@ def between(points: list[tuple[float, float]], x: float) -> float:
 
 
 def how_far(a: str, b: str, within: dict) -> int | None:
-    """Half of the people are within this many points. Several steps add up as independent errors do."""
+    """Half of the people are within this many points: as measured, or else by several steps, which add up as
+    independent errors do."""
+    def measured(one: str, other: str) -> int | None:
+        (site, speed), (site2, speed2) = one.split("-"), other.split("-")
+        return within.get((speed, speed2, site if site == site2 else "other"))
+    if step := measured(a, b):
+        return step
     best = {a: 0.0}
     for _ in range(4):
         for one, so_far in list(best.items()):
             for other in ALL:
                 if MAIA in (one, other):
                     continue
-                (site, speed), (site2, speed2) = one.split("-"), other.split("-")
-                step = within.get((frozenset((speed, speed2)), site if site == site2 else "other"))
+                step = measured(one, other)
                 if step and so_far + step ** 2 < best.get(other, math.inf):
                     best[other] = so_far + step ** 2
     return round(math.sqrt(best[b]) / 5) * 5 if b in best else None
@@ -97,7 +107,9 @@ def how_far(a: str, b: str, within: dict) -> int | None:
 
 def usually(start: str, name: str, row: float) -> str | None:
     """Which way people are from the guess at both ends, where it goes too far. METHOD.md has how much."""
-    if MAIA in (start, name):
+    if start == PUZZLE and name in ("lichess-rapid", "lichess-classical") and row < LOW_PUZZLE:
+        return "less"
+    if {MAIA, PUZZLE} & {start, name}:
         return None
     before, (site, after) = start.split("-")[1], name.split("-")
     faster = FASTEST_FIRST.index(after) < FASTEST_FIRST.index(before)
@@ -130,16 +142,16 @@ def said(name: str) -> str:
     if name == MAIA:
         return "Maia-3"
     site, speed = name.split("-")
-    return f"{SITES[site]} {speed}"
+    return f"{SITES[site]} {'puzzles' if name == PUZZLE else speed}"
 
 
-ALL = [f"{site}-{speed}" for site, speeds in (("lichess", ("bullet", "blitz", "rapid", "classical")),
+ALL = [f"{site}-{speed}" for site, speeds in (("lichess", ("bullet", "blitz", "rapid", "classical", "puzzle")),
                                               ("chesscom", ("bullet", "blitz", "rapid", "daily"))) for speed in speeds] + [MAIA]
 
 
 def column(text: str) -> str:
     name = re.sub(r"[\s_-]+", "-", text.lower().replace(".", "").strip())
-    name = {"maia3": MAIA, "maia-3": MAIA}.get(name, name)
+    name = {"maia3": MAIA, "maia-3": MAIA, "lichess-puzzles": PUZZLE}.get(name, name)
     if name not in ALL:
         raise argparse.ArgumentTypeError(f"{text!r} isn't one of {', '.join(ALL)}")
     return name
@@ -147,7 +159,8 @@ def column(text: str) -> str:
 
 def convert(rating: int, start: str, to: list[str], clock: str | None) -> dict:
     ladder, adds, within = tables()
-    points = [(there, maia) for maia, there in ladder[start]]
+    # From puzzles there is another column: METHOD.md says why
+    points = [(there, maia) for maia, there in ladder.get(f"from-{start}", ladder[start])]
     adds = adds.get(start.split("-")[0], {})
     row = between(points, rating)
     answer = {"rating": rating, "from": start, "to": {},
@@ -169,6 +182,7 @@ def convert(rating: int, start: str, to: list[str], clock: str | None) -> dict:
 
 def show(answer: dict) -> None:
     start = answer["from"]
+    give_or_take = "" if start == PUZZLE else ", give or take 50 to 100"
     print(f"{answer['rating']} in {said(start)} is about:")
     for name, got in answer["to"].items():
         if name != MAIA:
@@ -177,12 +191,12 @@ def show(answer: dict) -> None:
             print(f"  {said(name)}: {got['rating'] or f'under {LOWEST}'}{side}{near}")
         elif "elo" in got:
             like = "" if answer["clock"] == answer["clock_used"] else f" (not measured: as in {answer['clock_used']}, the most similar)"
-            print(f"  Maia-3 at {answer['clock']}: --elo {got['elo']}{like}, give or take 50 to 100")
+            print(f"  Maia-3 at {answer['clock']}: --elo {got['elo']}{like}{give_or_take}")
         else:
             groups: dict[int, list[str]] = {}
             for clock, elo in got["by_clock"].items():
                 groups.setdefault(elo, []).append(clock)
-            print("  Maia-3, by the time control it will play, give or take 50 to 100:")
+            print(f"  Maia-3, by the time control it will play{give_or_take}:")
             for elo, clocks in sorted(groups.items()):
                 print(f"    --elo {elo}: {', '.join(clocks)}")
     print()
@@ -196,29 +210,35 @@ def show(answer: dict) -> None:
         elos = answer["to"][MAIA].get("by_clock", {}).values() or [answer["to"][MAIA]["elo"]]
         if max(elos) >= 2000:
             print("From 2000 up, Maia's larger networks (23m and 79m) may need about 50 more.")
-    if any(n not in (MAIA, start) for n in answer["to"]):
+    if start == PUZZLE:
+        print("A puzzle rating says little about how somebody plays: if they have a game rating, start from that one.")
+    if PUZZLE in answer["to"]:
+        print("The puzzle rating is for people who have done 50 puzzles or more. Who hardly does any may be further off.")
+    if any(n not in (MAIA, PUZZLE, start) for n in answer["to"]):
         print("Some people are simply better at one speed or on one site.")
         sides = {got.get("usually") for name, got in answer["to"].items() if (start, name) != BETWEEN_BULLETS}
         if "usually" in answer["to"].get(BETWEEN_BULLETS[1], {}) and start == BETWEEN_BULLETS[0]:
             print("People this low in Chess.com bullet usually have more Lichess bullet than that. We found too few to say how much.")
         if "more" in sides:
             print("Where it says \"usually more\", people this low usually have 70 to 130 points more than that, or 100 to 200 from rapid to bullet.")
-        if "less" in sides and answer["rating"] < 1000:
+        if "less" in sides and start == PUZZLE:
+            print("Where it says \"usually less\", people this low in puzzles usually have 130 to 230 points less than that.")
+        elif "less" in sides and answer["rating"] < 1000:
             print("Where it says \"usually less\", people this low usually have about 50 points less than that.")
         elif "less" in sides:
             print("Where it says \"usually less\", people this high usually have 50 to 100 points less than that, or about 200 from rapid to bullet.")
-    print("An estimate of our own from December 2026, not an official conversion.")
+    print("An estimate of our own from January 2027, not an official conversion.")
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(**from_docstring(__doc__))
     ap.add_argument("rating", type=int)
     ap.add_argument("--from", dest="start", type=column, required=True, metavar="RATING", help="what that number is, such as chesscom-blitz")
-    ap.add_argument("--to", type=column, action="append", metavar="RATING", help="what to estimate; can be repeated (default: everything)")
+    ap.add_argument("--to", type=column, action="append", metavar="RATING", help="what to estimate; can be repeated (default: everything, but not maia from puzzles)")
     ap.add_argument("--clock", help="with maia: the time control that it will play, such as 3+2")
     ap.add_argument("--json", action="store_true", help="print it as data")
     opts = ap.parse_args(argv)
-    to = list(dict.fromkeys(opts.to or [n for n in ALL if n != opts.start]))
+    to = list(dict.fromkeys(opts.to or [n for n in ALL if n != opts.start and (n, opts.start) != (MAIA, PUZZLE)]))
     try:
         if not 100 <= opts.rating <= 3500:
             raise ValueError("the rating must be between 100 and 3500")

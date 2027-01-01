@@ -75,6 +75,7 @@ MIN_PLIES = 30
 ELOS = list(range(600, 2601, 200))
 SAME_PEOPLE = "blitz", "rapid"  # what nearly everybody plays on Chess.com
 EVERY = 5000            # games of Lichess's file between one note of how far it got and the next
+PUZZLES = 50            # rated ones that somebody must have done for their puzzle rating to count
 SETTLED = 12            # a game that moves a rating by more points than this says that it hadn't settled
 UNLIKELY = 1e-4         # the chance given to a move that Maia didn't expect at all
 
@@ -450,8 +451,8 @@ def lichess_ratings(user: dict, now: float) -> dict[str, int]:
     """The ratings that mean something: active lately, with enough games."""
     if user.get("disabled") or user.get("tosViolation") or now - user.get("seenAt", 0) / 1000 > 120 * 86400:
         return {}
-    return {s: p["rating"] for s, p in user.get("perfs", {}).items()
-            if s in (*SPEEDS, "classical") and p["games"] >= (20 if s == "classical" else 30) and p["rd"] < 90}
+    enough = dict.fromkeys(SPEEDS, 30) | {"classical": 20, "puzzle": PUZZLES}
+    return {s: p["rating"] for s, p in user.get("perfs", {}).items() if s in enough and p["games"] >= enough[s] and p["rd"] < 90}
 
 
 def chesscom_ratings(stats: dict, now: float) -> dict[str, int]:
@@ -560,7 +561,9 @@ def people(out: str, month: str, minutes: float, kept: Kept) -> None:
     for i in range(0, len(names), 300):
         progress(f"{i:,} of {len(names):,} names looked up on Lichess")
         users += kept(f"lichess {i}", lambda: lichess_people(names[i:i + 300]))
-    result = {"lichess": [r for _, r, _ in users if len(r) > 1], "both": [],
+    result = {"puzzle": [{s: r[s] for s in ("blitz", "puzzle")} for _, r, _ in users if "blitz" in r and "puzzle" in r]}
+    users = [(u, games, link) for u, r, link in users if (games := {s: v for s, v in r.items() if s != "puzzle"})]
+    result |= {"lichess": [r for _, r, _ in users if len(r) > 1], "both": [],
               "classical": [{s: r[s] for s in ("rapid", "classical")} for _, r, _ in users if "rapid" in r and "classical" in r]}
     linked = [(link, r, "link") for _, r, link in users if link]
     same = [(u, r, "name") for u, r, link in users if not link and len(u) >= 9]
@@ -578,7 +581,7 @@ def people(out: str, month: str, minutes: float, kept: Kept) -> None:
     result["chesscom"] = chesscom_speeds([p["chesscom"] for p in result["both"]] + there)
     Path(out).write_text(json.dumps(result), encoding="utf-8")
     print(f"{len(result['lichess'])} with several speeds on Lichess, {len(result['both'])} on both sites, "
-          f"{len(result['classical'])} with classical, {len(result['daily'])} with daily, "
+          f"{len(result['classical'])} with classical, {len(result['daily'])} with daily, {len(result['puzzle'])} with puzzles, "
           f"{len(result['chesscom'])} with several speeds on Chess.com")
 
 
@@ -598,6 +601,13 @@ def same_rank(pairs, degree: int = 2):
     import numpy as np
     pairs, q = np.array(pairs, float), np.linspace(0.02, 0.98, 60)
     return np.polyfit(np.quantile(pairs[:, 0], q), np.quantile(pairs[:, 1], q), degree)
+
+
+def typical(pairs, degree: int = 2):
+    """A curve to the usual rating of the people who have each one, which isn't the same as matching ranks where the two
+    ratings have less to do with each other: who is among the worst at one is rarely so at the other."""
+    import numpy as np
+    return np.polyfit(*np.array(pairs, float).T, degree)
 
 
 def jumps(path: str) -> None:
@@ -660,12 +670,18 @@ def together(people_path: str, paths: list[str]) -> dict:
     # The others, by the people who also play rapid there
     rare = {(w, s): same_rank([(p["rapid"], p[s]) for p in found[s]]) for w, s in sorted(FROM_RAPID) if found.get(s)}
 
+    # Puzzles, by who also plays blitz there, and the way back apart
+    puzzles = [(p["blitz"], p["puzzle"]) for p in found.get("puzzle", [])]
+    to_puzzles, from_puzzles = (typical(puzzles), typical([p[::-1] for p in puzzles], 1)) if puzzles else (None, None)
+
     def person(maia: float) -> dict[tuple, float]:
         blitz = back(curves["lichess blitz"], maia)
         there = {("lichess", s): float(np.polyval(jump[s], blitz)) for s in SPEEDS}
         there |= {("chesscom", s): back(site[s], there["lichess", s]) for s in SPEEDS}
         there |= {("chesscom", s): (there["chesscom", s] + float(np.polyval(poly, there["chesscom", "blitz"]))) / 2
                   for s, poly in jump_there.items()}
+        if puzzles:
+            there |= {("lichess", "puzzle"): float(np.polyval(to_puzzles, blitz)), ("from-lichess", "puzzle"): back(from_puzzles, blitz)}
         return there | {(w, s): float(np.polyval(poly, there[w, "rapid"])) for (w, s), poly in rare.items()}
 
     def clock(maia: float, c: str) -> dict[str, float]:
@@ -682,7 +698,8 @@ def together(people_path: str, paths: list[str]) -> dict:
 def table(people_path: str, paths: list[str]) -> str:
     all_of_it = together(people_path, paths)
     person, clock = all_of_it["person"], all_of_it["clock"]
-    cells = [c for w in ("lichess", "chesscom") for c in ((w, s) for s in (*SPEEDS, "classical", "daily")) if c in person(1500)]
+    cells = [c for w in ("lichess", "chesscom", "from-lichess") for c in ((w, s) for s in (*SPEEDS, "classical", "daily", "puzzle"))
+             if c in person(1500)]
     lines = [",".join(["maia", *(f"{w}-{s}" for w, s in cells)])]
     for maia in range(800, 2401, 100):
         ratings = person(maia)

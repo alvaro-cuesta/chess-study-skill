@@ -48,8 +48,12 @@ A decision can change when its reason has. Before you go against one, tell the u
 - **`puzzles.py` gets Lichess puzzles by rating, theme or opening** (the user asked for it, 2027-01-01). Their example, "find me a puzzle that most 1500 players in Lichess can solve", isn't about coaching, and needed something that the skill didn't have.
 - **It asks two places, because each lacks something.** By rating, Lichess's dataset on Hugging Face, whose search server takes exact ratings but not themes. By theme or opening, Lichess's API first, and then the dataset for what is missing. If the dataset doesn't answer, the API does alone.
   *Why:* the API only takes five difficulties, without an account always the same: one call had a single puzzle between 1550 and 1650, and nearly none came under 650 or over 2200. It also repeats the same 50 for a while. Turned down: the first megabytes of the public file, which are a random sample (78,606 puzzles in 4 MB), because reading `.zst` needs Python 3.14 or another program; and shipping a sample with the skill (10,000 in 0.6 MB), which needs no network but adds a file to keep up to date, for a tool that nearly always has one. It would be the way if the dataset's server turns out to fail often.
-- **Its help says how puzzle ratings compare with game ratings,** and there is no option to convert them.
-  *Why:* without that, "a 1500 player" gets puzzles of 1500, which are easy for them: the typical one has about 1800 in puzzles. It comes from 381 people in 900 random games with 50 puzzles or more (`.cache/puzzles/2027-01-01/`), 24 to 60 in each step of 200 points, and only from Lichess. People who hardly do puzzles aren't in it.
+- **Its help says that puzzle ratings are higher than game ratings, and `convert_rating.py` goes from one to the other** (2027-01-01).
+  *Why:* without that, "a 1500 player" gets puzzles of 1500, which are easy for them: the typical one has about 1770 in puzzles. At first the help had five approximate figures, from 381 people. Now they are in the table of ratings, with the rest and with their margin, from 5,252 people.
+- **Two columns for puzzles, one for each way, and without matching ranks,** unlike the rest of the table. `METHOD.md`, "Puzzles", has the figures.
+  *Why:* puzzle ratings have less to do with game ratings, so matching ranks gave low-rated people puzzles that were too easy, and one column read backwards was wrong by hundreds of points at both ends. Turned down: a column for Chess.com's puzzles. Its official API can't tell who does puzzles, and its `robots.txt` asks programs to stay out of the address that can.
+- **Maia's number from a puzzle rating comes only if asked for** (`--to maia`), and the tool asks for a game rating instead.
+  *Why:* a puzzle rating says little about how somebody plays. Refusing would leave without an answer whoever only does puzzles.
 
 ## The user's files
 

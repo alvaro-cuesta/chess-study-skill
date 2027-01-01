@@ -1,12 +1,12 @@
 # How the table of ratings was made
 
-Measured on 2026-12-30. On 2027-01-01, Chess.com's bullet and rapid were corrected from the same measurements, and then every time control from 1+0 to 15+10 was measured again with many more games. You don't need this file to convert a rating: `convert_rating.py` does it, and its `--help` says how far to trust it. This is for whoever wants to check the table, correct it or make it again.
+Measured on 2026-12-30. On 2027-01-01, Chess.com's bullet and rapid were corrected from the same measurements, and then every time control from 1+0 to 15+10 was measured again with many more games, and Lichess's puzzles were added. You don't need this file to convert a rating: `convert_rating.py` does it, and its `--help` says how far to trust it. This is for whoever wants to check the table, correct it or make it again.
 
 The tool reads its numbers from three files here, so correct them there:
 
-- `ratings.csv`: the table. Each row is one person: the Maia-3 rating that stands for their skill, and the rating they would usually have in each place. Empty means under 400, where nobody was measured.
+- `ratings.csv`: the table. Each row is one person: the Maia-3 rating that stands for their skill, and the rating they would usually have in each place. Empty means under 400, where nobody was measured. The last column, `from-lichess-puzzle`, is only for starting from a puzzle rating ("Puzzles").
 - `clocks.csv`: what each time control adds to the row's number on each site, at Maia 1000, 1400, 1800 and 2200, because the row is for blitz. The tool uses the site that the rating comes from, and takes from the other one what was only measured there. From 25+0 to 30+20 are classical on Lichess.
-- `margins.csv`: how many points half of the people are within, from one speed to another on each site, or from one site to the other (`other`) at the same speed.
+- `margins.csv`: how many points half of the people are within, from one speed to another on each site, or from one site to the other (`other`) at the same speed. Each row is for both ways, unless the way back has its own.
 
 `chessgoals.csv` isn't for the tool: it compares the table with another one ("What others have published").
 
@@ -138,6 +138,25 @@ Chess.com's games don't say how much they moved a rating, so there we can't tell
 
 **Lichess's correspondence has no column,** because only 70 people had both that rating and a settled one in blitz, and half of them were 146 points away or more from what the curve said.
 
+### Puzzles
+
+Measured on 1 January 2027, so that the coach can choose puzzles for somebody from their game rating. People have much more in puzzles than in games, above all at the bottom.
+
+**Lichess.** We asked for the ratings of 30,000 random names from its games of October 2026. 5,252 of them were active, with 30 games or more in blitz, 50 puzzles or more, and a deviation under 90 in both. Half of them made the curve and the other half tested it, 30 times:
+
+| From, to | Half are within | 80% are within | Half, matching ranks |
+|---|---|---|---|
+| Lichess blitz, puzzle | 139 | 263 | 146 |
+| Lichess puzzle, blitz | 157 | 302 | 164 |
+
+- **These columns don't match ranks.** They give the usual puzzle rating of the people with each blitz rating. Puzzles have less to do with blitz than the other speeds do (a correlation of 0.75), so matching ranks goes much too far at both ends: people with 800 to 1000 in blitz usually have 140 more in puzzles than it says, and those with 2200 to 2400, 130 less. With the usual rating, no group of 200 points from 800 up is off by more than about 25.
+- **So the way back needs its own column,** `from-lichess-puzzle`: the puzzle rating whose people usually have the blitz of that row. Reading the first one backwards, half of the people would be within 205 points, and those with 1200 to 1400 in puzzles would have 370 more in blitz than it says.
+- **Blitz is enough for the other speeds.** Through the table, half of the people are within 128 points from rapid to puzzles (123 with a curve of its own) and within 147 from bullet (150). `margins.csv` has those figures, and the ones of the way back (144 to rapid and 204 to bullet), because adding up the steps gives others. From rapid it leans at both ends: under 1000 people usually have about 90 less in puzzles than it says, and over 2000 about 80 more. That is less than the margin, so the tool doesn't mention it.
+- **From a low puzzle rating, it gives too much rapid and classical:** usually by 130 to 230 points under 1500. The tool says so.
+- **How many puzzles hardly matters:** asking for 20, 50, 100 or 300 changes the curve by 30 points at most. With 1500 in blitz, people usually have 1720 after 50 to 500 puzzles and 1790 after more than 2,000. Only 37 people had between 10 and 50 and a settled rating, so we can't say much about who hardly does any.
+
+**Chess.com has no column,** because its official API only gives the highest puzzle rating and its date, not the current one or how many puzzles they did. We asked for 100 people of every blitz rating. In the 55 whose highest was from the last 30 days, it had nothing to do with their blitz (a correlation of 0.01): 15 of the 23 with 1600 or more had a highest under 800, probably because they had hardly done any. The website uses an address that does give both, but its `robots.txt` asks programs to stay out of it, so we didn't use it.
+
 ### Is one number enough?
 
 We took 6,158 active Lichess players with at least two ratings in bullet, blitz and rapid (30 games or more in each, and a deviation under 90). Half of them gave the usual rating in one speed for each rating in another, matching ranks, and the other half tested it:
@@ -225,7 +244,8 @@ The tool says which way, and by how much, where this shows. **Guesses don't get 
    At first, rapid only had 10+0. Adding 10+5 and 15+10 brought the two signals closer at the bottom (from 360 points apart to 220, at 500), and the people on both sites closer to the table (half within 73 points instead of 85).
 4. **Chess.com bullet and rapid** are then moved halfway to the usual ratings of the people with that Chess.com blitz, matching ranks. Going all the way fits those people a bit better (half within 94 points from rapid to blitz instead of 102), but then the Maia rating found from the moves of each site differs more for the same person and clock: by 135 points on average in bullet, against 114 halfway and 93 before, and by 97, 82 and 69 in rapid. We tried again with the new 522 people (half of everybody made the curves and the other half tested them, 30 times), and halfway is still where most of the gain is: from blitz to bullet, half are within 121 points without them, 111 halfway and 107 all the way, and from rapid to blitz, 156, 123 and 106. All this was before the new games of every clock, which then moved Chess.com's blitz down by 10 to 30 points in most rows, its bullet by 20 at most up to the row of Maia 2000 and by up to 70 above, and its other columns by 10 or 20.
 5. **Lichess classical and Chess.com daily** are the usual ratings of the people with that rapid rating on the same site.
-6. **What the clock changes** (`clocks.csv`) is the Maia rating that fits a person's rating in each time control, less the number of their row, on each site, rounded to 50.
+6. **Lichess puzzles** are the usual puzzle rating of the people with that blitz rating, without matching ranks, and `from-lichess-puzzle` is the way back.
+7. **What the clock changes** (`clocks.csv`) is the Maia rating that fits a person's rating in each time control, less the number of their row, on each site, rounded to 50.
 
 The rows go by 100 because the curves are smooth and it saves working out what is in between, not because they are that exact.
 
@@ -234,7 +254,7 @@ The rows go by 100 because the curves are smooth and it saves working out what i
 - **Blitz is the reference** (the row's number is for blitz) because Maia learned only from blitz. That's also where its number and the Lichess rating are closest.
 - **Fitting the moves, not counting mistakes,** to choose Maia's number. Every move says something about who plays like whom, and mistakes are few. Counting them then serves as a separate check ("Does Maia err like them?").
 - **Only positions after move 10,** because before that many people play from memory. Maia's authors do the same in their tests.
-- **Matching ranks,** the best quarter with the best quarter, instead of the average rapid of the people with some blitz. Averages pull towards the middle, so going there and back wouldn't give the same rating, and one table has to be read both ways.
+- **Matching ranks,** the best quarter with the best quarter, instead of the average rapid of the people with some blitz. Averages pull towards the middle, so going there and back wouldn't give the same rating, and one table has to be read both ways. Puzzles are the exception ("Puzzles").
 - **Half and half for the two signals between the sites,** because each has a bias that we can't measure. The moves depend on Maia being right about both sites, and the people found on both are few and may not be typical. Nothing says which one to trust more.
 - **Groups 200 points wide are still our choice.** Narrower ones would need more requests to Chess.com for the same number of games in each, and the curve wouldn't use the extra detail.
 - **The clock apart, not in more columns,** because most of its changes are small or similar at every level. The large ones (1+0, and long games with an increment) fit in a few lines.
@@ -307,7 +327,7 @@ An earlier trial, with 1,629 positions of one player's opponents, says the same,
 
 ## Making it again
 
-`measure.py`, in this folder. `graphs.py` draws the graphs again, from the same files, and `compare.py --save` compares the new table with ChessGoals'. `measure.py --help` has the steps in order: positions from both sites, Maia's answers, the ratings of the same people, and `table`, which puts everything together and prints `ratings.csv` and `clocks.csv`. It was tidied from the scripts that made these measurements, but the classical and daily games and people of the table came from other scripts. Its own way of finding those games (`--by long`) made the check of 1 January 2027. `games --by clock`, `speeds` and `table` made the table as it is now, except two clock figures that were corrected by hand after that check (2+1 on Lichess and daily). The rest was only tried on small samples: nobody has run it from start to finish yet. Allow an hour or two, mostly waiting. Chess.com refuses to go on if asked too much (it did in the end this time), so leave it time in between: `games`, `people` and `speeds` save each answer, and the same command goes on from there. That also serves to add more games or people to the same files. Lichess publishes each month's games some days after it ends. The check with Stockfish isn't in the script: it was `eval_many.py --played` on the moves of both.
+`measure.py`, in this folder. `graphs.py` draws the graphs again, from the same files, and `compare.py --save` compares the new table with ChessGoals'. `measure.py --help` has the steps in order: positions from both sites, Maia's answers, the ratings of the same people, and `table`, which puts everything together and prints `ratings.csv` and `clocks.csv`. It was tidied from the scripts that made these measurements, but the classical and daily games and people of the table came from other scripts. Its own way of finding those games (`--by long`) made the check of 1 January 2027. `games --by clock`, `speeds` and `table` made the table as it is now, except two clock figures that were corrected by hand after that check (2+1 on Lichess and daily). The rest was only tried on small samples: nobody has run it from start to finish yet. Allow an hour or two, mostly waiting. Chess.com refuses to go on if asked too much (it did in the end this time), so leave it time in between: `games`, `people` and `speeds` save each answer, and the same command goes on from there. That also serves to add more games or people to the same files. `people` asks for puzzle ratings too, but the ones in the table came from another script, which asked for more names. Lichess publishes each month's games some days after it ends. The check with Stockfish isn't in the script: it was `eval_many.py --played` on the moves of both.
 
 It's worth doing if a site changes how it rates, if a new Maia comes out, or if the table stops matching the people it's used for.
 
@@ -319,6 +339,7 @@ It's worth doing if a site changes how it rates, if a new Maia comes out, or if 
 - People who play on both sites, or at several speeds, may not be like the rest.
 - Ratings that hadn't settled weren't left out of the games that made the table. It hardly matters on Lichess ("Classical and daily"), and can't be seen on Chess.com. `measure.py` leaves them out of Lichess's from now on.
 - It's weakest at both ends, above all under 700 on Chess.com and in bullet, where the two signals between the sites disagree. Daily varies the most from person to person.
+- Puzzle ratings are only Lichess's, and only of people who have done 50 or more.
 - To guess a rating that somebody doesn't have, it exaggerates at both ends ("How far off it can be").
 - Between speeds on Chess.com, rapid is further off than on Lichess. At both ends, ours and ChessGoals' differ by about 100, and we don't know which is closer, although both of our groups of people agree with each other.
 - Nothing was measured in FIDE or other federations, in variants, or below 400.

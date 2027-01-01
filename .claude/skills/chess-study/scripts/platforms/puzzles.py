@@ -4,11 +4,10 @@
 Read first:
 - The solution and the themes are for you: a theme such as mateIn2 gives the puzzle away. If the user is
   going to solve it, show only the rest until they have tried.
-- A puzzle's rating isn't on the scale of game ratings. People have more in puzzles: typically 1450 with
-  a blitz rating of 900 on Lichess, 1650 with 1300, 1800 with 1500, 1950 with 1700 and 2200 with 2100, and half of
-  them are within 130 points or so of that. fetch_user.py gives somebody's own.
+- A puzzle's rating isn't on the scale of game ratings: people have much more in puzzles. fetch_user.py gives
+  somebody's own puzzle rating, and convert_rating.py --to lichess-puzzle estimates it from a game rating.
 - By how ratings work, someone solves about half of the puzzles of their own puzzle rating, and three of four of those
-  rated 200 less. So most people of 1500 in blitz can solve one rated 1600.
+  rated 200 less. So for one that most people of some level can solve, take 200 less than what those tools say.
 
 No account or download is needed. If you will want several with a theme or an opening, ask for them
 together (-n): Lichess repeats the same ones for a while.
@@ -35,7 +34,6 @@ Notes:
   any mate.
 - It doesn't know which ones the user has solved already. They can solve them on the puzzle's page, where it
   counts for their puzzle rating if they are logged in, or here with you.
-- The ratings of people come from 381 people in random games, with 50 puzzles or more (2027-01-01).
 """
 
 from __future__ import annotations

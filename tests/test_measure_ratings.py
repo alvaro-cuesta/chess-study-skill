@@ -313,7 +313,7 @@ class GoesOn(TempDirTest):
                 return mock.MagicMock()
             ids = request.data.decode().split(",")
             sent.append(ids)
-            answer = io.BytesIO(json.dumps([{"id": i, "seenAt": measure.time.time() * 1000, "perfs": {"blitz": good, "rapid": good},
+            answer = io.BytesIO(json.dumps([{"id": i, "seenAt": measure.time.time() * 1000, "perfs": {"blitz": good, "rapid": good, "puzzle": good | {"rating": 1800}},
                                              "profile": {"links": "chess.com/member/first" if i == "someone" else ""}} for i in ids]).encode())
             return contextlib.nullcontext(answer)
         lost = measure.FetchError("connection lost while downloading x")
@@ -330,6 +330,8 @@ class GoesOn(TempDirTest):
         found = json.loads(self.out.read_text(encoding="utf-8"))
         self.assertEqual(found["both"], [{"lichess": {"blitz": 1500, "rapid": 1500}, "chesscom": {"blitz": 900, "rapid": 900, "daily": 900}, "how": "link"}])
         self.assertEqual(found["daily"], [{"rapid": 900, "daily": 900}] * 3)
+        self.assertEqual(found["puzzle"], [{"blitz": 1500, "puzzle": 1800}] * len(found["lichess"]))
+        self.assertEqual(found["lichess"][0], {"blitz": 1500, "rapid": 1500})
         self.assertNotIn("first", json.dumps(found))
 
     def site(self, asked, fails=()):
@@ -414,6 +416,11 @@ class Ratings(unittest.TestCase):
                  "chess_rapid": {"last": {"rating": 900, "date": 1000, "rd": 40}, "record": {"win": 1, "loss": 0, "draw": 0}}}
         self.assertEqual(measure.chesscom_ratings(stats, 1000), {"blitz": 900})
 
+    def test_a_puzzle_rating_needs_some_puzzles(self):
+        for games, got in (50, {"puzzle": 1800}), (49, {}):
+            user = {"seenAt": 1000e3, "perfs": {"puzzle": {"rating": 1800, "games": games, "rd": 45}}}
+            self.assertEqual(measure.lichess_ratings(user, 1000), got)
+
     def test_finds_the_link_to_the_other_site(self):
         for links, name in (("https://www.chess.com/member/Some_One", "some_one"), ("chess.com/es/players/x-y-z", "x-y-z"),
                             ("https://example.com", None), (None, None)):
@@ -442,6 +449,13 @@ class Fit(unittest.TestCase):
         poly = measure.same_rank(np.stack([a, 0.9 * a + 300 + rng.normal(0, 20, 2000)], 1))
         self.assertAlmostEqual(np.polyval(poly, 1500), 1650, delta=20)
 
+    def test_the_typical_rating_does_not_match_ranks(self):
+        rng = np.random.default_rng(1)
+        a = rng.normal(1500, 300, 5000)
+        b = a + 300 + rng.normal(0, 300, 5000)
+        self.assertAlmostEqual(np.polyval(measure.typical(np.stack([a, b], 1)), 900), 1200, delta=40)
+        self.assertLess(np.polyval(measure.same_rank(np.stack([a, b], 1)), 900), 1050)
+
     def world(self, there=0):
         """Chess.com's ratings are 300 lower, rapid is 100 above blitz, and each clock is worth the same. The
         people who play several speeds on Chess.com have `there` more in bullet than that."""
@@ -460,6 +474,9 @@ class Fit(unittest.TestCase):
         both = [{"lichess": p, "chesscom": {s: r - 300 for s, r in p.items()}} for p in lichess[:200]]
         # Classical is 50 above rapid and daily 50 below, and both are worth 150 more than a blitz game
         rare = {s: [{"rapid": b, s: b + more} for b in blitz] for s, more in (("classical", 50), ("daily", -50))}
+        # Puzzle ratings are 300 above blitz, give or take as much as people differ: so who has 900 more in
+        # puzzles than most people has only 450 more in blitz
+        rare["puzzle"] = [{"blitz": b, "puzzle": b + 300 + off} for b, off in zip(blitz, rng.normal(0, 300, 1500))]
         rare["chesscom"] = [{"blitz": b - 300, "bullet": b - 300 + there, "rapid": b - 200} for b in blitz]
         for kind, more in (("lichess classical+0", 50), ("lichess classical+10", 50), ("chesscom daily", 450)):
             found[kind] = asked("", "", more)
@@ -475,8 +492,9 @@ class Fit(unittest.TestCase):
             text = measure.table("people.json", [])
         row = next(line for line in text.splitlines() if line.startswith("1600,"))
         cells = [int(c) for c in row.split(",")]
-        for got, right in zip(cells, [1600, 1550, 1550, 1650, 1700, 1250, 1250, 1350, 1300]):
-            self.assertAlmostEqual(got, right, delta=20)
+        for got, right in zip(cells, [1600, 1550, 1550, 1650, 1700, 1850, 1250, 1250, 1350, 1300, 1900], strict=True):
+            self.assertAlmostEqual(got, right, delta=45 if right in (1850, 1900) else 20)
+        self.assertEqual(text.splitlines()[0].split(",")[5::5], ["lichess-puzzle", "from-lichess-puzzle"])
         clocks = {tuple(line.split(",")[:2]): line.split(",")[2:] for line in text.partition("\n\n")[2].splitlines()}
         self.assertEqual(clocks.pop(("clock", "site")), ["1000", "1400", "1800", "2200"])
         for site in "lichess", "chesscom":
@@ -495,6 +513,14 @@ class Fit(unittest.TestCase):
         self.assertAlmostEqual(change.pop(("chesscom", "bullet")), -50, delta=5)
         for k, v in change.items():
             self.assertAlmostEqual(v, 0, delta=1, msg=k)
+
+    def test_people_saved_without_puzzles_give_a_table_without_them(self):
+        found, people = self.world()
+        saved = json.loads(people.read_text())
+        del saved["puzzle"]
+        with mock.patch.object(measure, "answers", return_value=found), \
+                mock.patch.object(measure, "Path", return_value=mock.Mock(read_text=lambda **_: json.dumps(saved))):
+            self.assertNotIn("puzzle", measure.table("people.json", []))
 
     def test_draws_the_graphs(self):
         with mock.patch.object(sys, "path", sys.path[:]), mock.patch.dict(sys.modules, measure=measure):

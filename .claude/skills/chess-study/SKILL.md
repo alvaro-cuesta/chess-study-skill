@@ -101,10 +101,10 @@ Correct a note when the discussion changes it. Leave out the answer to an exerci
 Getting games and players:
 - **`platforms/fetch_game.py`**: a Lichess or Chess.com game, study or broadcast as PGN, from a link or id. When the user gives a game to study, fetch it first and work from the PGN rather than from memory.
 - **`platforms/fetch_user.py`**: a player's ratings, game counts and account details.
-- **`platforms/convert_rating.py`**: one rating from another: between Lichess and Chess.com, between speeds, and the `--elo` to give `maia3` so that it plays like a given person, which isn't their rating. Use it instead of a rule of thumb.
+- **`platforms/convert_rating.py`**: one rating from another: between Lichess and Chess.com, between speeds, to Lichess puzzles, and the `--elo` to give `maia3` so that it plays like a given person, which isn't their rating. Use it instead of a rule of thumb.
 - **`platforms/player_games.py`**: a player's whole history: download it, statistics, list games by filter, copy one into `data/games/`. For a question about how someone plays that `stats` doesn't answer, `moves` gives every move as data (time spent, winning chances before and after...) to a short script of yours.
 - **`platforms/lichess_analysis.py`**: Lichess's own analysis of a Lichess game, without a download. Only the user can request it, with one click on the game page.
-- **`platforms/puzzles.py`**: Lichess puzzles by rating, theme or opening, or one from its link, with the solution. Don't show it, or the themes, to whoever is going to solve it. A puzzle's rating isn't on the scale of game ratings: its help says how they compare.
+- **`platforms/puzzles.py`**: Lichess puzzles by rating, theme or opening, or one from its link, with the solution. Don't show it, or the themes, to whoever is going to solve it. A puzzle's rating isn't on the scale of game ratings: `convert_rating.py` goes from one to the other.
 - **`platforms/game_databases.py`**: collections of other people's games, of every level and variant, to search with `toolkit.py`. For what the explorer can't answer, because it only knows exact positions: model games for a structure or a plan, what really happens at a rating (does this advice hold there?), positions for exercises. **Ask the user before a download, with its size**, except for `classics`, which are small.
 
 Engine:
