@@ -50,13 +50,13 @@ TABLES = Path(SCRIPTS).parent / "data" / "ratings"
 MAIA = "maia"
 MAIA_RANGE = 600, 2600
 PUZZLE = "lichess-puzzle"
-LOWEST = 400  # nobody below it was measured
+LOWEST = 200  # few people below it were found
+LOWEST_GAMES = 400  # no games below it were measured, so Maia's number is a guess there
 ENDS = 1000, 2200  # the rows from which guesses at another speed go too far
 LOW_RAPID = 1350   # the row of 800 in Chess.com blitz: below it, the rapid there comes out too high
 LOW_PUZZLE = 1400  # the row of 1500 in Lichess puzzles: below it, the rapid and classical there come out too high
-LOW_BULLET = 1620  # the row of 1100 in Chess.com bullet: below it, Lichess's bullet comes out too low
+LOW_THERE = {"chesscom-bullet": 1600, "chesscom-rapid": 1300}  # the rows of 1000: below them, each one misses the other
 FASTEST_FIRST = "bullet", "blitz", "rapid", "classical", "daily"
-BETWEEN_BULLETS = "chesscom-bullet", "lichess-bullet"
 CLOCK = re.compile(r"(\d+)\+(\d+)")
 SITES = {"lichess": "Lichess", "chesscom": "Chess.com"}
 
@@ -115,10 +115,10 @@ def usually(start: str, name: str, row: float) -> str | None:
     faster = FASTEST_FIRST.index(after) < FASTEST_FIRST.index(before)
     if (start, name) == ("chesscom-blitz", "chesscom-rapid") and row < LOW_RAPID:
         return "less"
-    if (start, name) == BETWEEN_BULLETS and row < LOW_BULLET:
-        return "more"
+    if {start, name} == set(LOW_THERE) and row < LOW_THERE[start]:
+        return "more" if faster else "less"
     if row < ENDS[0]:
-        # Chess.com's blitz and bullet are under 400 here, and its rapid doesn't come out too low
+        # Chess.com's rapid doesn't come out too low here
         return "more" if faster or (site == "lichess" and before == "bullet" and after in ("blitz", "rapid")) else None
     # Too few people were found this high on Chess.com
     return "less" if row >= ENDS[1] and faster and site == "lichess" else None
@@ -164,7 +164,7 @@ def convert(rating: int, start: str, to: list[str], clock: str | None) -> dict:
     adds = adds.get(start.split("-")[0], {})
     row = between(points, rating)
     answer = {"rating": rating, "from": start, "to": {},
-              "measured": points[0][0] <= rating <= points[-1][0]}
+              "measured": points[0][0] <= rating <= points[-1][0] and (rating >= LOWEST_GAMES or MAIA not in to)}
     for name in to:
         if name == MAIA:
             by_clock = {c: round(min(max(row + between(p, min(max(row, p[0][0]), p[-1][0])), MAIA_RANGE[0]), MAIA_RANGE[1]) / 10) * 10
@@ -216,15 +216,13 @@ def show(answer: dict) -> None:
         print("The puzzle rating is for people who have done 50 puzzles or more. Who hardly does any may be further off.")
     if any(n not in (MAIA, PUZZLE, start) for n in answer["to"]):
         print("Some people are simply better at one speed or on one site.")
-        sides = {got.get("usually") for name, got in answer["to"].items() if (start, name) != BETWEEN_BULLETS}
-        if "usually" in answer["to"].get(BETWEEN_BULLETS[1], {}) and start == BETWEEN_BULLETS[0]:
-            print("People this low in Chess.com bullet usually have more Lichess bullet than that. We found too few to say how much.")
+        sides = {got.get("usually") for name, got in answer["to"].items()}
         if "more" in sides:
             print("Where it says \"usually more\", people this low usually have 70 to 130 points more than that, or 100 to 200 from rapid to bullet.")
         if "less" in sides and start == PUZZLE:
             print("Where it says \"usually less\", people this low in puzzles usually have 130 to 230 points less than that.")
         elif "less" in sides and answer["rating"] < 1000:
-            print("Where it says \"usually less\", people this low usually have about 50 points less than that.")
+            print(f"Where it says \"usually less\", people this low usually have about {120 if start == 'chesscom-bullet' else 50} points less than that.")
         elif "less" in sides:
             print("Where it says \"usually less\", people this high usually have 50 to 100 points less than that, or about 200 from rapid to bullet.")
     print("An estimate of our own from January 2027, not an official conversion.")

@@ -21,7 +21,7 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
 
 `convert_rating.py` and its tables in `data/ratings/`, since 2026-12-30: which rating to give Maia-3 to play like somebody, and how Lichess's and Chess.com's ratings compare. What was measured, why it was done like that and its limits are in `METHOD.md`, there. The measurements are in `.cache/ratings/`, to try other ideas without asking the sites or Maia again. What is left:
 
-- Make it better where it's weakest, below about 700 on Chess.com: more people who play on both sites (189 so far, 68 of them in bullet). There are enough games now, but in bullet under 1100 on Chess.com the table gives too little Lichess rating, and only more people could say by how much. They are so hard to find that it's hardly worth it (`METHOD.md`, "Known limits")
+- Make it better where it's weakest, below about 700 on Chess.com in blitz and rapid: more people who play on both sites. Bullet was done on 2027-01-01, and the same search works for them (`METHOD.md`, "Known limits")
 
 ## Multi-environment support
 

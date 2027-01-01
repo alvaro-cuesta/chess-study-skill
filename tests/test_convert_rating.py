@@ -41,6 +41,7 @@ class ConvertRating(unittest.TestCase):
         for a, b in ("blitz", "rapid"), ("rapid", "blitz"):
             self.assertEqual(within[a, b, "lichess"], 80)
         self.assertEqual(within["blitz", "blitz", "other"], 100)
+        self.assertLess(within["bullet", "bullet", "other"], 100)
 
     def test_a_row_gives_its_own_numbers_both_ways(self):
         ladder, adds, _ = convert_rating.tables()
@@ -85,7 +86,7 @@ class ConvertRating(unittest.TestCase):
             return data(rating, "--from", start, "--to", to)["to"][to].get("usually")
         self.assertEqual(usually("800", "lichess-blitz", "lichess-bullet"), "more")
         self.assertEqual(usually("500", "chesscom-rapid", "lichess-blitz"), "more")
-        self.assertEqual(usually("550", "chesscom-rapid", "chesscom-bullet"), None)  # under 400: no number to correct
+        self.assertEqual(usually("550", "chesscom-rapid", "chesscom-bullet"), "more")
         self.assertEqual(usually("700", "lichess-bullet", "lichess-rapid"), "more")
         self.assertEqual(usually("2400", "lichess-rapid", "lichess-bullet"), "less")
         for rating, start, to in (("1500", "lichess-blitz", "lichess-bullet"), ("800", "lichess-blitz", "chesscom-blitz"),
@@ -109,17 +110,22 @@ class ConvertRating(unittest.TestCase):
         self.assertNotIn("usually", run("600", *ask, "lichess-rapid")[1])
         self.assertIn("this high", run("2400", "--from", "lichess-rapid", "--to", "lichess-bullet")[1])
 
-    def test_lichess_bullet_from_a_low_bullet_on_chesscom_is_too_low(self):
-        ask = "--from", "chesscom-bullet", "--to"
-        for rating in "300", "450", "800", "1080":
-            self.assertEqual(data(rating, *ask, "lichess-bullet")["to"]["lichess-bullet"].get("usually"), "more", rating)
-        out = run("800", *ask, "lichess-bullet")[1]
+    def test_between_bullet_and_rapid_on_chesscom_it_misses_at_the_bottom(self):
+        out = run("950", "--from", "chesscom-bullet", "--to", "chesscom-rapid")[1]
+        self.assertIn("(usually less)", out)
+        self.assertIn("about 120 points less", out)
+        out = run("800", "--from", "chesscom-rapid", "--to", "chesscom-bullet")[1]
         self.assertIn("(usually more)", out)
-        self.assertIn("too few to say how much", out)
-        self.assertNotIn("70 to 130", out)  # that is for other guesses
-        self.assertIn("70 to 130", run("300", *ask, "lichess-blitz")[1])
-        for rating, start, to in ("1200", "chesscom-bullet", "lichess-bullet"), ("800", "chesscom-bullet", "lichess-blitz"), ("800", "chesscom-blitz", "lichess-bullet"):
+        self.assertIn("100 to 200 from rapid to bullet", out)
+        for rating, start, to in (("1200", "chesscom-bullet", "chesscom-rapid"), ("1200", "chesscom-rapid", "chesscom-bullet"), ("700", "chesscom-bullet", "lichess-bullet"),
+                                  ("700", "chesscom-bullet", "chesscom-blitz"), ("700", "chesscom-bullet", "lichess-rapid")):
             self.assertNotIn("usually", run(rating, "--from", start, "--to", to)[1], (rating, start, to))
+
+    def test_under_400_there_are_people_but_no_games(self):
+        ask = "300", "--from", "chesscom-blitz", "--to"
+        self.assertTrue(data(*ask, "chesscom-rapid")["measured"])
+        self.assertFalse(data(*ask, "maia", "--clock", "3+2")["measured"])
+        self.assertTrue(data("450", *ask[1:], "maia", "--clock", "3+2")["measured"])
 
     def test_to_puzzles(self):
         for rating, start in ("1500", "lichess-blitz"), ("1100", "chesscom-blitz"):
@@ -176,7 +182,7 @@ class ConvertRating(unittest.TestCase):
         self.assertEqual(low["to"]["maia"]["elo"], 600)
         self.assertLessEqual(high["to"]["maia"]["elo"], 2600)
         self.assertIn("rough guess", run("150", "--from", "lichess-blitz")[1])
-        self.assertIn("Chess.com bullet: under 400", run("800", "--from", "lichess-blitz", "--to", "chesscom-bullet")[1])
+        self.assertIn("Chess.com bullet: under 200", run("700", "--from", "lichess-blitz", "--to", "chesscom-bullet")[1])
 
     def test_says_how_to_use_the_number(self):
         ask = "--from", "lichess-blitz", "--to", "maia", "--clock"

@@ -75,6 +75,10 @@ MIN_PLIES = 30
 ELOS = list(range(600, 2601, 200))
 SAME_PEOPLE = "blitz", "rapid"  # what nearly everybody plays on Chess.com
 EVERY = 5000            # games of Lichess's file between one note of how far it got and the next
+# How much each signal counts. METHOD.md, "How the signals become the table", says why
+BY_PEOPLE = {"bullet": 1, "blitz": 0.5, "rapid": 0.5}  # between the sites: the people on both, and the rest the moves
+BY_BLITZ = {"bullet": 0.75, "rapid": 0.5}  # on Chess.com: who plays them and blitz there, and the rest the step above
+LEAST = 200             # the lowest rating in the table: there are people down to it, but no games under 400
 PUZZLES = 50            # rated ones that somebody must have done for their puzzle rating to count
 SETTLED = 12            # a game that moves a rating by more points than this says that it hadn't settled
 UNLIKELY = 1e-4         # the chance given to a move that Maia didn't expect at all
@@ -656,16 +660,16 @@ def together(people_path: str, paths: list[str]) -> dict:
 
     jump = {s: [1, 0] if s == "blitz" else same_rank([(p["blitz"], p[s]) for p in found["lichess"] if "blitz" in p and s in p])
             for s in SPEEDS}
-    site, signals = {}, {}  # from Chess.com to Lichess: half by the moves with the same clock, half by the same people
+    site, signals = {}, {}  # from Chess.com to Lichess: by the moves with the same clock, and by the same people
     for s in SPEEDS:
         by_moves = np.mean([[back(curves[f"lichess {c}"], np.polyval(curves[f"chesscom {c}"], r)) for r in ladder]
                             for c, of in SPEED_OF.items() if of == s and f"chesscom {c}" in curves], 0)
         pairs = [(p["chesscom"][s], p["lichess"][s]) for p in found["both"] if s in p["chesscom"] and s in p["lichess"]]
         by_people = np.polyval(same_rank(pairs, 1), ladder)
-        site[s], signals[s] = np.polyfit(ladder, (by_moves + by_people) / 2, 2), (by_moves, by_people)
+        site[s], signals[s] = np.polyfit(ladder, by_moves + BY_PEOPLE[s] * (by_people - by_moves), 2), (by_moves, by_people)
 
     # Bullet and rapid on Chess.com also come from its blitz, by the people who play both there
-    jump_there = {s: same_rank([(p["blitz"], p[s]) for p in found["chesscom"] if "blitz" in p and s in p]) for s in SPEEDS if s != "blitz"}
+    jump_there = {s: same_rank([(p["blitz"], p[s]) for p in found["chesscom"] if "blitz" in p and s in p]) for s in BY_BLITZ}
 
     # The others, by the people who also play rapid there
     rare = {(w, s): same_rank([(p["rapid"], p[s]) for p in found[s]]) for w, s in sorted(FROM_RAPID) if found.get(s)}
@@ -678,7 +682,7 @@ def together(people_path: str, paths: list[str]) -> dict:
         blitz = back(curves["lichess blitz"], maia)
         there = {("lichess", s): float(np.polyval(jump[s], blitz)) for s in SPEEDS}
         there |= {("chesscom", s): back(site[s], there["lichess", s]) for s in SPEEDS}
-        there |= {("chesscom", s): (there["chesscom", s] + float(np.polyval(poly, there["chesscom", "blitz"]))) / 2
+        there |= {("chesscom", s): (1 - BY_BLITZ[s]) * there["chesscom", s] + BY_BLITZ[s] * float(np.polyval(poly, there["chesscom", "blitz"]))
                   for s, poly in jump_there.items()}
         if puzzles:
             there |= {("lichess", "puzzle"): float(np.polyval(to_puzzles, blitz)), ("from-lichess", "puzzle"): back(from_puzzles, blitz)}
@@ -703,8 +707,7 @@ def table(people_path: str, paths: list[str]) -> str:
     lines = [",".join(["maia", *(f"{w}-{s}" for w, s in cells)])]
     for maia in range(800, 2401, 100):
         ratings = person(maia)
-        # Nobody below 400 was looked at
-        lines.append(",".join([str(maia), *(str(round(ratings[c] / 10) * 10) if ratings[c] >= 400 else "" for c in cells)]))
+        lines.append(",".join([str(maia), *(str(round(ratings[c] / 10) * 10) if ratings[c] >= LEAST else "" for c in cells)]))
     at = range(1000, 2201, 400)
     lines += ["", ",".join(["clock", "site", *map(str, at)])]
     for c in SPEED_OF | LONG:

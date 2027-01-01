@@ -5,7 +5,7 @@ bullet,rapid,lichess,140
 rapid,classical,lichess,60
 blitz,rapid,chesscom,120
 bullet,blitz,chesscom,115
-bullet,rapid,chesscom,170
+bullet,rapid,chesscom,175
 bullet,puzzle,lichess,145
 blitz,puzzle,lichess,140
 rapid,puzzle,lichess,130
@@ -15,4 +15,4 @@ puzzle,rapid,lichess,145
 rapid,daily,chesscom,120
 blitz,blitz,other,100
 rapid,rapid,other,90
-bullet,bullet,other,100
+bullet,bullet,other,80

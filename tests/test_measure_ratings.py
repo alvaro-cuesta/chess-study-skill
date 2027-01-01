@@ -456,9 +456,10 @@ class Fit(unittest.TestCase):
         self.assertAlmostEqual(np.polyval(measure.typical(np.stack([a, b], 1)), 900), 1200, delta=40)
         self.assertLess(np.polyval(measure.same_rank(np.stack([a, b], 1)), 900), 1050)
 
-    def world(self, there=0):
+    def world(self, there=0, both_more=0):
         """Chess.com's ratings are 300 lower, rapid is 100 above blitz, and each clock is worth the same. The
-        people who play several speeds on Chess.com have `there` more in bullet than that."""
+        people who play several speeds on Chess.com have `there` more in bullet than that, and the ones on both
+        sites have `both_more` more at every speed of Chess.com."""
         rng = np.random.default_rng(2)
 
         def asked(site, kind, more):
@@ -471,7 +472,7 @@ class Fit(unittest.TestCase):
             found[f"lichess {clock}"], found[f"chesscom {clock}"] = asked("", "", 50 - up), asked("", "", 350 - up)
         blitz = rng.normal(1500, 300, 1500)
         lichess = [{"blitz": b, "bullet": b, "rapid": b + 100} for b in blitz]
-        both = [{"lichess": p, "chesscom": {s: r - 300 for s, r in p.items()}} for p in lichess[:200]]
+        both = [{"lichess": p, "chesscom": {s: r - 300 + both_more for s, r in p.items()}} for p in lichess[:200]]
         # Classical is 50 above rapid and daily 50 below, and both are worth 150 more than a blitz game
         rare = {s: [{"rapid": b, s: b + more} for b in blitz] for s, more in (("classical", 50), ("daily", -50))}
         # Puzzle ratings are 300 above blitz, give or take as much as people differ: so who has 900 more in
@@ -503,16 +504,25 @@ class Fit(unittest.TestCase):
             self.assertEqual(clocks[kind], ["150"] * 4)
         self.assertNotIn(("daily", "lichess"), clocks)
 
-    def test_the_speeds_of_chesscom_are_half_by_who_plays_several_there(self):
+    def test_bullet_on_chesscom_is_mostly_by_who_plays_several_speeds_there(self):
         rows = []
         for there in 0, -100:
             found, people = self.world(there)
             with mock.patch.object(measure, "answers", return_value=found), mock.patch.object(measure, "Path", return_value=people):
                 rows.append(measure.together("people.json", [])["person"](1600))
         change = {k: rows[1][k] - rows[0][k] for k in rows[0]}
-        self.assertAlmostEqual(change.pop(("chesscom", "bullet")), -50, delta=5)
+        self.assertAlmostEqual(change.pop(("chesscom", "bullet")), -75, delta=5)
         for k, v in change.items():
             self.assertAlmostEqual(v, 0, delta=1, msg=k)
+
+    def test_between_the_sites_bullet_goes_only_by_the_people(self):
+        sites = []
+        for more in 0, 100:
+            found, people = self.world(both_more=more)
+            with mock.patch.object(measure, "answers", return_value=found), mock.patch.object(measure, "Path", return_value=people):
+                sites.append(measure.together("people.json", [])["site"])
+        for speed, change in ("bullet", -100), ("blitz", -50), ("rapid", -50):
+            self.assertAlmostEqual(np.polyval(sites[1][speed], 1300) - np.polyval(sites[0][speed], 1300), change, delta=10, msg=speed)
 
     def test_people_saved_without_puzzles_give_a_table_without_them(self):
         found, people = self.world()
