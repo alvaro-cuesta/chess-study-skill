@@ -50,7 +50,9 @@ MAIA_RANGE = 600, 2600
 LOWEST = 400  # nobody below it was measured
 ENDS = 1000, 2200  # the rows from which guesses at another speed go too far
 LOW_RAPID = 1340   # the row of 800 in Chess.com blitz: below it, the rapid there comes out too high
+LOW_BULLET = 1610  # the row of 1100 in Chess.com bullet: below it, Lichess's bullet comes out too low
 FASTEST_FIRST = "bullet", "blitz", "rapid", "classical", "daily"
+BETWEEN_BULLETS = "chesscom-bullet", "lichess-bullet"
 CLOCK = re.compile(r"(\d+)\+(\d+)")
 SITES = {"lichess": "Lichess", "chesscom": "Chess.com"}
 
@@ -101,6 +103,8 @@ def usually(start: str, name: str, row: float) -> str | None:
     faster = FASTEST_FIRST.index(after) < FASTEST_FIRST.index(before)
     if (start, name) == ("chesscom-blitz", "chesscom-rapid") and row < LOW_RAPID:
         return "less"
+    if (start, name) == BETWEEN_BULLETS and row < LOW_BULLET:
+        return "more"
     if row < ENDS[0]:
         # Chess.com's blitz and bullet are under 400 here, and its rapid doesn't come out too low
         return "more" if faster or (site == "lichess" and before == "bullet" and after in ("blitz", "rapid")) else None
@@ -194,7 +198,9 @@ def show(answer: dict) -> None:
             print("From 2000 up, Maia's larger networks (23m and 79m) may need about 50 more.")
     if any(n not in (MAIA, start) for n in answer["to"]):
         print("Some people are simply better at one speed or on one site.")
-        sides = {got.get("usually") for got in answer["to"].values()}
+        sides = {got.get("usually") for name, got in answer["to"].items() if (start, name) != BETWEEN_BULLETS}
+        if "usually" in answer["to"].get(BETWEEN_BULLETS[1], {}) and start == BETWEEN_BULLETS[0]:
+            print("People this low in Chess.com bullet usually have more Lichess bullet than that. We found too few to say how much.")
         if "more" in sides:
             print("Where it says \"usually more\", people this low usually have 70 to 130 points more than that, or 100 to 200 from rapid to bullet.")
         if "less" in sides and answer["rating"] < 1000:

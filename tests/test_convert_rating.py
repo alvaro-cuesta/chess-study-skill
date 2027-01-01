@@ -102,6 +102,18 @@ class ConvertRating(unittest.TestCase):
         self.assertNotIn("usually", run("600", *ask, "lichess-rapid")[1])
         self.assertIn("this high", run("2400", "--from", "lichess-rapid", "--to", "lichess-bullet")[1])
 
+    def test_lichess_bullet_from_a_low_bullet_on_chesscom_is_too_low(self):
+        ask = "--from", "chesscom-bullet", "--to"
+        for rating in "300", "450", "800", "1080":
+            self.assertEqual(data(rating, *ask, "lichess-bullet")["to"]["lichess-bullet"].get("usually"), "more", rating)
+        out = run("800", *ask, "lichess-bullet")[1]
+        self.assertIn("(usually more)", out)
+        self.assertIn("too few to say how much", out)
+        self.assertNotIn("70 to 130", out)  # that is for other guesses
+        self.assertIn("70 to 130", run("300", *ask, "lichess-blitz")[1])
+        for rating, start, to in ("1200", "chesscom-bullet", "lichess-bullet"), ("800", "chesscom-bullet", "lichess-blitz"), ("800", "chesscom-blitz", "lichess-bullet"):
+            self.assertNotIn("usually", run(rating, "--from", start, "--to", to)[1], (rating, start, to))
+
     def test_a_clock_that_was_not_measured(self):
         for clock, like in ("3+1", "2+1"), ("45+45", "30+20"), ("60+0", "30+0"):
             code, out, _ = run("1500", "--from", "lichess-blitz", "--to", "maia", "--clock", clock)

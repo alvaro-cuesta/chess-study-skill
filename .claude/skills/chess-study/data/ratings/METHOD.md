@@ -166,6 +166,19 @@ Half of the new people were found by their blitz and half by their rapid. Somebo
 - 137 people are active on both: 22 link to their Chess.com account from their Lichess profile, and the rest have the same long name on both, so a few may be two different people. From Chess.com to Lichess, half are within 82 points of the table in blitz (81 people), 67 in rapid (50) and 83 in bullet (45). The other way it's 124, 103 and 103, because Chess.com's ratings are more spread out. They were used to make it too, so the real figure is a bit worse.
 - For a given person and clock, the Maia rating found from Lichess's games and the one found from Chess.com's should be the same. From 1400 to 2200 they differ by less than 100 points in most clocks, and by up to 150 in 2+1 and 160 in 15+10. At 1000 it's up to 240. The correction with the people of Chess.com made these differences larger: they say that its bullet and its lowest rapid are worth more than the moves do.
 
+**Another 52 people, who surely are the same on both sites, agree with the table** in blitz and rapid. We found them later on 1 January 2027, and they didn't help to make it. They link to their Chess.com account from their Lichess profile, among 30,000 names of its open database taken at random, whatever their rating. From Chess.com to Lichess:
+
+| | People | Half are within | They usually have |
+|---|---|---|---|
+| blitz | 27 | 58 | -12 |
+| rapid | 26 | 68 | -20 |
+| bullet | 23 | 84 | +62 |
+
+- **In bullet, the table gives too little Lichess rating at the bottom.** With everybody, 14 of the 16 people from 400 to 1100 on Chess.com have more than it says: usually about 200 more the 7 linked ones, and about 70 more the 9 with the same name. The tool says which way, without a figure, and the table isn't corrected, because they are so few.
+- **Some of those with the same name are probably somebody else.** In blitz, their ratings on both sites go together much less (a correlation of 0.77) than those of the linked ones (0.98), and by themselves they give a higher Lichess rating at the bottom. But the table made without them is no better for linked people held back: in blitz half are within 62 points instead of 61, and in rapid 74 instead of 63. So they stay.
+- **Half for the people and half for the moves is still right,** also now that each site has its own clocks: no other weight that we tried in bullet and rapid was clearly better.
+- To find more people, look for links: they are certain. Names from Chess.com don't help, because only 23 of 1,500 were active on Lichess, nearly all of them strong.
+
 ### How far off it can be
 
 `margins.csv` has these tests in round numbers: between two speeds of a site, the middle of going one way and the other (on Chess.com, with both groups of people there, always on the half that was held back); between the sites, also the middle of both ways, or a bit more in rapid and bullet, because those people had helped to make the table. For several steps, such as Lichess blitz to Chess.com rapid, the tool adds them up as independent errors (the root of the sum of their squares), which wasn't tested. A few people are off by 300 points or more.
@@ -288,7 +301,7 @@ It's worth doing if a site changes how it rates, if a new Maia comes out, or if 
 
 - Bullet mixes 1+0 and 2+1, which are very different, and each site has its own mix. Somebody who only plays one of them may not fit.
 - 5+3 was only measured on Lichess, so for a Chess.com rating it's less sure. The same goes for the classical clocks, and for daily with a Lichess rating.
-- Few people were found on both sites, above all in bullet and at the bottom.
+- Few people were found on both sites, above all in bullet and at the bottom. Finding them is slow: 30,000 names of Lichess take 40 minutes at its limit, and gave 5 linked people under 1100 in Chess.com bullet.
 - People who play on both sites, or at several speeds, may not be like the rest.
 - Ratings of new accounts, which still move a lot, weren't left out of the games.
 - It's weakest at both ends, above all under 700 on Chess.com and in bullet, where the two signals between the sites disagree. Daily varies the most from person to person.
