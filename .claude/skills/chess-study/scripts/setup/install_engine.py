@@ -45,9 +45,9 @@ Builds and networks (--build, --net):
   one). On a GTX 1060, nvidia saw 11 times more than a 6-core CPU, or 5 times once both had
   their best threads (see benchmark_engine.py). It can also search at the same time as
   stockfish: they kept 84% and 89% of their speed, while lc0 on the CPU kept only 41%.
-- maia3 has the same two, nvidia also on Linux. The CPU is enough for asking about positions: an
-  answer takes 0.1 s with the 5m network and 0.8 s with 79m. The card is an option for thousands
-  of positions (eval_many.py, whose --help has the times). The sizes in --list are for a GTX 10 card on Windows, and not measured for others.
+- maia3 has the same two, nvidia also on Linux. The CPU is enough for asking about positions: on
+  one with 6 cores, an answer takes 0.1 s or less with any network, after about 3 s to start.
+  The card is an option for thousands of positions (eval_many.py, whose --help has the times). The sizes in --list are for a GTX 10 card on Windows, and not measured for others.
 - lc0's networks: small (the default), medium, large, and elite (taught by the games of strong
   Lichess players instead of its own). The larger ones judge better but see less in the same
   time: on a GTX 1060, medium and large found no better moves than small. Try them on a faster
