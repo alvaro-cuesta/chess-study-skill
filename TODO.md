@@ -23,7 +23,7 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
 
 - Make it better where it's weakest, below about 700 on Chess.com, in bullet and in daily: more games there, and more people who play on both sites (137 so far, 45 of them in bullet)
   - Why does 15+10 change Maia's number much less on Chess.com than on Lichess? More games would say if it's only chance
-- Is Chess.com's rapid column right at both ends? Since its correction (2027-01-01) it's closer to the people that we found, but a little further from ChessGoals. More people who play blitz and rapid there would say
+- Get more people who play blitz and rapid on Chess.com, above all under 700 and over 1700 in blitz. There, our people and ChessGoals' differ by about 100 points in rapid, and we can't tell which are closer
 - `measure.py games` and `people` start from zero if they stop halfway: they could go on from what they had already saved. The measurements of 2026-12-30 are in `.cache/ratings/`, to try other ideas without asking the sites or Maia again
 - Run `measure.py` from start to finish: its last step made the table, but the rest was only tried on small samples. Do it the next time that the table is measured, which it needs now and then because ratings drift. Leave time between requests to Chess.com
   - Try groups of players 100 points wide then, instead of 200. It should change little
