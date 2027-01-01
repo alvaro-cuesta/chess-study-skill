@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import itertools
 import json
 import sys
 import unittest
@@ -27,7 +28,7 @@ def data(*args: str) -> dict:
 
 class ConvertRating(unittest.TestCase):
     def test_reads_every_table(self):
-        ladder, plays, within = convert_rating.tables()
+        ladder, plays, within, maias = convert_rating.tables()
         self.assertEqual(set(ladder), {*convert_rating.ALL, "from-lichess-puzzle"} - {"maia"})
         for name, points in ladder.items():
             self.assertGreater(len(points), 10, name)
@@ -41,13 +42,15 @@ class ConvertRating(unittest.TestCase):
             self.assertTrue(all(fast < slow for (_, fast), (_, slow) in zip(clocks["1+0"][-10:], clocks["3+0"][-10:])))
         self.assertNotEqual(plays["lichess"]["1+0"], plays["chesscom"]["1+0"])
         self.assertEqual(plays["lichess"]["5+3"], plays["chesscom"]["5+3"])
-        for a, b in ("blitz", "rapid"), ("rapid", "blitz"):
-            self.assertEqual(within[a, b, "lichess"], 80)
-        self.assertEqual(within["blitz", "blitz", "other"], 100)
-        self.assertLess(within["bullet", "bullet", "other"], 100)
+        names = set(convert_rating.ALL) - {"maia"}
+        for margins in within, maias:
+            self.assertTrue(all({a, b} <= names and a != b and 50 <= n <= 450 for (a, b), n in margins.items()))
+        for site in plays:
+            for a, b in itertools.permutations(("bullet", "blitz", "rapid"), 2):
+                self.assertIn((f"{site}-{a}", f"{site}-{b}"), maias)
 
     def test_a_row_gives_its_own_numbers_both_ways(self):
-        ladder, plays, _ = convert_rating.tables()
+        ladder, plays, *_ = convert_rating.tables()
         for name in set(convert_rating.ALL) - {"maia", "lichess-puzzle"}:
             level, there = ladder[name][len(ladder[name]) // 2]
             elo = dict(plays[name.split("-")[0]]["3+2"])[level]
@@ -68,7 +71,7 @@ class ConvertRating(unittest.TestCase):
         for clock, elo in ("3+2", 1540), ("1+0", 1080):
             self.assertAlmostEqual(data("1010", "--from", "chesscom-blitz", "--to", "maia", "--clock", clock)["to"]["maia"]["elo"], elo, delta=30)
         got = data("1500", "--from", "Lichess blitz", "--to", "Chess.com blitz")["to"]["chesscom-blitz"]
-        self.assertEqual(got, {"rating": 1110, "within": 100})
+        self.assertEqual(got, {"rating": 1110, "within": 105})
 
     def test_everything_without_to(self):
         code, out, _ = run("1500", "--from", "lichess-blitz")
@@ -83,10 +86,49 @@ class ConvertRating(unittest.TestCase):
         self.assertGreater(within["chesscom-rapid"], within["lichess-rapid"])
 
     def test_a_margin_that_was_measured_goes_before_several_steps(self):
-        _, _, within = convert_rating.tables()
-        for (a, b, site), measured in within.items():
-            start, to = (f"{site}-{a}", f"{site}-{b}") if site != "other" else (f"lichess-{a}", f"chesscom-{b}")
+        within = convert_rating.tables()[2]
+        for (start, to), measured in within.items():
             self.assertEqual(convert_rating.how_far(start, to, within), measured, (start, to))
+
+    def test_each_way_between_the_sites_has_its_own_margin(self):
+        for a, b in itertools.product(("bullet", "blitz", "rapid"), repeat=2):
+            there, here = (data("1400", "--from", f"{u}-{a}", "--to", f"{v}-{b}")["to"][f"{v}-{b}"]["within"]
+                           for u, v in (("lichess", "chesscom"), ("chesscom", "lichess")))
+            self.assertGreaterEqual(there, here, (a, b))
+            self.assertTrue(a != b or there > here, "Chess.com's ratings are more spread out")
+        self.assertGreater(data("1500", "--from", "lichess-classical", "--to", "chesscom-rapid")["to"]["chesscom-rapid"]["within"], 85)
+
+    def test_maia_from_another_speed_says_how_far_people_are(self):
+        ask = "1500", "--from", "lichess-blitz", "--to", "maia"
+        for clock, within in ("3+2", None), ("4+0", None), ("1+0", 85), ("10+5", 80):
+            self.assertEqual(data(*ask, "--clock", clock)["to"]["maia"]["within"], within, clock)
+        same, other = (run(*ask, "--clock", k)[1] for k in ("3+2", "1+0"))
+        self.assertIn("give or take 50 to 100", same)
+        self.assertNotIn("half of the people", same)
+        self.assertIn("half of the people are within 85 points", other)
+        self.assertIn("rating in the speed that Maia will play", other)
+        self.assertNotIn("give or take", other)
+        # 10+0 is rapid on both sites, and 5+5 only on Lichess
+        self.assertIsNone(data("1500", "--from", "chesscom-blitz", "--to", "maia", "--clock", "5+5")["to"]["maia"]["within"])
+        self.assertTrue(data(*ask, "--clock", "5+5")["to"]["maia"]["within"])
+        everything = data(*ask)["to"]["maia"]["within"]
+        self.assertEqual((everything["3+0"], everything["1+0"]), (None, 85))
+        self.assertGreater(everything["daily"], 100)
+        out = run(*ask)[1]
+        self.assertRegex(out, r"--elo \d+: 3\+0, give or take 50 to 100")
+        self.assertRegex(out, r"--elo \d+: 1\+0, half of the people within 85")
+
+    def test_daily_from_a_lichess_rating_is_too_high(self):
+        for speed in "bullet", "blitz", "rapid":
+            self.assertEqual(data("1500", "--from", f"lichess-{speed}", "--to", "chesscom-daily")["to"]["chesscom-daily"]["usually"], "less")
+            self.assertEqual(data("1300", "--from", "chesscom-daily", "--to", f"lichess-{speed}")["to"][f"lichess-{speed}"]["usually"], "more")
+        out = run("1500", "--from", "lichess-blitz")[1]
+        self.assertIn("100 to 300 points less", out)
+        self.assertNotIn("this high", out)
+        out = run("1300", "--from", "chesscom-daily", "--to", "lichess-rapid")[1]
+        self.assertIn("200 to 400 points more", out)
+        self.assertNotIn("this low", out)
+        self.assertNotIn("usually", run("1300", "--from", "chesscom-daily", "--to", "chesscom-rapid")[1])
 
     def test_between_speeds_it_is_less_sure_on_chesscom(self):
         for a, b in ("bullet", "blitz"), ("blitz", "rapid"), ("bullet", "rapid"):
