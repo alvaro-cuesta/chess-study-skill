@@ -45,7 +45,7 @@ For each group of players, we took positions after move 10 from their rated game
 - Lichess: 23,940 positions, from the start of the [open database](https://database.lichess.org) (CC0).
 - Chess.com: 26,394 positions, through its public API: random players from the lists of 12 countries, then their opponents, until every rating had enough.
 
-**The groups are 200 points wide, and narrower ones weren't considered at the time.** They only make sure that every level has enough games: the curve is fitted to each player's own rating, not to the group's. So groups of 100 with the same number of games in all should give almost the same (not tried). More games would help more, above all at both ends. For the time controls, the first games were only from every other group (800 to 999, 1200 to 1399...), to ask for less, and the new ones are from all of them.
+**The groups are 200 points wide, and it makes no difference.** They only make sure that every level has enough games: the curve is fitted to each player's own rating, not to the group's. We tried 200, 100 and 50 with the new games, in the 17 combinations of site and time control (1 January 2027). Choosing 600 games, the curve was 38, 37 and 37 points from the one with every game. And correcting the curve group by group made it predict other games worse in all 17, the more so the narrower the groups: there is no finer detail to find with these games, only chance. More games would help more, above all at both ends. For the time controls, the first games were only from every other group (800 to 999, 1200 to 1399...), to ask for less, and the new ones are from all of them.
 
 The Maia rating that fits each group, with all its time controls together:
 
@@ -256,7 +256,7 @@ The rows go by 100 because the curves are smooth and it saves working out what i
 - **Only positions after move 10,** because before that many people play from memory. Maia's authors do the same in their tests.
 - **Matching ranks,** the best quarter with the best quarter, instead of the average rapid of the people with some blitz. Averages pull towards the middle, so going there and back wouldn't give the same rating, and one table has to be read both ways. Puzzles are the exception ("Puzzles").
 - **Half and half for the two signals between the sites,** because each has a bias that we can't measure. The moves depend on Maia being right about both sites, and the people found on both are few and may not be typical. Nothing says which one to trust more.
-- **Groups 200 points wide are still our choice.** Narrower ones would need more requests to Chess.com for the same number of games in each, and the curve wouldn't use the extra detail.
+- **Groups 200 points wide,** because narrower ones gave the same ("Which Maia rating plays like the people of each rating").
 - **The clock apart, not in more columns,** because most of its changes are small or similar at every level. The large ones (1+0, and long games with an increment) fit in a few lines.
 
 ### Why not percentiles
