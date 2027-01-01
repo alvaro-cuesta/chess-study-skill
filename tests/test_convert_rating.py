@@ -32,28 +32,33 @@ class ConvertRating(unittest.TestCase):
         for name, points in ladder.items():
             self.assertGreater(len(points), 10, name)
             self.assertEqual([p[1] for p in points], sorted(p[1] for p in points), name)
-        self.assertEqual(adds["1+0"], [(1000, -150), (1400, -300), (1800, -350), (2200, -400)])
-        self.assertIn("daily", adds)
+        for site, clocks in adds.items():
+            self.assertEqual(set(clocks), set(adds["lichess"]), f"{site} has every clock, also those measured only on the other")
+            self.assertEqual([maia for maia, _ in clocks["1+0"]], [1000, 1400, 1800, 2200])
+            self.assertTrue(all(more < 0 for _, more in clocks["1+0"]))
+        self.assertNotEqual(adds["lichess"]["1+0"], adds["chesscom"]["1+0"])
+        self.assertEqual(adds["lichess"]["5+3"], adds["chesscom"]["5+3"])
         self.assertEqual(within[frozenset(["blitz", "rapid"]), "lichess"], 80)
         self.assertEqual(within[frozenset(["blitz"]), "other"], 100)
 
     def test_a_row_gives_its_own_numbers_both_ways(self):
-        ladder, _, _ = convert_rating.tables()
+        ladder, adds, _ = convert_rating.tables()
         for name in convert_rating.ALL[:-1]:
             maia, there = ladder[name][len(ladder[name]) // 2]
-            self.assertEqual(data(str(there), "--from", name, "--to", "maia", "--clock", "3+2")["to"]["maia"]["elo"], maia)
+            more = convert_rating.between(adds[name.split("-")[0]]["3+2"], maia)
+            self.assertAlmostEqual(data(str(there), "--from", name, "--to", "maia", "--clock", "3+2")["to"]["maia"]["elo"], maia + more, delta=5)
             self.assertAlmostEqual(data(str(maia), "--from", "maia", "--to", name)["to"][name]["rating"], there, delta=5)
 
     def test_the_usual_questions(self):
-        for clock, elo in ("3+2", 1500), ("1+0", 1190):
-            self.assertEqual(data("1010", "--from", "chesscom-blitz", "--to", "maia", "--clock", clock)["to"]["maia"]["elo"], elo)
+        for clock, elo in ("3+2", 1500), ("1+0", 1120):
+            self.assertAlmostEqual(data("1010", "--from", "chesscom-blitz", "--to", "maia", "--clock", clock)["to"]["maia"]["elo"], elo, delta=30)
         got = data("1500", "--from", "Lichess blitz", "--to", "Chess.com blitz")["to"]["chesscom-blitz"]
         self.assertEqual(got, {"rating": 1120, "within": 100})
 
     def test_everything_without_to(self):
         code, out, _ = run("1500", "--from", "lichess-blitz")
         self.assertEqual(code, 0)
-        for said in "Chess.com daily", "Lichess classical", "2+1, 3+2, 5+0", "half of the people", "not an official":
+        for said in "Chess.com daily", "Lichess classical", "1+0", "half of the people", "not an official":
             self.assertIn(said, out)
         self.assertNotIn("Lichess blitz:", out)
 

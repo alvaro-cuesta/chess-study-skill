@@ -141,18 +141,18 @@ def of_each_site(found: dict) -> str:
     return picture("From Chess.com to Lichess, by each signal", "Lichess", "Chess.com", panels, {**key, "the same number": ""})
 
 
-def of_each_clock(found: dict) -> str:
+def of_each_clock(found: dict, site: str) -> str:
     groups = {"No increment": lambda s: s == 0, "1 or 2 seconds more a move": lambda s: 0 < s < 3, "3 seconds or more": lambda s: s >= 3}
     panels = []
     for i, (title, belongs) in enumerate(groups.items()):
         p = Panel(i, title, (1000, 2201, 400), (-500, 401, 100))
         for clock in measure.SPEED_OF:
             minutes, increment = map(int, clock.split("+"))
-            if belongs(increment):
-                points = [(m, sum(x := found["clock"](m, clock)) / len(x)) for m in range(1000, 2201, 100)]
+            if belongs(increment) and site in found["clock"](1500, clock):
+                points = [(m, found["clock"](m, clock)[site]) for m in range(1000, 2201, 100)]
                 p.line(points, BY_MINUTES[minutes], clock)
         panels.append(p)
-    return picture("What each time control changes, against the number in the table", "To add to Maia-3's rating",
+    return picture(f"What each time control changes on {'Lichess' if site == 'lichess' else 'Chess.com'}, against the number in the table", "To add to Maia-3's rating",
                    "Maia-3's rating in the table", panels, {}, sign=True)
 
 
@@ -164,7 +164,8 @@ def main(argv: list[str] | None = None) -> int:
     opts = ap.parse_args(argv)
     found = measure.together(opts.people, opts.answers)
     for name, drawn in {"each-rating": of_each_rating(found, measure.answers(opts.answers)), "each-speed": of_each_speed(found),
-                        "each-site": of_each_site(found), "each-clock": of_each_clock(found)}.items():
+                        "each-site": of_each_site(found), "each-clock-lichess": of_each_clock(found, "lichess"),
+                        "each-clock-chesscom": of_each_clock(found, "chesscom")}.items():
         (opts.out / f"{name}.svg").write_text(drawn, encoding="utf-8", newline="\n")
         print(opts.out / f"{name}.svg")
     return 0

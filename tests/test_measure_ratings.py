@@ -429,12 +429,13 @@ class Fit(unittest.TestCase):
         cells = [int(c) for c in row.split(",")]
         for got, right in zip(cells, [1600, 1550, 1550, 1650, 1700, 1250, 1250, 1350, 1300]):
             self.assertAlmostEqual(got, right, delta=20)
-        clock = next(line for line in text.splitlines() if line.startswith("3+2,"))
-        for change in clock.split(",")[2].split("/"):
-            self.assertAlmostEqual(int(change), 0, delta=20)
-        for kind in measure.LONG:
-            line = next(line for line in text.splitlines() if line.startswith(f"{kind},"))
-            self.assertAlmostEqual(int(line.split(",")[2]), 150, delta=20)
+        clocks = {tuple(line.split(",")[:2]): line.split(",")[2:] for line in text.partition("\n\n")[2].splitlines()}
+        self.assertEqual(clocks.pop(("clock", "site")), ["1000", "1400", "1800", "2200"])
+        for site in "lichess", "chesscom":
+            self.assertEqual(clocks["3+2", site], ["0"] * 4)
+        for kind in ("25+0", "lichess"), ("30+20", "lichess"), ("daily", "chesscom"):
+            self.assertEqual(clocks[kind], ["150"] * 4)
+        self.assertNotIn(("daily", "lichess"), clocks)
 
     def test_the_speeds_of_chesscom_are_half_by_who_plays_several_there(self):
         rows = []
@@ -456,7 +457,8 @@ class Fit(unittest.TestCase):
         with mock.patch.object(measure, "answers", return_value=found), mock.patch.object(measure, "Path", return_value=people):
             signals = measure.together("people.json", [])
         for drawn, lines in ((graphs.of_each_rating(signals, found), 8), (graphs.of_each_speed(signals), 3),
-                             (graphs.of_each_site(signals), 12), (graphs.of_each_clock(signals), len(measure.SPEED_OF))):
+                             (graphs.of_each_site(signals), 12), (graphs.of_each_clock(signals, "lichess"), len(measure.SPEED_OF)),
+                             (graphs.of_each_clock(signals, "chesscom"), len(measure.SPEED_OF))):
             svg = ElementTree.fromstring(drawn)
             self.assertEqual(len(svg.findall("{*}polyline")), lines)
             self.assertNotIn("nan", drawn)

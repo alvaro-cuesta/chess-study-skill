@@ -15,7 +15,7 @@ game_databases.py needs to read .zst files.
   measure.py speeds more.json --add people.json  # more people who play blitz and rapid on Chess.com, of every rating
   measure.py jumps people.json                   # is one number enough for a person?
   measure.py table people.json li-maia.jsonl li-clock-maia.jsonl cc-clock-maia.jsonl li-long-maia.jsonl cc-long-maia.jsonl
-                                                 # ratings.csv, and what each clock changes
+                                                 # ratings.csv, and clocks.csv after the empty line
   graphs.py people.json li-maia.jsonl cc-maia.jsonl li-clock-maia.jsonl cc-clock-maia.jsonl     # METHOD.md's graphs
 
 `games`, `people` and `speeds` save what they get as it arrives. If they stop halfway, or if you want more, give the same
@@ -61,6 +61,7 @@ SPEED_OF = {"1+0": "bullet", "2+1": "bullet", "3+0": "blitz", "3+2": "blitz", "5
 # The long games: classical without and with an increment, and days for each move. Each belongs to a rating that only
 # one of the sites has, and that is guessed from the same site's rapid
 LONG = {"classical+0": "classical", "classical+10": "classical", "daily": "daily"}
+NAMED = {"classical+0": ("25+0", "30+0"), "classical+10": ("20+10", "30+20")}  # the time controls that they stand for
 LONG_ON = {"lichess": ("classical+0", "classical+10"), "chesscom": ("daily",)}
 FROM_RAPID = {("lichess", "classical"), ("chesscom", "daily")}
 LICHESS = "https://database.lichess.org/standard/lichess_db_standard_rated_{}.pgn.zst"
@@ -638,12 +639,12 @@ def together(people_path: str, paths: list[str]) -> dict:
                   for s, poly in jump_there.items()}
         return there | {(w, s): float(np.polyval(poly, there[w, "rapid"])) for (w, s), poly in rare.items()}
 
-    def clock(maia: float, c: str) -> list[float]:
-        """What to add to Maia's number for a time control: by Lichess, and by Chess.com if it was measured there."""
+    def clock(maia: float, c: str) -> dict[str, float]:
+        """What to add to Maia's number for a time control, on each site where it was measured."""
         ratings = person(maia)
         speed = (SPEED_OF | LONG)[c]
-        return [float(np.polyval(curves[f"{w} {c}"], ratings[w, speed])) - maia
-                for w in ("lichess", "chesscom") if f"{w} {c}" in curves and (w, speed) in ratings]
+        return {w: float(np.polyval(curves[f"{w} {c}"], ratings[w, speed])) - maia
+                for w in ("lichess", "chesscom") if f"{w} {c}" in curves and (w, speed) in ratings}
 
     return {"curves": curves, "jump": jump, "site": site, "signals": signals, "person": person, "clock": clock,
             "people": found["lichess"]}
@@ -659,9 +660,10 @@ def table(people_path: str, paths: list[str]) -> str:
         # Nobody below 400 was looked at
         lines.append(",".join([str(maia), *(str(round(ratings[c] / 10) * 10) if ratings[c] >= 400 else "" for c in cells)]))
     at = range(1000, 2201, 400)
-    lines += ["", ",".join(["clock", *map(str, at)])]
-    for c in (c for c in SPEED_OF | LONG if clock(1500, c)):
-        lines.append(",".join([c, *("/".join(f"{x:+.0f}" for x in clock(m, c)) for m in at)]))
+    lines += ["", ",".join(["clock", "site", *map(str, at)])]
+    for c in SPEED_OF | LONG:
+        for site in clock(1500, c):
+            lines += [",".join([name, site, *(str(round(clock(m, c)[site] / 50) * 50) for m in at)]) for name in NAMED.get(c, (c,))]
     return "\n".join(lines)
 
 
@@ -688,7 +690,7 @@ def main(argv: list[str] | None = None) -> int:
         x.add_argument("--minutes", type=float, default=20, help="stop each part after this long (default 20)")
     sub.add_parser("fit", help="the Maia rating of each group").add_argument("answers", nargs="+")
     sub.add_parser("jumps", help="from one speed to another").add_argument("people")
-    t = sub.add_parser("table", help="ratings.csv, and what each clock changes: by Lichess/by Chess.com")
+    t = sub.add_parser("table", help="ratings.csv, and clocks.csv after an empty line")
     t.add_argument("people")
     t.add_argument("answers", nargs="+", help="of Lichess by speed, and of both sites by clock")
     opts = ap.parse_args(argv)

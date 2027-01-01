@@ -21,7 +21,7 @@ the output says which.
 
 How far to trust it:
 - Half of the people are within the margin that it prints. The rest are further off, a few by 300 or more.
-- It's weakest in bullet and at both ends, above all under 700 on Chess.com. Daily varies the most from
+- It's weakest at both ends, above all under 700 on Chess.com and in bullet. Daily varies the most from
   person to person.
 - It says nothing about FIDE or other federations, variants, correspondence ratings on Lichess, or new
   accounts, whose rating hasn't settled.
@@ -56,14 +56,17 @@ SITES = {"lichess": "Lichess", "chesscom": "Chess.com"}
 
 
 def tables() -> tuple[dict, dict, dict]:
-    """The rating of each row in each column, what each clock adds at some of Maia's ratings, and how far half of the
-    people are between two ratings. METHOD.md, next to them, says what each file has."""
+    """The rating of each row in each column, what each clock adds on each site at some of Maia's ratings, and how far
+    half of the people are between two ratings. METHOD.md, next to them, says what each file has."""
     def read(name: str) -> list[dict]:
         with open(TABLES / f"{name}.csv", encoding="utf-8", newline="") as f:
             return list(csv.DictReader(f))
     rows = read("ratings")
     ladder = {name: [(int(r[MAIA]), int(r[name])) for r in rows if r[name]] for name in rows[0]}
-    adds = {r.pop("clock"): [(int(maia), int(more)) for maia, more in r.items()] for r in read("clocks")}
+    measured = {(r.pop("clock"), r.pop("site")): [(int(maia), int(more)) for maia, more in r.items()] for r in read("clocks")}
+    # A clock that was only measured on the other site is taken from there
+    adds = {site: {clock: measured.get((clock, site)) or next(v for (c, _), v in measured.items() if c == clock)
+                   for clock, _ in measured} for site in SITES}
     within = {(frozenset((r["speed"], r["other"])), r["site"]): int(r["within"]) for r in read("margins")}
     return ladder, adds, within
 
@@ -141,6 +144,7 @@ def column(text: str) -> str:
 def convert(rating: int, start: str, to: list[str], clock: str | None) -> dict:
     ladder, adds, within = tables()
     points = [(there, maia) for maia, there in ladder[start]]
+    adds = adds.get(start.split("-")[0], {})
     row = between(points, rating)
     answer = {"rating": rating, "from": start, "to": {},
               "measured": points[0][0] <= rating <= points[-1][0]}
