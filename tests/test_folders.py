@@ -290,6 +290,7 @@ class Folders(TempDirTest):
         for name in (*inbox, *copies):
             self.assertIn(name, out)
         self.assertIn("references/SYNC.md", out)
+        self.assertIn("git repository that you can reach", out)
 
     def test_files_that_are_only_online(self):
         data = self.dir / "mine"

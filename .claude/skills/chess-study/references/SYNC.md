@@ -34,10 +34,10 @@ Something should sync the whole folder by itself: the storage's own app, or git.
 
 **Finding it.** Do it when what they ask needs their notes, or before you first save, not for a quick question about chess. Look, in this order, at:
 1. what the app's own memory or instructions say about where their chess is;
-2. the storage and the repositories that you can already reach here, by the name above. Its files tell you that it's the right one, such as `knowledge/lessons.md` or `knowledge/profile.json`;
+2. every place that you can already reach here, by the two names above: each cloud storage, and the git repositories of their account, such as on GitHub. Look in all of them: an empty Google Drive says nothing about GitHub. What you can see at first may not be all that is connected, because some apps show a connector only when you search for it. So if you can search for tools, do it for each service by its name: GitHub, GitLab, Google Drive, Dropbox, OneDrive and any other that they may use. Git itself may also have access without a connector. The files tell you that it's the right one, such as `knowledge/lessons.md` or `knowledge/profile.json`;
 3. what the user says, if they mention having it somewhere. Ask them if several fit.
 
-If it's there, use it without asking. If it isn't, carry on, and don't ask about it: to whoever never had one, the question makes no sense. An error isn't the same as not finding it: say that you couldn't look, and don't start a second copy.
+If you find it, use it without asking. If it's in none of them, carry on, and don't ask about it: to whoever never had one, the question makes no sense. An error isn't the same as not finding it: say that you couldn't look, and don't start a second copy.
 
 **Reading.** Make a local `data/` with `folders.py --here`, and bring files to the same paths inside it. All of `knowledge/` first, and `inbox/` if there is one (below). Then only what comes up, such as the folder of the game they ask about. Histories are quicker to download from the chess sites.
 

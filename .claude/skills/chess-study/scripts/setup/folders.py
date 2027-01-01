@@ -302,7 +302,7 @@ def report() -> None:
              "how to choose the folders, and the names and formats of what is saved"))
     if signs:
         print("Before you use their notes or save, if this is a temporary machine, read references/SYNC.md too: "
-              "they may have a shared copy that you can reach")
+              "they may have a shared copy, in cloud storage or in a git repository that you can reach")
     elif inbox or copies or online or paths.HOW and has_remote(data):
         print("Before you use their notes, read references/SYNC.md too: "
               + ("how to apply what is waiting" if inbox or copies else "what to do about files that are only online" if online
