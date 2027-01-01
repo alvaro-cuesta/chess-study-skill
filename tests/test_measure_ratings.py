@@ -463,9 +463,9 @@ class Fit(unittest.TestCase):
         rng = np.random.default_rng(2)
 
         def asked(site, kind, more):
-            ratings = np.linspace(500, 2200, 150)
+            ratings = np.linspace(500, 2600, 700)
             losses = 1 + ((np.array(measure.ELOS)[None, :] - (ratings + more)[:, None]) / 1000) ** 2
-            return ratings, losses, list(range(150))
+            return ratings, losses, list(range(700))
         found = {"lichess blitz": asked("lichess", "blitz", 50)}
         for clock, speed in measure.SPEED_OF.items():
             up = 100 if speed == "rapid" else 0
@@ -496,13 +496,25 @@ class Fit(unittest.TestCase):
         for got, right in zip(cells, [1600, 1550, 1550, 1650, 1700, 1850, 1250, 1250, 1350, 1300, 1900], strict=True):
             self.assertAlmostEqual(got, right, delta=45 if right in (1850, 1900) else 20)
         self.assertEqual(text.splitlines()[0].split(",")[5::5], ["lichess-puzzle", "from-lichess-puzzle"])
-        clocks = {tuple(line.split(",")[:2]): line.split(",")[2:] for line in text.partition("\n\n")[2].splitlines()}
-        self.assertEqual(clocks.pop(("clock", "site")), ["1000", "1400", "1800", "2200"])
-        for site in "lichess", "chesscom":
-            self.assertEqual(clocks["3+2", site], ["0"] * 4)
-        for kind in ("25+0", "lichess"), ("30+20", "lichess"), ("daily", "chesscom"):
-            self.assertEqual(clocks[kind], ["150"] * 4)
-        self.assertNotIn(("daily", "lichess"), clocks)
+        head, *rows = [line.split(",") for line in text.partition("\n\n")[2].splitlines()]
+        self.assertEqual([r[0] for r in rows], [str(n) for n in range(600, 2401, 100)])
+        plays = {name: {int(r[0]): r[i] for r in rows} for i, name in enumerate(head)}
+        for name, more in ("lichess-3+2", 0), ("chesscom-3+2", 0), ("lichess-25+0", 150), ("lichess-30+20", 150), ("chesscom-daily", 150):
+            for level in 1000, 1400, 1800, 2200:
+                self.assertAlmostEqual(int(plays[name][level]), level + more, delta=25, msg=(name, level))
+        self.assertNotIn("lichess-daily", plays)
+        self.assertEqual(plays["chesscom-3+2"][600], "", "under 400 there are no games")
+        self.assertEqual(plays["lichess-30+20"][2400][:2], "25")
+
+    def test_a_clock_with_few_games_near_a_level_is_left_empty(self):
+        found, people = self.world()
+        ratings, losses, games = found["lichess 2+1"]
+        found["lichess 2+1"] = ratings[ratings >= 900], losses[ratings >= 900], games[-int((ratings >= 900).sum()):]
+        with mock.patch.object(measure, "answers", return_value=found), mock.patch.object(measure, "Path", return_value=people):
+            head, *rows = [line.split(",") for line in measure.table("people.json", []).partition("\n\n")[2].splitlines()]
+        few, many = head.index("lichess-2+1"), head.index("lichess-1+0")
+        self.assertEqual([bool(r[few]) for r in rows if r[0] in ("800", "900", "1100", "1200")], [False, False, True, True])
+        self.assertTrue(all(r[many] for r in rows if r[0] in ("800", "900", "1100", "1200")))
 
     def test_bullet_on_chesscom_is_mostly_by_who_plays_several_speeds_there(self):
         rows = []

@@ -152,8 +152,8 @@ def of_each_clock(found: dict, site: str) -> str:
                 points = [(m, found["clock"](m, clock)[site]) for m in range(1000, 2201, 100)]
                 p.line(points, BY_MINUTES[minutes], clock)
         panels.append(p)
-    return picture(f"What each time control changes on {'Lichess' if site == 'lichess' else 'Chess.com'}, against the number in the table", "To add to Maia-3's rating",
-                   "Maia-3's rating in the table", panels, {}, sign=True)
+    return picture(f"What each time control changes on {'Lichess' if site == 'lichess' else 'Chess.com'}, against the level in the table", "Maia-3's rating, less the level",
+                   "Level in the table", panels, {}, sign=True)
 
 
 def main(argv: list[str] | None = None) -> int:

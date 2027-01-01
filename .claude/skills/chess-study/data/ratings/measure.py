@@ -15,7 +15,7 @@ game_databases.py needs to read .zst files.
   measure.py speeds more.json --add people.json  # more people who play blitz and rapid on Chess.com, of every rating
   measure.py jumps people.json                   # is one number enough for a person?
   measure.py table people.json li-maia.jsonl li-clock-maia.jsonl cc-clock-maia.jsonl li-long-maia.jsonl cc-long-maia.jsonl
-                                                 # ratings.csv, and clocks.csv after the empty line
+                                                 # ratings.csv, and maia.csv after the empty line
   graphs.py people.json li-maia.jsonl cc-maia.jsonl li-clock-maia.jsonl cc-clock-maia.jsonl     # METHOD.md's graphs
 
 `games`, `people` and `speeds` save what they get as it arrives. If they stop halfway, or if you want more, give the same
@@ -78,7 +78,8 @@ EVERY = 5000            # games of Lichess's file between one note of how far it
 # How much each signal counts. METHOD.md, "How the signals become the table", says why
 BY_PEOPLE = {"bullet": 1, "blitz": 0.5, "rapid": 0.5}  # between the sites: the people on both, and the rest the moves
 BY_BLITZ = {"bullet": 0.75, "rapid": 0.5}  # on Chess.com: who plays them and blitz there, and the rest the step above
-LEAST = 200             # the lowest rating in the table: there are people down to it, but no games under 400
+LEAST, LEAST_GAMES = 200, 400  # the lowest ratings in the table: there are people down to the first, and games down to the second
+ENOUGH = 50             # games from people up to 100 points above a rating, and as many from 100 below it up
 PUZZLES = 50            # rated ones that somebody must have done for their puzzle rating to count
 SETTLED = 12            # a game that moves a rating by more points than this says that it hadn't settled
 UNLIKELY = 1e-4         # the chance given to a move that Maia didn't expect at all
@@ -654,7 +655,9 @@ LADDER = range(500, 2301, 100)
 def together(people_path: str, paths: list[str]) -> dict:
     """All the signals together. METHOD.md says why it's done like this."""
     import numpy as np
-    curves = {name: curve(ratings, losses)[0] for name, (ratings, losses, _) in answers(paths).items()}
+    asked = answers(paths)
+    curves = {name: curve(ratings, losses)[0] for name, (ratings, losses, _) in asked.items()}
+    games = {name: np.array(list(dict(zip(game, ratings)).values())) for name, (ratings, _, game) in asked.items()}
     found = json.loads(Path(people_path).read_text(encoding="utf-8"))
     ladder = np.array(LADDER)
 
@@ -695,25 +698,31 @@ def together(people_path: str, paths: list[str]) -> dict:
         return {w: float(np.polyval(curves[f"{w} {c}"], ratings[w, speed])) - maia
                 for w in ("lichess", "chesscom") if f"{w} {c}" in curves and (w, speed) in ratings}
 
-    return {"curves": curves, "jump": jump, "site": site, "signals": signals, "person": person, "clock": clock,
+    def enough(where: str, c: str, rating: float) -> bool:
+        """Whether there are games near this rating, or the curve only goes on from further away."""
+        there = games[f"{where} {c}"]
+        return rating >= LEAST_GAMES and min((there <= rating + 100).sum(), (there >= rating - 100).sum()) >= ENOUGH
+
+    return {"enough": enough, "curves": curves, "jump": jump, "site": site, "signals": signals, "person": person, "clock": clock,
             "people": found["lichess"]}
 
 
 def table(people_path: str, paths: list[str]) -> str:
+    """Two files with the same rows, one for each level: the person's ratings, and the Maia that plays like them at each
+    time control."""
     all_of_it = together(people_path, paths)
-    person, clock = all_of_it["person"], all_of_it["clock"]
+    person, clock, enough = (all_of_it[k] for k in ("person", "clock", "enough"))
     cells = [c for w in ("lichess", "chesscom", "from-lichess") for c in ((w, s) for s in (*SPEEDS, "classical", "daily", "puzzle"))
              if c in person(1500)]
-    lines = [",".join(["maia", *(f"{w}-{s}" for w, s in cells)])]
-    for maia in range(800, 2401, 100):
-        ratings = person(maia)
-        lines.append(",".join([str(maia), *(str(round(ratings[c] / 10) * 10) if ratings[c] >= LEAST else "" for c in cells)]))
-    at = range(1000, 2201, 400)
-    lines += ["", ",".join(["clock", "site", *map(str, at)])]
-    for c in SPEED_OF | LONG:
-        for site in clock(1500, c):
-            lines += [",".join([name, site, *(str(round(clock(m, c)[site] / 50) * 50) for m in at)]) for name in NAMED.get(c, (c,))]
-    return "\n".join(lines)
+    speeds = SPEED_OF | LONG
+    plays = [(w, c, name) for w in ("lichess", "chesscom") for c in speeds if w in clock(1500, c) for name in NAMED.get(c, (c,))]
+    lines, others = [",".join(["level", *(f"{w}-{s}" for w, s in cells)])], [",".join(["level", *(f"{w}-{name}" for w, _, name in plays)])]
+    for level in range(600, 2401, 100):
+        ratings = person(level)
+        lines.append(",".join([str(level), *(str(round(ratings[c] / 10) * 10) if ratings[c] >= LEAST else "" for c in cells)]))
+        maia = [round((level + clock(level, c)[w]) / 10) * 10 if enough(w, c, ratings[w, speeds[c]]) else 0 for w, c, _ in plays]
+        others.append(",".join([str(level), *(str(m) if ELOS[0] <= m <= ELOS[-1] else "" for m in maia)]))
+    return "\n".join([*lines, "", *others])
 
 
 # --------------------------------------------------------------------------- command line
@@ -739,7 +748,7 @@ def main(argv: list[str] | None = None) -> int:
         x.add_argument("--minutes", type=float, default=20, help="stop each part after this long (default 20)")
     sub.add_parser("fit", help="the Maia rating of each group").add_argument("answers", nargs="+")
     sub.add_parser("jumps", help="from one speed to another").add_argument("people")
-    t = sub.add_parser("table", help="ratings.csv, and clocks.csv after an empty line")
+    t = sub.add_parser("table", help="ratings.csv, and maia.csv after an empty line")
     t.add_argument("people")
     t.add_argument("answers", nargs="+", help="of Lichess by speed, and of both sites by clock")
     opts = ap.parse_args(argv)

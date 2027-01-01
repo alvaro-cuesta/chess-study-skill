@@ -27,35 +27,48 @@ def data(*args: str) -> dict:
 
 class ConvertRating(unittest.TestCase):
     def test_reads_every_table(self):
-        ladder, adds, within = convert_rating.tables()
-        self.assertEqual(set(ladder), {*convert_rating.ALL, "from-lichess-puzzle"})
+        ladder, plays, within = convert_rating.tables()
+        self.assertEqual(set(ladder), {*convert_rating.ALL, "from-lichess-puzzle"} - {"maia"})
         for name, points in ladder.items():
             self.assertGreater(len(points), 10, name)
             self.assertEqual([p[1] for p in points], sorted(p[1] for p in points), name)
-        for site, clocks in adds.items():
-            self.assertEqual(set(clocks), set(adds["lichess"]), f"{site} has every clock, also those measured only on the other")
-            self.assertEqual([maia for maia, _ in clocks["1+0"]], [1000, 1400, 1800, 2200])
-            self.assertTrue(all(more < 0 for _, more in clocks["1+0"]))
-        self.assertNotEqual(adds["lichess"]["1+0"], adds["chesscom"]["1+0"])
-        self.assertEqual(adds["lichess"]["5+3"], adds["chesscom"]["5+3"])
+        for site, clocks in plays.items():
+            self.assertEqual(set(clocks), set(plays["lichess"]), f"{site} has every clock, also those measured only on the other")
+            for clock, points in clocks.items():
+                self.assertGreater(len(points), 12, (site, clock))
+                self.assertEqual([p[1] for p in points], sorted({p[1] for p in points}), (site, clock))
+                self.assertTrue(all(600 <= maia <= 2600 for _, maia in points))
+            self.assertTrue(all(fast < slow for (_, fast), (_, slow) in zip(clocks["1+0"][-10:], clocks["3+0"][-10:])))
+        self.assertNotEqual(plays["lichess"]["1+0"], plays["chesscom"]["1+0"])
+        self.assertEqual(plays["lichess"]["5+3"], plays["chesscom"]["5+3"])
         for a, b in ("blitz", "rapid"), ("rapid", "blitz"):
             self.assertEqual(within[a, b, "lichess"], 80)
         self.assertEqual(within["blitz", "blitz", "other"], 100)
         self.assertLess(within["bullet", "bullet", "other"], 100)
 
     def test_a_row_gives_its_own_numbers_both_ways(self):
-        ladder, adds, _ = convert_rating.tables()
+        ladder, plays, _ = convert_rating.tables()
         for name in set(convert_rating.ALL) - {"maia", "lichess-puzzle"}:
-            maia, there = ladder[name][len(ladder[name]) // 2]
-            more = convert_rating.between(adds[name.split("-")[0]]["3+2"], maia)
-            self.assertAlmostEqual(data(str(there), "--from", name, "--to", "maia", "--clock", "3+2")["to"]["maia"]["elo"], maia + more, delta=5)
-            self.assertAlmostEqual(data(str(maia), "--from", "maia", "--to", name)["to"][name]["rating"], there, delta=5)
+            level, there = ladder[name][len(ladder[name]) // 2]
+            elo = dict(plays[name.split("-")[0]]["3+2"])[level]
+            self.assertAlmostEqual(data(str(there), "--from", name, "--to", "maia", "--clock", "3+2")["to"]["maia"]["elo"], elo, delta=5)
+            self.assertAlmostEqual(data(str(elo), "--from", "maia", "--clock", "3+2", "--to", name)["to"][name]["rating"], there, delta=5)
+
+    def test_from_maia_it_depends_on_the_clock(self):
+        fast, slow = (data("1500", "--from", "maia", "--clock", k, "--to", "lichess-blitz")["to"]["lichess-blitz"]["rating"] for k in ("1+0", "3+2"))
+        self.assertGreater(fast, slow + 200)
+        code, _, err = run("1500", "--from", "maia")
+        self.assertEqual(code, 1)
+        self.assertIn("--clock", err)
+        out = run("1500", "--from", "maia", "--clock", "3+2")[1]
+        self.assertIn("plays like", out)
+        self.assertIn("who would win", out)
 
     def test_the_usual_questions(self):
-        for clock, elo in ("3+2", 1500), ("1+0", 1120):
+        for clock, elo in ("3+2", 1540), ("1+0", 1080):
             self.assertAlmostEqual(data("1010", "--from", "chesscom-blitz", "--to", "maia", "--clock", clock)["to"]["maia"]["elo"], elo, delta=30)
         got = data("1500", "--from", "Lichess blitz", "--to", "Chess.com blitz")["to"]["chesscom-blitz"]
-        self.assertEqual(got, {"rating": 1100, "within": 100})
+        self.assertEqual(got, {"rating": 1110, "within": 100})
 
     def test_everything_without_to(self):
         code, out, _ = run("1500", "--from", "lichess-blitz")
@@ -91,8 +104,7 @@ class ConvertRating(unittest.TestCase):
         self.assertEqual(usually("2400", "lichess-rapid", "lichess-bullet"), "less")
         for rating, start, to in (("1500", "lichess-blitz", "lichess-bullet"), ("800", "lichess-blitz", "chesscom-blitz"),
                                   ("800", "lichess-rapid", "lichess-classical"), ("800", "lichess-blitz", "lichess-rapid"), ("2400", "lichess-bullet", "lichess-rapid"), ("2400", "chesscom-rapid", "chesscom-bullet"),
-                                  ("930", "lichess-bullet", "chesscom-rapid"),
-                                  ("800", "maia", "lichess-bullet")):
+                                  ("930", "lichess-bullet", "chesscom-rapid")):
             self.assertIsNone(usually(rating, start, to), (rating, start, to))
         out = run("800", "--from", "lichess-blitz", "--to", "lichess-bullet")[1]
         self.assertIn("740 (usually more)", out)
@@ -171,10 +183,30 @@ class ConvertRating(unittest.TestCase):
         self.assertNotIn("give or take 50 to 100", out)
 
     def test_a_clock_that_was_not_measured(self):
-        for clock, like in ("3+1", "2+1"), ("45+45", "30+20"), ("60+0", "30+0"):
+        for clock, like in ("3+1", "between 3+0 and 3+2"), ("4+0", "between 3+0 and 5+0"), ("45+45", "as in 30+20"), ("60+0", "as in 30+0"), ("1+1", "as in "):
             code, out, _ = run("1500", "--from", "lichess-blitz", "--to", "maia", "--clock", clock)
             self.assertEqual(code, 0)
-            self.assertIn(f"not measured: as in {like}", out)
+            self.assertIn(f"not measured: {like}", out)
+        for rating, start in ("1000", "lichess-rapid"), ("1500", "chesscom-blitz"):
+            low, got, high = (data(rating, "--from", start, "--to", "maia", "--clock", k)["to"]["maia"]["elo"] for k in ("3+0", "3+1", "3+2"))
+            self.assertTrue(low < got < high, (low, got, high))
+
+    def test_the_lowest_rows(self):
+        for rating, name in ("620", "lichess-blitz"), ("760", "lichess-rapid"), ("560", "lichess-bullet"):
+            self.assertTrue(data(rating, "--from", name, "--to", "maia", "--clock", "3+2")["measured"], name)
+
+    def test_a_clock_with_few_games_that_low_is_a_rough_guess(self):
+        for clock, measured in ("2+1", False), ("3+0", True):
+            self.assertEqual(data("650", "--from", "lichess-blitz", "--to", "maia", "--clock", clock)["measured"], measured, clock)
+
+    def test_the_list_of_clocks_marks_the_rough_guesses(self):
+        ask = "650", "--from", "lichess-blitz", "--to", "maia"
+        self.assertEqual(data(*ask)["to"]["maia"]["guesses"], ["1+0", "2+1"])
+        out = run(*ask)[1]
+        self.assertIn("2+1 (rough guess)", out)
+        self.assertNotIn("3+0 (rough guess)", out)
+        self.assertIn("few games or none", out)
+        self.assertNotIn("rough guess", run("1500", *ask[1:])[1])
 
     def test_outside_what_was_measured(self):
         low, high = (data(r, "--from", "lichess-blitz", "--to", "maia", "--clock", "1+0") for r in ("150", "3400"))
