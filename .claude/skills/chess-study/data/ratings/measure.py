@@ -15,7 +15,7 @@ game_databases.py needs to read .zst files.
   measure.py speeds more.json --add people.json  # more people who play blitz and rapid on Chess.com, of every rating
   measure.py jumps people.json                   # is one number enough for a person?
   measure.py table people.json li-maia.jsonl li-clock-maia.jsonl cc-clock-maia.jsonl li-long-maia.jsonl cc-long-maia.jsonl
-                                                 # ratings.csv, and maia.csv after the empty line
+                                                 # ratings.csv
   graphs.py people.json li-maia.jsonl cc-maia.jsonl li-clock-maia.jsonl cc-clock-maia.jsonl     # METHOD.md's graphs
 
 `games`, `people` and `speeds` save what they get as it arrives. If they stop halfway, or if you want more, give the same
@@ -708,21 +708,20 @@ def together(people_path: str, paths: list[str]) -> dict:
 
 
 def table(people_path: str, paths: list[str]) -> str:
-    """Two files with the same rows, one for each level: the person's ratings, and the Maia that plays like them at each
-    time control."""
+    """A row for each level: the person's ratings, and then the Maia that plays like them at each time control."""
     all_of_it = together(people_path, paths)
     person, clock, enough = (all_of_it[k] for k in ("person", "clock", "enough"))
     cells = [c for w in ("lichess", "chesscom", "from-lichess") for c in ((w, s) for s in (*SPEEDS, "classical", "daily", "puzzle"))
              if c in person(1500)]
     speeds = SPEED_OF | LONG
     plays = [(w, c, name) for w in ("lichess", "chesscom") for c in speeds if w in clock(1500, c) for name in NAMED.get(c, (c,))]
-    lines, others = [",".join(["level", *(f"{w}-{s}" for w, s in cells)])], [",".join(["level", *(f"{w}-{name}" for w, _, name in plays)])]
+    lines = [",".join(["level", *(f"{w}-{s}" for w, s in cells), *(f"maia-{w}-{name}" for w, _, name in plays)])]
     for level in range(600, 2401, 100):
         ratings = person(level)
-        lines.append(",".join([str(level), *(str(round(ratings[c] / 10) * 10) if ratings[c] >= LEAST else "" for c in cells)]))
         maia = [round((level + clock(level, c)[w]) / 10) * 10 if enough(w, c, ratings[w, speeds[c]]) else 0 for w, c, _ in plays]
-        others.append(",".join([str(level), *(str(m) if ELOS[0] <= m <= ELOS[-1] else "" for m in maia)]))
-    return "\n".join([*lines, "", *others])
+        lines.append(",".join([str(level), *(str(round(ratings[c] / 10) * 10) if ratings[c] >= LEAST else "" for c in cells),
+                               *(str(m) if ELOS[0] <= m <= ELOS[-1] else "" for m in maia)]))
+    return "\n".join(lines)
 
 
 # --------------------------------------------------------------------------- command line
@@ -748,7 +747,7 @@ def main(argv: list[str] | None = None) -> int:
         x.add_argument("--minutes", type=float, default=20, help="stop each part after this long (default 20)")
     sub.add_parser("fit", help="the Maia rating of each group").add_argument("answers", nargs="+")
     sub.add_parser("jumps", help="from one speed to another").add_argument("people")
-    t = sub.add_parser("table", help="ratings.csv, and maia.csv after an empty line")
+    t = sub.add_parser("table", help="print ratings.csv")
     t.add_argument("people")
     t.add_argument("answers", nargs="+", help="of Lichess by speed, and of both sites by clock")
     opts = ap.parse_args(argv)

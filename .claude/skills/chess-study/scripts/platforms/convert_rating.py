@@ -96,15 +96,15 @@ def tables() -> tuple[dict, dict, dict, dict]:
     def read(name: str) -> list[dict]:
         with open(TABLES / f"{name}.csv", encoding="utf-8", newline="") as f:
             return list(csv.DictReader(f))
-    def columns(name: str) -> dict[str, list]:
-        rows = read(name)
-        return {c: [(int(r["level"]), int(r[c])) for r in rows if r[c]] for c in rows[0] if c != "level"}
-    measured = {tuple(name.split("-", 1)): points for name, points in columns("maia").items()}
+    rows = read("ratings")
+    columns = {c: [(int(r["level"]), int(r[c])) for r in rows if r[c]] for c in rows[0] if c != "level"}
+    # "maia-lichess-3+2" is the Maia that plays like the person there, and the rest are the person's ratings
+    measured = {tuple(c.split("-")[1:]): columns.pop(c) for c in list(columns) if c.startswith(f"{MAIA}-")}
     # A clock that was only measured on the other site is taken from there
     plays = {site: {clock: measured.get((site, clock)) or next(v for (_, c), v in measured.items() if c == clock)
                     for _, clock in measured} for site in SITES}
     within, maias = ({(r["from"], r["to"]): int(r[c]) for r in read("margins") if r[c]} for c in ("within", "maia"))
-    return columns("ratings"), plays, within, maias
+    return columns, plays, within, maias
 
 
 def between(points: list[tuple[float, float]], x: float) -> float:

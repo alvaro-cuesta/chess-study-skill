@@ -1,6 +1,7 @@
 """convert_rating.py, on the skill's own tables: they are part of what it needs to get right."""
 
 import contextlib
+import csv
 import io
 import itertools
 import json
@@ -142,6 +143,14 @@ class SeveralRatings(unittest.TestCase):
 
 
 class ConvertRating(unittest.TestCase):
+    def test_maias_numbers_are_in_the_same_table_with_a_name_of_their_own(self):
+        with open(convert_rating.TABLES / "ratings.csv", encoding="utf-8", newline="") as f:
+            names = next(csv.reader(f))
+        maias = [n for n in names if n.startswith("maia-")]
+        self.assertEqual(names[-len(maias):], maias, "after the ratings")
+        self.assertLessEqual({"maia-lichess-3+2", "maia-chesscom-1+0", "maia-chesscom-daily"}, set(maias))
+        self.assertFalse([n for n in names if "+" in n and n not in maias])
+
     def test_reads_every_table(self):
         ladder, plays, within, maias = convert_rating.tables()
         self.assertEqual(set(ladder), {*convert_rating.ALL, "from-lichess-puzzle"} - {"maia"})

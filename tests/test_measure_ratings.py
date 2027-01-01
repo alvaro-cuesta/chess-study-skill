@@ -491,14 +491,14 @@ class Fit(unittest.TestCase):
         found, people = self.world()
         with mock.patch.object(measure, "answers", return_value=found), mock.patch.object(measure, "Path", return_value=people):
             text = measure.table("people.json", [])
-        row = next(line for line in text.splitlines() if line.startswith("1600,"))
-        cells = [int(c) for c in row.split(",")]
+        head, *rows = [line.split(",") for line in text.splitlines()]
+        self.assertEqual([r[0] for r in rows], [str(n) for n in range(600, 2401, 100)])
+        ratings = next(i for i, name in enumerate(head) if name.startswith("maia-"))
+        cells = [int(c) for c in rows[10][:ratings]]
         for got, right in zip(cells, [1600, 1550, 1550, 1650, 1700, 1850, 1250, 1250, 1350, 1300, 1900], strict=True):
             self.assertAlmostEqual(got, right, delta=45 if right in (1850, 1900) else 20)
-        self.assertEqual(text.splitlines()[0].split(",")[5::5], ["lichess-puzzle", "from-lichess-puzzle"])
-        head, *rows = [line.split(",") for line in text.partition("\n\n")[2].splitlines()]
-        self.assertEqual([r[0] for r in rows], [str(n) for n in range(600, 2401, 100)])
-        plays = {name: {int(r[0]): r[i] for r in rows} for i, name in enumerate(head)}
+        self.assertEqual(head[5:ratings:5], ["lichess-puzzle", "from-lichess-puzzle"])
+        plays = {name.removeprefix("maia-"): {int(r[0]): r[i] for r in rows} for i, name in enumerate(head) if i >= ratings}
         for name, more in ("lichess-3+2", 0), ("chesscom-3+2", 0), ("lichess-25+0", 150), ("lichess-30+20", 150), ("chesscom-daily", 150):
             for level in 1000, 1400, 1800, 2200:
                 self.assertAlmostEqual(int(plays[name][level]), level + more, delta=25, msg=(name, level))
@@ -511,8 +511,8 @@ class Fit(unittest.TestCase):
         ratings, losses, games = found["lichess 2+1"]
         found["lichess 2+1"] = ratings[ratings >= 900], losses[ratings >= 900], games[-int((ratings >= 900).sum()):]
         with mock.patch.object(measure, "answers", return_value=found), mock.patch.object(measure, "Path", return_value=people):
-            head, *rows = [line.split(",") for line in measure.table("people.json", []).partition("\n\n")[2].splitlines()]
-        few, many = head.index("lichess-2+1"), head.index("lichess-1+0")
+            head, *rows = [line.split(",") for line in measure.table("people.json", []).splitlines()]
+        few, many = head.index("maia-lichess-2+1"), head.index("maia-lichess-1+0")
         self.assertEqual([bool(r[few]) for r in rows if r[0] in ("800", "900", "1100", "1200")], [False, False, True, True])
         self.assertTrue(all(r[many] for r in rows if r[0] in ("800", "900", "1100", "1200")))
 
