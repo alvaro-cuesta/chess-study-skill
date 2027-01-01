@@ -17,6 +17,11 @@ game_databases.py needs to read .zst files.
                                                  # ratings.csv, and what each clock changes
   graphs.py people.json li-maia.jsonl cc-maia.jsonl li-clock-maia.jsonl cc-clock-maia.jsonl     # METHOD.md's graphs
 
+`games` and `people` save what they get as it arrives. If they stop halfway, or if you want more, give the same
+command again and they go on from there, with --minutes more. What they need for that is in a file next to the
+other, out.progress, with usernames: delete it when you don't want more. eval_many.py answers in order: if it was
+cut, give it only the rows that lack an answer, and add them at the end.
+
 Be gentle with both sites: this asks for one thing at a time and stops if Chess.com refuses. Put the files
 outside the repository. The ones from `games` have public games without names, and the one from `people`
 has only ratings.
@@ -33,6 +38,7 @@ import random
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from collections import defaultdict
 from pathlib import Path
@@ -40,7 +46,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 sys.path[:0] = [str(d) for d in SCRIPTS.iterdir() if d.is_dir()]
 sys.path.insert(0, str(SCRIPTS / "vendor"))
-from game_databases import split, unzstd  # noqa: E402
+from game_databases import DatabaseError, split, unzstd  # noqa: E402
 from network import USER_AGENT, FetchError, http_get_json, urlopen  # noqa: E402
 
 import chess  # noqa: E402
@@ -64,7 +70,57 @@ FIRST_PLY = 20          # after move 10, where people are on their own
 POSITIONS = 5           # from each game
 MIN_PLIES = 30
 ELOS = list(range(600, 2601, 200))
+EVERY = 5000            # games of Lichess's file between one note of how far it got and the next
 UNLIKELY = 1e-4         # the chance given to a move that Maia didn't expect at all
+
+
+# --------------------------------------------------------------------------- going on from before
+
+def whole_lines(path: Path) -> list:
+    """What a file of JSON lines has. If it was cut while writing, the last piece of a line is removed from it."""
+    if not path.exists():
+        return []
+    data = path.read_bytes()
+    whole = data[:data.rfind(b"\n") + 1]
+    if whole != data:
+        with open(path, "r+b") as f:
+            f.truncate(len(whole))
+    return [json.loads(line) for line in whole.splitlines()]
+
+
+class Kept:
+    """The answers of a slow step, saved one by one in out.progress, so that it can go on from there."""
+
+    def __init__(self, out: str | Path, job: str, month: str | None):
+        self.path = Path(f"{out}.progress")
+        self.found: dict[str, object] = dict(whole_lines(self.path))
+        empty = not Path(out).exists() or not Path(out).stat().st_size
+        if not self.found or (len(self.found) == 1 and empty):  # nothing yet: any month will do
+            if not empty:
+                sys.exit(f"{out} already exists, and there is nothing to go on from ({self.path.name}): choose another name")
+            self.add("job", [job, month or last_month()])
+        before, self.month = self.found["job"]
+        if before != job or month not in (None, self.month):
+            sys.exit(f"{self.path} is from `{before}` with --month {self.month}: give the same to go on, or choose another name")
+        if len(self.found) > 1 and job != "people" and not Path(out).exists():
+            sys.exit(f"{out} is gone, and {self.path.name} says what it had: delete that one too to start again")
+
+    def add(self, key: str, value) -> None:
+        self.found[key] = value
+        with open(self.path, "a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps([key, value]) + "\n")
+
+    def __call__(self, key: str, ask):
+        """The answer from before, or a new one. None is no answer, so it will be asked again another time."""
+        if key not in self.found:
+            if (value := ask()) is None:
+                return None
+            self.add(key, value)
+        return self.found[key]
+
+
+def last_month() -> str:
+    return (datetime.date.today().replace(day=1) - datetime.timedelta(days=1)).strftime("%Y-%m")
 
 
 # --------------------------------------------------------------------------- games
@@ -91,21 +147,34 @@ def positions(moves: list[chess.Move], white: bool, rng: random.Random) -> list[
 class Sample:
     """Positions of people of every rating, until each group has enough games."""
 
-    def __init__(self, site: str, by: str, games: int, out, rng: random.Random):
+    def __init__(self, site: str, by: str, games: int, out, rng: random.Random, before: list[dict] = ()):
         self.site, self.by, self.games, self.out, self.rng = site, by, games, out, rng
         self.have: dict[tuple, int] = defaultdict(int)
+        self.taken: set[str] = set()
+        for row in before:
+            if row["game"] not in self.taken:
+                self.taken.add(row["game"])
+                self.have[row["kind"], band(row["rating"])] += 1
 
     def wants(self, kind: str | None, rating: int) -> bool:
         return bool(kind and band(rating)) and self.have[kind, band(rating)] < self.games
 
     def add(self, kind: str, rating: int, white: bool, game: str, pgn: str) -> bool:
+        if game in self.taken:
+            return False
         moves = list(chess.pgn.read_game(io.StringIO(pgn)).mainline_moves())
         if len(moves) < MIN_PLIES:
             return False
-        for row in positions(moves, white, self.rng):
-            self.out.write(json.dumps({"site": self.site, "kind": kind, "rating": rating, "game": game, **row}) + "\n")
+        self.out.write("".join(json.dumps({"site": self.site, "kind": kind, "rating": rating, "game": game, **row}) + "\n"
+                               for row in positions(moves, white, self.rng)))
+        self.out.flush()
+        self.taken.add(game)
         self.have[kind, band(rating)] += 1
         return True
+
+    def enough(self) -> bool:
+        """The first and last groups are rare, and could take the whole month."""
+        return all(self.have[k, b] >= self.games for k in kinds_of(self.site, self.by) for b in range(800, 2201, 200))
 
     def report(self) -> None:
         for kind in dict.fromkeys(k for k, _ in self.have):
@@ -127,11 +196,28 @@ def kind_of(clock: str, speed: str | None, by: str) -> str | None:
     return speed if speed in SPEEDS else None
 
 
-def lichess_games(sample: Sample, month: str, minutes: float) -> None:
-    """From the start of the month's file, without downloading the rest."""
-    end = time.time() + 60 * minutes
-    with urlopen(urllib.request.Request(LICHESS.format(month), headers={"User-Agent": USER_AGENT})) as source:
-        for raw, text in split(unzstd(source)):
+def lichess_month(month: str):
+    try:
+        return urlopen(urllib.request.Request(LICHESS.format(month), headers={"User-Agent": USER_AGENT}))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            sys.exit(f"Lichess has no games of {month}, or not yet: it takes some days. Try --month with the one before")
+        raise
+
+
+def lichess_games(sample: Sample, month: str, minutes: float, kept: Kept) -> None:
+    """From the start of the month's file, without downloading the rest. What was read another time is passed over
+    quickly, and doesn't count as time."""
+    if sample.enough():
+        return
+    before, end = kept.found.get("read", 0), time.time() + 60 * minutes
+    with lichess_month(month) as source:
+        for n, (raw, text) in enumerate(split(unzstd(source))):
+            if n < before:
+                end = time.time() + 60 * minutes
+                continue
+            if n > before and n % EVERY == 0:
+                kept.add("read", n)
             h = {k.decode(): v.decode("utf-8", "replace") for k, v in raw.items()}
             event = h.get("Event", "").lower()
             speed = next((s for s in (*SPEEDS, "classical") if s in event and "ultra" not in event), None)
@@ -145,8 +231,8 @@ def lichess_games(sample: Sample, month: str, minutes: float) -> None:
                 if sides:
                     white = sample.rng.choice(sides)
                     sample.add(kind, ratings[white], white, h.get("Site", "")[-8:], text.decode("utf-8", "replace"))
-            # The first and last groups are rare, and could take the whole month
-            if time.time() > end or all(sample.have[k, b] >= sample.games for k in kinds_of("lichess", sample.by) for b in range(800, 2201, 200)):
+            if time.time() > end or sample.enough():
+                kept.add("read", n + 1)
                 return
 
 
@@ -154,29 +240,53 @@ class ChessCom:
     """Its public API, slowly, and no more once it refuses twice."""
 
     def __init__(self):
-        self.refused = 0
+        self.refused = self.lost = 0
 
-    def ask(self, path: str) -> dict:
+    def ask(self, path: str) -> dict | None:
+        """{} if there is no such thing, and None if it didn't answer, so that it can be asked another time."""
         time.sleep(0.35)
         try:
-            return http_get_json(CHESSCOM + path)
+            found = http_get_json(CHESSCOM + path)
         except FetchError as e:
-            if "403" in str(e) or "429" in str(e):
+            code = re.search(r"HTTP (\d+)|\((404)\)", str(e))
+            code = code and (code[1] or code[2])
+            if code in ("403", "429"):
                 self.refused += 1
                 if self.refused > 1:
-                    sys.exit("Chess.com refuses: stopped")
+                    sys.exit("Chess.com refuses: stopped. Give the same command again later to go on")
                 time.sleep(60)
-            return {}
+                return None
+            if not code or code[0] != "4":
+                self.lost += 1
+                if self.lost >= 5:
+                    sys.exit(f"Chess.com doesn't answer: stopped ({e}). Give the same command again later to go on")
+                return None
+            found = {}
+        self.lost = 0
+        return found
 
 
-def chesscom_games(sample: Sample, month: str, minutes: float) -> None:
+def random_players(api: ChessCom, kept: Kept, rng: random.Random) -> list[str]:
+    def of(country: str) -> list[str] | None:
+        found = api.ask(f"country/{country}/players")
+        return None if found is None else _some(rng, found.get("players", []), 50)
+    found = [p for c in COUNTRIES for p in kept(f"country {c}", lambda: of(c)) or []]
+    rng.shuffle(found)
+    return found
+
+
+def chesscom_games(sample: Sample, month: str, minutes: float, kept: Kept) -> None:
     """Random players first, and then the opponents of whom we have seen, for the ratings that lack games."""
     end, api, rng = time.time() + 60 * minutes, ChessCom(), sample.rng
-    first = [p for c in COUNTRIES for p in _some(rng, api.ask(f"country/{c}/players").get("players", []), 50)]
-    rng.shuffle(first)
+    first = random_players(api, kept, rng)
     kinds = kinds_of("chesscom", sample.by)
     known: dict[tuple, list[str]] = defaultdict(list)
     seen: set[str] = set()
+    for key, met in kept.found.items():
+        if key.startswith("games "):
+            seen.add(key.removeprefix("games "))
+            for kind, group, who in met:
+                known[kind, group].append(who)
     while time.time() < end:
         lacking = sorted((k for k, names in known.items() if names and sample.have[k] < sample.games),
                          key=lambda k: sample.have[k])
@@ -191,8 +301,11 @@ def chesscom_games(sample: Sample, month: str, minutes: float) -> None:
             continue
         seen.add(name)
         taken: dict[tuple, int] = defaultdict(int)
-        games = api.ask(f"player/{name}/games/{month.replace('-', '/')}").get("games", [])
-        for g in _some(rng, games, 250):
+        found = api.ask(f"player/{name}/games/{month.replace('-', '/')}")
+        if found is None:
+            continue
+        met = []
+        for g in _some(rng, found.get("games", []), 250):
             kind = kind_of(g.get("time_control", ""), g.get("time_class"), sample.by)
             if kind not in kinds or not g.get("rated") or g.get("rules") != "chess" or "[FEN " in g.get("pgn", "[FEN "):
                 continue
@@ -203,11 +316,13 @@ def chesscom_games(sample: Sample, month: str, minutes: float) -> None:
                     continue
                 if who != name and len(known[cell]) < 400:
                     known[cell].append(who)
+                    met.append([*cell, who])
                 # Few from the same player, so that nobody weighs much
                 if taken[cell, who == name] < (5 if who == name else 12) and sample.wants(kind, rating):
                     if sample.add(kind, rating, side == "white", g["url"].rsplit("/", 1)[1], g["pgn"]):
                         taken[cell, who == name] += 1
                         break
+        kept.add(f"games {name}", met)
 
 
 def _some(rng: random.Random, items: list, n: int) -> list:
@@ -282,15 +397,24 @@ def fit(paths: list[str], times: int = 60) -> None:
 
 # --------------------------------------------------------------------------- people
 
-def lichess_people(names: list[str]) -> list[dict]:
-    found = []
-    for i in range(0, len(names), 300):
-        request = urllib.request.Request("https://lichess.org/api/users", data=",".join(names[i:i + 300]).encode(),
-                                         headers={"User-Agent": USER_AGENT, "Content-Type": "text/plain"})
-        with urlopen(request) as answer:
-            found += json.load(answer)
-        time.sleep(1.5)
-    return found
+def lichess_people(names: list[str]) -> list[tuple]:
+    """Of up to 300 names, who has ratings that mean something: name, ratings, and account on Chess.com if they link to it."""
+    request = urllib.request.Request("https://lichess.org/api/users", data=",".join(names).encode(),
+                                     headers={"User-Agent": USER_AGENT, "Content-Type": "text/plain"})
+    with urlopen(request) as answer:
+        users = json.load(answer)
+    time.sleep(1.5)
+    return [(u["id"], r, chesscom_link(u)) for u in users if (r := lichess_ratings(u, time.time()))]
+
+
+def lichess_names(month: str) -> list[str]:
+    names: set[str] = set()
+    with lichess_month(month) as source:
+        for raw, _ in split(unzstd(source)):
+            names |= {raw[k].decode("utf-8", "replace") for k in (b"White", b"Black") if k in raw}
+            if len(names) >= 30_000:
+                break
+    return _some(random.Random(9), sorted(names), 7800)  # Lichess answers for 8,000 every 10 minutes
 
 
 def lichess_ratings(user: dict, now: float) -> dict[str, int]:
@@ -318,23 +442,32 @@ def chesscom_link(user: dict) -> str | None:
     return m[1].lower() if m else None
 
 
-def daily_people(api: ChessCom, rng: random.Random, month: str, end: float) -> list[dict]:
+def chesscom_person(api: ChessCom, name: str, kept: Kept) -> dict[str, int]:
+    def ask():
+        stats = api.ask(f"player/{name}/stats")
+        return None if stats is None else chesscom_ratings(stats, time.time())
+    return kept(f"stats {name}", ask) or {}
+
+
+def daily_people(api: ChessCom, rng: random.Random, month: str, end: float, kept: Kept) -> list[dict]:
     """The ratings of random players, and of the opponents in their daily games: few people play daily."""
-    first = [p for c in COUNTRIES for p in _some(rng, api.ask(f"country/{c}/players").get("players", []), 50)]
-    rng.shuffle(first)
+    def rivals(name: str) -> list[str] | None:
+        games = api.ask(f"player/{name}/games/{month.replace('-', '/')}")
+        return None if games is None else sorted({g[side]["username"].lower() for g in games.get("games", []) if g.get("time_class") == "daily"
+                                                  for side in ("white", "black")})
+    first = random_players(api, kept, rng)
     found, seen, known = [], set(), []
     while (first or known) and time.time() < end:
         name = known.pop(rng.randrange(len(known))) if known else first.pop()
         if name in seen:
             continue
         seen.add(name)
-        ratings = chesscom_ratings(api.ask(f"player/{name}/stats"), time.time())
+        ratings = chesscom_person(api, name, kept)
         if len(ratings) > 1:
             found.append(ratings)
         if len(known) < 100:
-            games = api.ask(f"player/{name}/games/{month.replace('-', '/')}").get("games", [])
-            met = {g[side]["username"].lower() for g in games if g.get("time_class") == "daily" for side in ("white", "black")}
-            known += _some(rng, sorted(met - seen), 20)
+            met = kept(f"daily {name}", lambda: rivals(name)) or []
+            known += _some(rng, [p for p in met if p not in seen], 20)
     return found
 
 
@@ -343,27 +476,24 @@ def chesscom_speeds(found: list[dict]) -> list[dict]:
     return [r for p in found if len(r := {s: p[s] for s in SPEEDS if s in p}) > 1]
 
 
-def people(out: str, month: str, minutes: float) -> None:
+def people(out: str, month: str, minutes: float, kept: Kept) -> None:
     """Active Lichess players, and their accounts on Chess.com: linked, or with the same long name."""
-    rng, now, api, names = random.Random(9), time.time(), ChessCom(), set()
-    with urlopen(urllib.request.Request(LICHESS.format(month), headers={"User-Agent": USER_AGENT})) as source:
-        for raw, _ in split(unzstd(source)):
-            names |= {raw[k].decode("utf-8", "replace") for k in (b"White", b"Black") if k in raw}
-            if len(names) >= 30_000:
-                break
-    # Lichess answers for 8,000 names every 10 minutes
-    users = [(u, r) for u in lichess_people(_some(rng, sorted(names), 7800)) if (r := lichess_ratings(u, now))]
-    result = {"lichess": [r for _, r in users if len(r) > 1], "both": [],
-              "classical": [{s: r[s] for s in ("rapid", "classical")} for _, r in users if "rapid" in r and "classical" in r]}
-    linked = [(link, r, "link") for u, r in users if (link := chesscom_link(u))]
-    same = [(u["id"], r, "name") for u, r in users if not chesscom_link(u) and len(u["id"]) >= 9]
+    rng, api = random.Random(9), ChessCom()
+    names, users = kept("names", lambda: lichess_names(month)), []
+    for i in range(0, len(names), 300):
+        users += kept(f"lichess {i}", lambda: lichess_people(names[i:i + 300]))
+    result = {"lichess": [r for _, r, _ in users if len(r) > 1], "both": [],
+              "classical": [{s: r[s] for s in ("rapid", "classical")} for _, r, _ in users if "rapid" in r and "classical" in r]}
+    linked = [(link, r, "link") for _, r, link in users if link]
+    same = [(u, r, "name") for u, r, link in users if not link and len(u) >= 9]
     rng.shuffle(same)
+    end = time.time() + 60 * minutes
     for name, ratings, how in linked + same:
-        if time.time() - now > 60 * minutes:
+        if time.time() > end:
             break
-        if there := chesscom_ratings(api.ask(f"player/{name}/stats"), now):
+        if there := chesscom_person(api, name, kept):
             result["both"].append({"lichess": ratings, "chesscom": there, "how": how})
-    there = daily_people(api, rng, month, time.time() + 60 * minutes)
+    there = daily_people(api, rng, month, time.time() + 60 * minutes, kept)
     result["daily"] = [{s: p[s] for s in ("rapid", "daily")} for p in there if "rapid" in p and "daily" in p]
     result["chesscom"] = chesscom_speeds([p["chesscom"] for p in result["both"]] + there)
     Path(out).write_text(json.dumps(result), encoding="utf-8")
@@ -479,7 +609,6 @@ def table(people_path: str, paths: list[str]) -> str:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="command", required=True)
-    last_month = (datetime.date.today().replace(day=1) - datetime.timedelta(days=1)).strftime("%Y-%m")
     g = sub.add_parser("games", help="positions of people of every rating")
     g.add_argument("site", choices=["lichess", "chesscom"])
     g.add_argument("out")
@@ -489,21 +618,28 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("people", help="the ratings of the same people")
     p.add_argument("out")
     for x in (g, p):
-        x.add_argument("--month", default=last_month, help="YYYY-MM (default: the last one)")
-        x.add_argument("--minutes", type=float, default=20, help="stop after this long (default 20)")
+        x.add_argument("--month", help="YYYY-MM (default: the last one, or the same as before when it goes on)")
+        x.add_argument("--minutes", type=float, default=20, help="stop each part after this long (default 20)")
     sub.add_parser("fit", help="the Maia rating of each group").add_argument("answers", nargs="+")
     sub.add_parser("jumps", help="from one speed to another").add_argument("people")
     t = sub.add_parser("table", help="ratings.csv, and what each clock changes: by Lichess/by Chess.com")
     t.add_argument("people")
     t.add_argument("answers", nargs="+", help="of Lichess by speed, and of both sites by clock")
     opts = ap.parse_args(argv)
-    if opts.command == "games":
-        with open(opts.out, "w", encoding="utf-8", newline="\n") as f:
-            sample = Sample(opts.site, opts.by, opts.games, f, random.Random(1))
-            (lichess_games if opts.site == "lichess" else chesscom_games)(sample, opts.month, opts.minutes)
-        sample.report()
-    elif opts.command == "people":
-        people(opts.out, opts.month, opts.minutes)
+    if opts.command in ("games", "people"):
+        kept = Kept(opts.out, f"games {opts.site} {opts.by}" if opts.command == "games" else "people", opts.month)
+        try:
+            if opts.command == "people":
+                people(opts.out, kept.month, opts.minutes, kept)
+                return 0
+            before = whole_lines(Path(opts.out))
+            with open(opts.out, "a", encoding="utf-8", newline="\n") as f:
+                sample = Sample(opts.site, opts.by, opts.games, f, random.Random(1), before)
+                (lichess_games if opts.site == "lichess" else chesscom_games)(sample, kept.month, opts.minutes, kept)
+            sample.report()
+        except (FetchError, DatabaseError, OSError) as e:
+            print(f"error: {e}. What it had is saved: give the same command again to go on", file=sys.stderr)
+            return 1
     elif opts.command == "fit":
         fit(opts.answers)
     elif opts.command == "table":

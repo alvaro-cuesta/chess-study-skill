@@ -1,14 +1,17 @@
 """data/ratings/measure.py, which makes the measurements behind the table of ratings again."""
+import contextlib
 import importlib.util
 import io
+import itertools
 import json
 import random
+import re
 import sys
 import unittest
 from unittest import mock
 from xml.etree import ElementTree
 
-from helpers import SCRIPTS
+from helpers import SCRIPTS, TempDirTest
 
 spec = importlib.util.spec_from_file_location("measure", SCRIPTS.parent / "data/ratings/measure.py")
 measure = importlib.util.module_from_spec(spec)
@@ -23,13 +26,25 @@ def pgn(white: int, black: int, clock: str = "180+0", event: str = "Rated Blitz 
             f'[WhiteElo "{white}"]\n[BlackElo "{black}"]\n[TimeControl "{clock}"]\n{headers}\n{MOVES} *\n\n')
 
 
+class Nothing(measure.Kept):
+    """Nothing kept from before, and nothing written."""
+
+    def __init__(self):
+        self.found = {}
+
+    def add(self, key, value):
+        self.found[key] = value
+
+
 class Games(unittest.TestCase):
     def sample(self, by="speed", games=2):
         return measure.Sample("lichess", by, games, io.StringIO(), random.Random(1))
 
     def lichess(self, text, sample):
+        ids = itertools.count(1000)
+        text = re.sub("abcd1234", lambda _: f"game{next(ids)}", text)
         with mock.patch.object(measure, "urlopen"), mock.patch.object(measure, "unzstd", return_value=[text.encode()]):
-            measure.lichess_games(sample, "2026-11", 1)
+            measure.lichess_games(sample, "2026-11", 1, Nothing())
         return [json.loads(line) for line in sample.out.getvalue().splitlines()]
 
     def test_keeps_the_moves_of_one_side_with_those_before_and_no_names(self):
@@ -77,7 +92,7 @@ class ChessCom(unittest.TestCase):
     def test_takes_rated_games_and_no_names(self):
         s, asked = measure.Sample("chesscom", "speed", 5, io.StringIO(), random.Random(1)), []
         with mock.patch.object(measure, "http_get_json", side_effect=self.answer(asked)), mock.patch.object(measure.time, "sleep"):
-            measure.chesscom_games(s, "2026-11", 1)
+            measure.chesscom_games(s, "2026-11", 1, Nothing())
         self.assertEqual({k: n for k, n in s.have.items() if n}, {("blitz", 800): 1})
         self.assertIn("https://api.chess.com/pub/player/first/games/2026/11", asked)
         self.assertNotIn("someone", s.out.getvalue())
@@ -96,7 +111,7 @@ class ChessCom(unittest.TestCase):
                               for kind, who in (("daily", "Other"), ("rapid", "Not_this"))]}
         with mock.patch.object(measure, "http_get_json", side_effect=get) as asked, mock.patch.object(measure.time, "sleep"), \
                 mock.patch.object(measure.time, "time", return_value=1000):
-            found = measure.daily_people(measure.ChessCom(), random.Random(1), "2026-11", 1001)
+            found = measure.daily_people(measure.ChessCom(), random.Random(1), "2026-11", 1001, Nothing())
         self.assertEqual(found, [{"rapid": 900, "daily": 1100}])
         self.assertEqual(measure.chesscom_speeds(found + [{"blitz": 800, "rapid": 900, "daily": 1100}]), [{"blitz": 800, "rapid": 900}])
         self.assertNotIn("not_this", str(asked.call_args_list))
@@ -105,11 +120,166 @@ class ChessCom(unittest.TestCase):
         refusal = measure.FetchError("HTTP 429 for x")
         with mock.patch.object(measure, "http_get_json", side_effect=refusal) as get, mock.patch.object(measure.time, "sleep"):
             with self.assertRaises(SystemExit):
-                measure.chesscom_games(self.sample(), "2026-11", 1)
+                measure.chesscom_games(self.sample(), "2026-11", 1, Nothing())
         self.assertEqual(get.call_count, 2)
 
     def sample(self):
         return measure.Sample("chesscom", "speed", 5, io.StringIO(), random.Random(1))
+
+
+class GoesOn(TempDirTest):
+    """A slow step that was cut goes on from what it had, without asking for it again."""
+
+    def setUp(self):
+        super().setUp()
+        self.out = self.dir / "out.jsonl"
+        patch = mock.patch.object(measure.time, "sleep")
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def measure(self, *args, **answers):
+        out, err, code = io.StringIO(), io.StringIO(), 0
+        with contextlib.ExitStack() as stack:
+            for name, how in answers.items():
+                stack.enter_context(mock.patch.object(measure, name, side_effect=how))
+            stack.enter_context(contextlib.redirect_stdout(out))
+            stack.enter_context(contextlib.redirect_stderr(err))
+            try:
+                code = measure.main([args[0], *args[1:-1], str(self.out), *args[-1]])
+            except SystemExit as e:
+                code = 1
+                err.write(str(e))
+        return code, out.getvalue(), err.getvalue()
+
+    def rows(self):
+        return [json.loads(line) for line in self.out.read_text(encoding="utf-8").splitlines()]
+
+    def lichess(self, games, cut=False, *more):
+        def unzstd(_):
+            yield "".join(pgn(r, 3000).replace("abcd1234", f"game{i:04}") for i, r in enumerate(games)).encode()
+            if cut:
+                raise measure.DatabaseError("the .zst file is cut short")
+        return self.measure("games", "lichess", ["--games", "2", *more], unzstd=unzstd, urlopen=lambda _: mock.MagicMock())
+
+    def test_lichess_games(self):
+        code, _, err = self.lichess([900, 1100, 1300], cut=True)
+        self.assertEqual(code, 1)
+        self.assertIn("again to go on", err)
+        before = {r["game"] for r in self.rows()}
+        self.assertEqual(before, {"game0000", "game0001"})
+        with open(self.out, "a", encoding="utf-8") as f:
+            f.write('{"site": "lichess", "ki')  # it was writing when it was killed
+        self.assertEqual(self.lichess([900, 1100, 1300, 1310, 1320])[0], 0)
+        games = [r["game"] for r in self.rows()]
+        self.assertEqual(set(games), before | {"game0002", "game0003"})
+        self.assertEqual(len(games), 4 * measure.POSITIONS)
+
+    def test_what_was_already_read_does_not_count_as_time(self):
+        with mock.patch.object(measure, "EVERY", 1):
+            self.lichess([900, 1100, 1300, 1500], cut=True)
+        kept = measure.Kept(self.out, "games lichess speed", None)
+        self.assertGreaterEqual(kept.found["read"], 1)
+
+    def test_the_month_stays_the_same(self):
+        self.lichess([900], False, "--month", "2026-10")
+        self.assertEqual(measure.Kept(self.out, "games lichess speed", None).month, "2026-10")
+        code, _, err = self.lichess([900], False, "--month", "2026-11")
+        self.assertEqual(code, 1)
+        self.assertIn("2026-10", err)
+        code, _, err = self.measure("games", "lichess", ["--by", "clock"])
+        self.assertEqual(code, 1)
+        self.assertIn("games lichess speed", err)
+
+    def test_never_writes_over_a_file_that_it_cannot_go_on_from(self):
+        self.out.write_text("mine", encoding="utf-8")
+        code, _, err = self.lichess([900])
+        self.assertEqual((code, self.out.read_text(encoding="utf-8")), (1, "mine"))
+        self.assertIn("already exists", err)
+
+    def test_a_month_that_lichess_has_not_published(self):
+        missing = measure.urllib.error.HTTPError("x", 404, "Not Found", {}, None)
+        code, _, err = self.measure("games", "lichess", ["--month", "2026-12"], urlopen=missing)
+        self.assertEqual(code, 1)
+        self.assertIn("2026-12", err)
+        self.assertEqual(self.lichess([900, 1100], False, "--month", "2026-11")[0], 0)
+        self.assertEqual(measure.Kept(self.out, "games lichess speed", None).month, "2026-11")
+
+    def test_says_when_the_games_are_gone(self):
+        self.lichess([900, 1100, 1300])
+        measure.Kept(self.out, "games lichess speed", None).add("read", 2)
+        self.out.unlink()
+        code, _, err = self.lichess([900, 1100, 1300])
+        self.assertEqual(code, 1)
+        self.assertIn("is gone", err)
+
+    def chesscom(self, asked, fails=()):
+        """First has played Second, and Second has played Third."""
+        rivals = {"first": "second", "second": "third", "third": "first"}
+
+        def get(url):
+            asked.append(url.split("/pub/")[1])
+            if url.endswith("/players"):
+                return {"players": ["first"] if "country/PT" in url else []}
+            who = url.split("/player/")[1].split("/")[0]
+            if who in fails:
+                raise fails[who]
+            if url.endswith("/stats"):
+                last = {"date": measure.time.time(), "rd": 40, "rating": 900}
+                return {f"chess_{s}": {"last": last, "record": {"win": 40, "loss": 0, "draw": 0}} for s in ("blitz", "rapid", "daily")}
+            return {"games": [{"rated": True, "rules": "chess", "time_class": c, "time_control": "180", "pgn": pgn(900, 1000),
+                               "url": f"https://www.chess.com/game/live/{who}{c}", "white": {"username": rivals[who], "rating": 1000},
+                               "black": {"username": who, "rating": 900}} for c in ("blitz", "daily")]}
+        return get
+
+    def test_chesscom_games(self):
+        asked, refused = [], measure.FetchError("HTTP 429 for x")
+        code, _, err = self.measure("games", "chesscom", ["--month", "2026-11"], http_get_json=self.chesscom(asked, {"second": refused, "third": refused}))
+        self.assertIn("player/second/games/2026/11", asked)
+        # Refused only once: there is nobody else to ask for
+        code, _, err = self.measure("games", "chesscom", [], http_get_json=self.chesscom(again := []))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(again, ["player/second/games/2026/11", "player/third/games/2026/11"])
+        self.assertEqual({r["game"] for r in self.rows()}, {"firstblitz", "secondblitz", "thirdblitz"})
+        self.assertNotIn("second\"", self.out.read_text(encoding="utf-8"))
+
+    def test_people(self):
+        good = {"rating": 1500, "games": 100, "rd": 45}
+
+        def lichess(request):
+            if request.data is None:
+                return mock.MagicMock()
+            ids = request.data.decode().split(",")
+            sent.append(ids)
+            answer = io.BytesIO(json.dumps([{"id": i, "seenAt": measure.time.time() * 1000, "perfs": {"blitz": good, "rapid": good},
+                                             "profile": {"links": "chess.com/member/first" if i == "someone" else ""}} for i in ids]).encode())
+            return contextlib.nullcontext(answer)
+        lost = measure.FetchError("connection lost while downloading x")
+        ask = {"urlopen": lichess, "unzstd": lambda _: [pgn(900, 1000).encode()]}
+        sent, asked = [], []
+        self.measure("people", ["--month", "2026-11"], http_get_json=self.chesscom(asked, {"second": lost, "third": lost}), **ask)
+        self.out.unlink()
+        again = []
+        code, _, err = self.measure("people", [], http_get_json=self.chesscom(again), **ask)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(len(sent), 1, "Lichess isn't asked again")
+        self.assertIn("player/second/stats", again, "a lost connection isn't an answer")
+        self.assertFalse([u for u in again if u in asked and "second" not in u])
+        found = json.loads(self.out.read_text(encoding="utf-8"))
+        self.assertEqual(found["both"], [{"lichess": {"blitz": 1500, "rapid": 1500}, "chesscom": {"blitz": 900, "rapid": 900, "daily": 900}, "how": "link"}])
+        self.assertEqual(found["daily"], [{"rapid": 900, "daily": 900}] * 3)
+        self.assertNotIn("first", json.dumps(found))
+
+    def test_what_counts_as_refused(self):
+        api = measure.ChessCom()
+        for said, answer in (("not found (404): https://api.chess.com/pub/player/bob403", {}), ("HTTP 410 for player/x429", {}),
+                             ("HTTP 503 for x", None), ("network error for x403", None)):
+            with mock.patch.object(measure, "http_get_json", side_effect=measure.FetchError(said)):
+                self.assertEqual(api.ask("x"), answer, said)
+        self.assertEqual(api.refused, 0)
+        with mock.patch.object(measure, "http_get_json", side_effect=measure.FetchError("network error")) as get, self.assertRaises(SystemExit):
+            for _ in range(20):
+                api.ask("x")
+        self.assertLess(get.call_count, 10)
 
 
 class Ratings(unittest.TestCase):
