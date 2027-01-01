@@ -114,7 +114,7 @@ Engine:
 
 They have no default engine: say which with `--engine`. Choose by what you want to know, and use one, several or none as the moment asks:
 - `stockfish`: the strongest, and the one Lichess analyzes with, so the evals can be compared. For the best moves and lines, and for checking a move or a claim before you teach it, also when it comes from one of the rest.
-- `maia3`: what players of a given rating would play, mistakes included: which mistakes are normal at the user's level, or an opponent for them. It doesn't look ahead, so it isn't for judging moves. `convert_rating.py` says which rating to give it for a given person.
+- `maia3`: what players of a given rating would play, mistakes included: which mistakes are normal at the user's level, an opponent for them, or what an advantage is worth in practice at their level. It doesn't look ahead, so it isn't for judging moves. `convert_rating.py` says which rating to give it for a given person.
 - `lc0` (Leela): known for positional play and long-term plans. For the user who prefers it, or as a second opinion.
 
 Position facts, openings and endgames:

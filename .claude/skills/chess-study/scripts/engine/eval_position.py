@@ -43,6 +43,11 @@ With --elo:
   ask again and it can be another one. A rating's likeliest move is stronger than a player of
   that rating: it is what most of them agree on. It sees the moves before the position too: give
   it the PGN if you can, not a FEN.
+- maia3 also gives the score that the side to move can expect from there, against somebody of the
+  same rating (a draw is half a point). It says how much an advantage is worth in practice at that
+  level, which Stockfish's win% overstates: a player of about 1500 scored 69% from positions with a win%
+  of 80 to 90, and maia3 expected 69%. It's a judgment at a glance, which can miss a tactic, so it
+  doesn't say who is better or whether a move was a mistake. In bullet, a big advantage is worth less than it says.
 - The rest play at full strength without it. With stockfish, it lowers that: "would play" is its
   move at that strength, and the lines above it are what it sees. The rating is on the engine's
   own scale, only roughly like a person's, and an engine that is made weaker still doesn't err
@@ -88,6 +93,7 @@ MAIA3_RATINGS = (600, 2600)  # what its authors use: outside, it answers all the
 FEW_PIECES = 7  # where the endgame tables matter: tablebase.py has these positions, the local tables up to 5
 MAIA3_MOVES = 20  # the most moves that Maia-3 gives chances for
 POLICY = re.compile(r"policy ([a-h][1-8][a-h][1-8][qrbn]?) ([\d.]+)$")  # what maia3_uci.py adds for each move
+VALUE = re.compile(r"value (\d+) (\d+) (\d+)$")  # and for the position: win, draw and loss, in thousandths
 
 
 def moves_of(board: chess.Board, text: str) -> list[chess.Move]:
@@ -99,7 +105,7 @@ def ratings(text: str) -> list[int]:
 
 
 def _people(engine, board: chess.Board, only: list[chess.Move] | None, count: int) -> dict:
-    """Maia-3: the chances of the likely moves (or of `only`), and one drawn with them."""
+    """Maia-3: the chances of the likely moves (or of `only`), one drawn with them, and the score to expect."""
     texts = []
     with engine.analysis(board, chess.engine.Limit(nodes=1),
                          multipv=min(MAIA3_MOVES, board.legal_moves.count())) as analysis:
@@ -108,13 +114,16 @@ def _people(engine, board: chess.Board, only: list[chess.Move] | None, count: in
     chances = {board.parse_uci(m[1]): float(m[2]) for m in map(POLICY.match, texts) if m}
     if not chances:
         raise ChessError("maia3 gave no chances for the moves")
+    value = next((list(map(int, m.groups())) for m in map(VALUE.match, texts) if m), None)
     ordered = sorted(chances, key=lambda m: -chances[m])
     shown = only or ordered[:max(count, 5)]
     played = random.choices(ordered, [chances[m] + 1e-9 for m in ordered])[0]
     return {"moves": [{"move": board.san(m), "uci": m.uci(),
                        "chance": round(chances[m], 4) if m in chances else None} for m in shown],
             "others": round(max(0.0, 1 - sum(chances.get(m, 0) for m in shown)), 4),
-            "least_shown": round(chances[ordered[-1]], 4), "plays": board.san(played)}
+            "least_shown": round(chances[ordered[-1]], 4), "plays": board.san(played),
+            "expected": value and {"side": "White" if board.turn else "Black", "score": (value[0] + value[1] / 2) / 1000,
+                                   **{k: v / 1000 for k, v in zip(("win", "draw", "loss"), value)}}}
 
 
 def _limited(engine, board: chess.Board, limit, only: list[chess.Move] | None, opts) -> dict:
@@ -177,6 +186,9 @@ def play_like(opts, kind: str) -> int:
                   else f"  under {a['least_shown']:.1%}  {m['move']}")
         if a.get("others"):
             print(f"  {a['others']:6.1%}  other moves")
+        if e := a.get("expected"):
+            print(f"  expected score from here: {e['score']:.0%} for {e['side']} "
+                  f"(win {e['win']:.0%}, draw {e['draw']:.0%}, loss {e['loss']:.0%})")
         for i, l in enumerate(a.get("lines", []), 1):
             print(f"{i}. {l['move']:8} {l['eval']:>6}  (d{l['depth']})  {l['line']}")
         print(f"  would play: {a['plays']}" + (" (drawn at random with these chances)" if base(kind) == "maia3" else ""))

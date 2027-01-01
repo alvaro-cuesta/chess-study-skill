@@ -84,7 +84,7 @@ Use words, with the number in brackets when it helps:
 
 - The tools give evals from White's point of view. Say them from the focused player's side ("you were clearly better", "+2 for you"), or say which sign favors whom.
 - Win% from `analyze_game.py` is the clearest way to show what a mistake cost ("your winning chances went from about 50% to 23%").
-- These words describe the engine's verdict, not practical chances: at club level, and with little time on the clock, a "winning" position is often still a fight. Say so when it matters.
+- These words describe the engine's verdict, not practical chances: at club level, and with little time on the clock, a "winning" position is often still a fight. Say so when it matters. `eval_position.py --engine maia3 --elo <rating>` gives the score that players of a rating can expect from a position.
 - An eval is not a reason. Never say "this is bad because the engine says −2"; find the concrete line or idea behind it.
 - Positions that are lost anyway: say so, and look for the move where it got lost instead.
 - Say when several moves were fine and only one was bad. The user doesn't need to find the engine's first choice every time; `eval_position.py --multipv 5` shows how many moves keep the evaluation.

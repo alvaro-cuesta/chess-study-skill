@@ -53,6 +53,16 @@ class Eval(TempDirTest):
         self.assertEqual([(m["move"], m["chance"]) for m in r["moves"]], [("e4", 0.6), ("d4", 0.3), ("Nf3", 0.1)])
         self.assertEqual((r["plays"], r["others"]), ("d4", 0))
 
+    def test_the_score_that_people_can_expect(self):
+        policy = "value 600 100 300|policy e2e4 0.6|policy d2d4 0.3"
+        expected = json.loads(self.people("--elo", 1500, "--json", policy=policy))["answers"][0]["expected"]
+        self.assertEqual(expected, {"side": "White", "score": 0.65, "win": 0.6, "draw": 0.1, "loss": 0.3})
+        self.assertIn("expected score from here: 65% for White (win 60%, draw 10%, loss 30%)",
+                      self.people("--elo", 1500, policy=policy))
+        self.assertIn("65% for Black", self.people("--elo", 1500, "--line", "a3",
+                                                   policy="value 600 100 300|policy e7e5 0.6|policy d7d5 0.3"))
+        self.assertNotIn("expected score", self.people("--elo", 1500))
+
     def test_maia_needs_a_rating_and_the_rest_play_at_full_strength_without_one(self):
         code, out, err = self.ask(*POSITION, "--engine", "maia3")
         self.assertEqual((code, out), (1, ""))
