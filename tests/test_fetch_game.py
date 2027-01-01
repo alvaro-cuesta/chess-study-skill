@@ -69,6 +69,10 @@ class ParseRef(unittest.TestCase):
             with self.subTest(raw), self.assertRaises(FetchError):
                 fetch_game.parse_ref(raw)
 
+    def test_the_link_of_a_puzzle_leads_to_its_tool(self):
+        with self.assertRaisesRegex(FetchError, "use puzzles.py"):
+            fetch_game.parse_ref("https://lichess.org/training/0XnGM")
+
     def test_chesscom_event_links_point_to_the_lichess_broadcast(self):
         # The round number was taken for a game id: "04" was looked up as live game 4.
         with self.assertRaisesRegex(FetchError, "lichess.org/api/broadcast/search"):

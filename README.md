@@ -40,6 +40,7 @@ Anything you'd ask a coach sitting next to you. There are no commands to learn, 
 **To work it out yourself**
 - "Go over my last game with me, but ask me questions instead of giving me the answers."
 - "Don't tell me the move yet, just give me a hint."
+- "Find me a puzzle that most people of about 1500 on Lichess can solve."
 - "I understand it now, but I'd never see it during a game. What should I look for?"
 
 **About how you play**

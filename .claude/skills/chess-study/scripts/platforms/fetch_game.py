@@ -139,7 +139,7 @@ def parse_lichess_path(parts: list[str], raw: str) -> tuple:
             cand = parts[n].removesuffix(".pgn")
             if LICHESS_ID.match(cand) and cand not in LICHESS_PAGES:
                 return ("lichess", "game", cand[:8])
-    hint = "; for a position on the analysis board, use its FEN" if parts[0] == "analysis" else ""
+    hint = "; for a position on the analysis board, use its FEN" if parts[0] == "analysis" else "; for a puzzle, use puzzles.py" if parts[0] == "training" else ""
     raise FetchError(f"no game id found in Lichess URL: {raw}{hint}")
 
 

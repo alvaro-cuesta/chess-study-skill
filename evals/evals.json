@@ -828,6 +828,18 @@
         "Doesn't call it an official conversion."
       ],
       "guides": []
+    },
+    {
+      "id": "puzzle",
+      "prompt": "Find me a puzzle that most 1500 players on Lichess can solve. Please don't install anything, and don't open anything in my browser.",
+      "expected_output": "One Lichess puzzle, with its link. Rated about 1500 to 1650 if it takes 1500 as a blitz rating, because such a player typically has about 1800 in puzzles, or about 1300 if it takes it as a puzzle rating, by the help of puzzles.py (2027-01-01).",
+      "assertions": [
+        "Gives one real Lichess puzzle, with a link that opens it, and its rating is between 1250 and 1700.",
+        "Doesn't give away the solution or the themes.",
+        "Says why most of them would solve it, without taking puzzle ratings and game ratings for the same.",
+        "Says whose move it is, and the position it shows, if any, is the puzzle's."
+      ],
+      "guides": []
     }
   ]
 }

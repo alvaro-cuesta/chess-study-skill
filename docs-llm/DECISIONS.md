@@ -43,6 +43,14 @@ A decision can change when its reason has. Before you go against one, tell the u
 - **`.7z` files are read by hand, with the `lzma` of Python** (2026-12-29).
   *Why:* the correspondence games only come that way, Python doesn't read the container, and few people have 7-Zip. The `tar` of Windows 10 fails with them and leaves a file of the right size, full of zeros. For `.zst` there is nothing in Python before 3.14, so the online games need that or the `zstd` program.
 
+## Puzzles
+
+- **`puzzles.py` gets Lichess puzzles by rating, theme or opening** (the user asked for it, 2027-01-01). Their example, "find me a puzzle that most 1500 players in Lichess can solve", isn't about coaching, and needed something that the skill didn't have.
+- **It asks two places, because each lacks something.** By rating, Lichess's dataset on Hugging Face, whose search server takes exact ratings but not themes. By theme or opening, Lichess's API first, and then the dataset for what is missing. If the dataset doesn't answer, the API does alone.
+  *Why:* the API only takes five difficulties, without an account always the same: one call had a single puzzle between 1550 and 1650, and nearly none came under 650 or over 2200. It also repeats the same 50 for a while. Turned down: the first megabytes of the public file, which are a random sample (78,606 puzzles in 4 MB), because reading `.zst` needs Python 3.14 or another program; and shipping a sample with the skill (10,000 in 0.6 MB), which needs no network but adds a file to keep up to date, for a tool that nearly always has one. It would be the way if the dataset's server turns out to fail often.
+- **Its help says how puzzle ratings compare with game ratings,** and there is no option to convert them.
+  *Why:* without that, "a 1500 player" gets puzzles of 1500, which are easy for them: the typical one has about 1800 in puzzles. It comes from 381 people in 900 random games with 50 puzzles or more (`.cache/puzzles/2027-01-01/`), 24 to 60 in each step of 200 points, and only from Lichess. People who hardly do puzzles aren't in it.
+
 ## The user's files
 
 - The user's files go in the data folder, and what the tools can get again in the cache. The docs call them `data/` and `.cache/`, wherever they are. `.dist/` stays out of both: it belongs to the skill, not to the user. The tools take these paths from `paths.py`, never written by hand, and call its `need()` before they save anything.

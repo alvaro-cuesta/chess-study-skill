@@ -48,6 +48,7 @@ PROBES = {
     "raw.githubusercontent.com": "https://raw.githubusercontent.com/CallOn84/LeelaNets/HEAD/README.md",
     "storage.lczero.org": "https://storage.lczero.org/",
     "huggingface.co": "https://huggingface.co/api/models/UofTCSSLab/Maia3-5M",
+    "datasets-server.huggingface.co": "https://datasets-server.huggingface.co/is-valid?dataset=Lichess/chess-puzzles",
     "us.aws.cdn.hf.co": "https://us.aws.cdn.hf.co/",
     "download.pytorch.org": "https://download.pytorch.org/whl/cpu/torch/",
     "download-r2.pytorch.org": "https://download-r2.pytorch.org/",
@@ -65,6 +66,7 @@ FEATURES = {
     "explorer": ("Opening explorer (explorer.py)", ["explorer.lichess.org"]),
     "tablebase": ("Endgame tablebase (tablebase.py), and downloading endgame tables "
                   "(install_syzygy.py)", ["tablebase.lichess.org"]),
+    "puzzles": ("Lichess puzzles (puzzles.py)", ["lichess.org", "datasets-server.huggingface.co"]),
     "chesscom": ("Chess.com games, players and histories", ["www.chess.com", "api.chess.com"]),
     "stockfish": ("Installing Stockfish (install_engine.py stockfish)",
                   ["github.com", "release-assets.githubusercontent.com"]),  # api.github.com only for the latest
