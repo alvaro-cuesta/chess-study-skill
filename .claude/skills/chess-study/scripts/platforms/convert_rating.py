@@ -160,6 +160,8 @@ def usually(start: str, name: str, level: float) -> str | None:
     faster = FASTEST_FIRST.index(after) < FASTEST_FIRST.index(before)
     if (start, name) == ("chesscom-blitz", "chesscom-rapid") and level < LOW_RAPID:
         return "less"
+    if (start, name) == ("lichess-rapid", "chesscom-rapid") and level < ENDS[0]:
+        return "more"  # and not the other way, which is right
     if {start, name} == set(LOW_THERE) and level < LOW_THERE[start]:
         return "more" if faster else "less"
     if level < ENDS[0]:
@@ -354,7 +356,8 @@ def not_measured(answer: dict) -> str:
 def what_usually(start: str, rating: int, side: str) -> str:
     """What "usually more" or "usually less" means for a rating guessed from this one."""
     if side == "more":
-        return "Where it says \"usually more\", people this low usually have 70 to 130 points more than that, or 100 to 200 from rapid to bullet."
+        rapid = "to bullet or to Chess.com's rapid" if start == "lichess-rapid" else "from rapid to bullet"
+        return f"Where it says \"usually more\", people this low usually have 70 to 130 points more than that, or 100 to 200 {rapid}."
     if start == PUZZLE:
         return "Where it says \"usually less\", people this low in puzzles usually have 130 to 230 points less than that."
     if rating < 1000:

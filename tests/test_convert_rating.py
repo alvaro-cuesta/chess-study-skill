@@ -315,6 +315,13 @@ class ConvertRating(unittest.TestCase):
         self.assertNotIn("usually", run("600", *ask, "lichess-rapid")[1])
         self.assertIn("this high", run("2400", "--from", "lichess-rapid", "--to", "lichess-bullet")[1])
 
+    def test_rapid_from_a_low_rapid_on_lichess_is_too_low_on_chesscom(self):
+        ask = "--from", "lichess-rapid", "--to", "chesscom-rapid"
+        for rating, side in (("950", "more"), ("1100", "more"), ("1150", None), ("1650", None), ("2400", None)):
+            self.assertEqual(data(rating, *ask)["to"]["chesscom-rapid"].get("usually"), side, rating)
+        self.assertIn("100 to 200 to bullet or to Chess.com's rapid", run("1000", *ask)[1])
+        self.assertNotIn("usually", run("400", "--from", "chesscom-rapid", "--to", "lichess-rapid")[1], "the other way it's right")
+
     def test_between_bullet_and_rapid_on_chesscom_it_misses_at_the_bottom(self):
         out = run("950", "--from", "chesscom-bullet", "--to", "chesscom-rapid")[1]
         self.assertIn("(usually less)", out)
