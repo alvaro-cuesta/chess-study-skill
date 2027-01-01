@@ -138,7 +138,7 @@ A decision can change when its reason has. Before you go against one, tell the u
 - **Chess.com's bullet and rapid columns come half from Lichess's and half from the people who play several speeds on Chess.com** (2027-01-01).
   *Why:* made only from Lichess's, they didn't fit each other, and its bullet was too high. Only from the people there, Maia's number, which is what the table is for, moves too far from what the moves say (`METHOD.md`, "How the signals become the table").
 - **ChessGoals' table is another signal, not the truth** (the user's point, 2027-01-01). Ours is compared with it (`chessgoals.csv`, by `compare.py`), and isn't corrected to match it.
-  *Why:* it has biases of its own that we can't measure, so a difference only says where to look for more data. The file has only the differences because their tables have no license.
+  *Why:* it has biases of its own that we can't measure, so a difference only says where to look for more data. It isn't mixed into ours as a third signal either, because then it could no longer serve as an independent check. That is the main reason, and would hold with a license too. The lack of one is why the file has only the differences.
 - **Guessing a rating at another speed uses the same table, and the tool says which way it misses at both ends** (2027-01-01). There are no separate numbers for guesses.
   *Why:* a curve made only for guessing was hardly closer to people it hadn't seen (`METHOD.md`, "How far off it can be"). The old warning, "come out too extreme", came with every guess, also in the middle, where it isn't true, and didn't say which way.
 - `support/maia3_uci.py` and `support/maia3_many.py` stay, although the tools are for any engine.
