@@ -20,18 +20,19 @@ class EngineServer(TempDirTest):
     """The real server, in a thread of the test, driving fake_engine.py. Tools reach it as
     always: through chesskit.open_engine and engine_relay.py."""
 
-    def start(self, name="e", idle=60):
+    def start(self, name="e"):
         with mock.patch("engine_server.subprocess.Popen",
                         side_effect=lambda cmd, **kw: real_popen([sys.executable, str(FAKE_ENGINE)], **kw)), \
                 mock.patch("engines.engine_command", return_value=["fake"]), \
                 mock.patch("chesskit.syzygy_path", return_value=None):
-            server = engine_server.Server(name, "stockfish", 1, 16, idle)
+            server = engine_server.Server(name, "stockfish", 1, 16, 60)
         thread = threading.Thread(target=server.serve, daemon=True)
         thread.start()
         def end():  # a real server's pipes close with its process
             server.stopping.set()
             thread.join(10)
-            server.proc.stdin.close()
+            with contextlib.suppress(OSError):  # what a tool's thread couldn't send to the ended engine
+                server.proc.stdin.close()
             server.proc.stdout.close()
 
         self.addCleanup(end)
@@ -53,7 +54,8 @@ class EngineServer(TempDirTest):
             with contextlib.suppress(chess.engine.EngineError):
                 search.stop()
                 search.wait()
-            engine.close()
+            engine.close()  # kills the relay without waiting for it
+            engine.returncode.result(10)  # Windows can't delete the test's folder while it runs there
 
         self.addCleanup(end)
         return engine, search
@@ -157,8 +159,9 @@ class EngineServer(TempDirTest):
         self.assertIn("e: Fake 1, 1 threads", run(engine_server.main, "list")[1])
 
     def test_stops_when_idle_but_not_while_in_use(self):
-        _, thread = self.start(idle=0.5)
+        server, thread = self.start()
         engine, search = self.busy()
+        server.idle = 0.5  # only now: on a busy computer, the tool can take longer than that to connect
         time.sleep(1.2)
         self.assertTrue(thread.is_alive())
         search.stop()
