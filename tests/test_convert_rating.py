@@ -53,7 +53,7 @@ class ConvertRating(unittest.TestCase):
         for clock, elo in ("3+2", 1500), ("1+0", 1120):
             self.assertAlmostEqual(data("1010", "--from", "chesscom-blitz", "--to", "maia", "--clock", clock)["to"]["maia"]["elo"], elo, delta=30)
         got = data("1500", "--from", "Lichess blitz", "--to", "Chess.com blitz")["to"]["chesscom-blitz"]
-        self.assertEqual(got, {"rating": 1120, "within": 100})
+        self.assertEqual(got, {"rating": 1100, "within": 100})
 
     def test_everything_without_to(self):
         code, out, _ = run("1500", "--from", "lichess-blitz")

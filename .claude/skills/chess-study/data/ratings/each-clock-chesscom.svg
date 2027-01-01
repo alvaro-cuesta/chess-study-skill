@@ -28,14 +28,14 @@
 <text x="222.5" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">1800</text>
 <text x="305.8" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">2200</text>
 <text x="181.0" y="372.0" fill="#666666" text-anchor="middle" font-weight="400">Maia-3&#x27;s rating in the table</text>
-<polyline points="56.0,285.6 76.8,288.8 97.6,291.8 118.4,294.6 139.3,297.2 160.1,299.6 180.9,302.0 201.7,304.3 222.5,306.6 243.3,308.9 264.2,311.4 285.0,314.1 305.8,317.1" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#84b9f3" stroke-width="2"/>
-<polyline points="56.0,202.3 76.8,207.2 97.6,211.7 118.4,215.9 139.3,219.6 160.1,222.9 180.9,225.8 201.7,228.2 222.5,230.1 243.3,231.5 264.2,232.4 285.0,232.6 305.8,232.3" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#519ced" stroke-width="2"/>
-<polyline points="56.0,220.2 76.8,214.1 97.6,208.5 118.4,203.6 139.3,199.3 160.1,195.7 180.9,192.9 201.7,190.9 222.5,189.8 243.3,189.7 264.2,190.7 285.0,192.9 305.8,196.3" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#2370cd" stroke-width="2"/>
-<polyline points="56.0,220.0 76.8,211.8 97.6,204.8 118.4,198.9 139.3,194.2 160.1,190.7 180.9,188.5 201.7,187.5 222.5,187.7 243.3,189.2 264.2,192.1 285.0,196.3 305.8,201.9" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#1757ac" stroke-width="2"/>
-<text x="312.0" y="200.3" fill="#191919" text-anchor="start" font-weight="400">5+0</text>
-<text x="312.0" y="214.3" fill="#191919" text-anchor="start" font-weight="400">10+0</text>
-<text x="312.0" y="236.3" fill="#191919" text-anchor="start" font-weight="400">3+0</text>
-<text x="312.0" y="321.1" fill="#191919" text-anchor="start" font-weight="400">1+0</text>
+<polyline points="56.0,284.8 76.8,288.7 97.6,292.3 118.4,295.5 139.3,298.6 160.1,301.4 180.9,304.1 201.7,306.6 222.5,309.0 243.3,311.3 264.2,313.7 285.0,316.1 305.8,318.7" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#84b9f3" stroke-width="2"/>
+<polyline points="56.0,208.1 76.8,211.1 97.6,214.0 118.4,216.7 139.3,219.2 160.1,221.6 180.9,223.8 201.7,225.9 222.5,227.7 243.3,229.4 264.2,230.9 285.0,232.3 305.8,233.5" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#519ced" stroke-width="2"/>
+<polyline points="56.0,236.1 76.8,227.3 97.6,219.3 118.4,212.2 139.3,206.0 160.1,200.8 180.9,196.9 201.7,194.2 222.5,193.0 243.3,193.4 264.2,195.6 285.0,199.8 305.8,206.4" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#2370cd" stroke-width="2"/>
+<polyline points="56.0,218.6 76.8,211.6 97.6,205.5 118.4,200.4 139.3,196.3 160.1,193.2 180.9,191.2 201.7,190.2 222.5,190.4 243.3,191.7 264.2,194.2 285.0,198.0 305.8,203.1" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#1757ac" stroke-width="2"/>
+<text x="312.0" y="207.1" fill="#191919" text-anchor="start" font-weight="400">10+0</text>
+<text x="312.0" y="221.1" fill="#191919" text-anchor="start" font-weight="400">5+0</text>
+<text x="312.0" y="237.5" fill="#191919" text-anchor="start" font-weight="400">3+0</text>
+<text x="312.0" y="322.7" fill="#191919" text-anchor="start" font-weight="400">1+0</text>
 <text x="390.0" y="70.0" fill="#191919" text-anchor="start" font-weight="600">1 or 2 seconds more a move</text>
 <line x1="390" x2="640" y1="334.0" y2="334.0" stroke="#e4e4e4"/>
 <text x="382.0" y="338.0" fill="#666666" text-anchor="end" font-weight="400">-500</text>
@@ -62,10 +62,10 @@
 <text x="556.5" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">1800</text>
 <text x="639.8" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">2200</text>
 <text x="515.0" y="372.0" fill="#666666" text-anchor="middle" font-weight="400">Maia-3&#x27;s rating in the table</text>
-<polyline points="390.0,195.4 410.8,199.2 431.6,202.4 452.4,205.1 473.3,207.1 494.1,208.6 514.9,209.5 535.7,209.8 556.5,209.5 577.3,208.6 598.2,207.0 619.0,204.9 639.8,202.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#84b9f3" stroke-width="2"/>
-<polyline points="390.0,201.8 410.8,200.8 431.6,199.9 452.4,199.0 473.3,198.2 494.1,197.6 514.9,197.1 535.7,196.7 556.5,196.5 577.3,196.6 598.2,196.8 619.0,197.4 639.8,198.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#519ced" stroke-width="2"/>
-<text x="646.0" y="202.2" fill="#191919" text-anchor="start" font-weight="400">3+2</text>
-<text x="646.0" y="216.2" fill="#191919" text-anchor="start" font-weight="400">2+1</text>
+<polyline points="390.0,194.6 410.8,199.1 431.6,202.9 452.4,206.0 473.3,208.6 494.1,210.5 514.9,211.7 535.7,212.3 556.5,212.1 577.3,211.3 598.2,209.7 619.0,207.3 639.8,204.1" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#84b9f3" stroke-width="2"/>
+<polyline points="390.0,201.3 410.8,198.4 431.6,195.6 452.4,193.1 473.3,190.9 494.1,188.9 514.9,187.3 535.7,186.0 556.5,185.2 577.3,184.9 598.2,185.2 619.0,186.2 639.8,187.9" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#519ced" stroke-width="2"/>
+<text x="646.0" y="191.9" fill="#191919" text-anchor="start" font-weight="400">3+2</text>
+<text x="646.0" y="208.1" fill="#191919" text-anchor="start" font-weight="400">2+1</text>
 <text x="724.0" y="70.0" fill="#191919" text-anchor="start" font-weight="600">3 seconds or more</text>
 <line x1="724" x2="974" y1="334.0" y2="334.0" stroke="#e4e4e4"/>
 <text x="716.0" y="338.0" fill="#666666" text-anchor="end" font-weight="400">-500</text>
@@ -92,8 +92,8 @@
 <text x="890.5" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">1800</text>
 <text x="973.8" y="352.0" fill="#666666" text-anchor="middle" font-weight="400">2200</text>
 <text x="849.0" y="372.0" fill="#666666" text-anchor="middle" font-weight="400">Maia-3&#x27;s rating in the table</text>
-<polyline points="724.0,193.7 744.8,185.5 765.6,178.4 786.4,172.5 807.3,167.6 828.1,163.9 848.9,161.4 869.7,160.1 890.5,160.0 911.3,161.1 932.2,163.5 953.0,167.3 973.8,172.5" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#1757ac" stroke-width="2"/>
-<polyline points="724.0,198.0 744.8,183.0 765.6,170.1 786.4,159.5 807.3,150.9 828.1,144.4 848.9,140.1 869.7,137.7 890.5,137.5 911.3,139.1 932.2,142.8 953.0,148.4 973.8,155.8" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#0e3d7e" stroke-width="2"/>
-<text x="980.0" y="159.8" fill="#191919" text-anchor="start" font-weight="400">15+10</text>
-<text x="980.0" y="176.5" fill="#191919" text-anchor="start" font-weight="400">10+5</text>
+<polyline points="724.0,192.3 744.8,185.3 765.6,179.2 786.4,174.0 807.3,169.7 828.1,166.4 848.9,164.1 869.7,162.8 890.5,162.6 911.3,163.6 932.2,165.7 953.0,169.0 973.8,173.7" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#1757ac" stroke-width="2"/>
+<polyline points="724.0,196.3 744.8,182.7 765.6,171.0 786.4,161.2 807.3,153.2 828.1,147.1 848.9,142.9 869.7,140.6 890.5,140.1 911.3,141.5 932.2,144.8 953.0,149.9 973.8,156.9" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#0e3d7e" stroke-width="2"/>
+<text x="980.0" y="160.9" fill="#191919" text-anchor="start" font-weight="400">15+10</text>
+<text x="980.0" y="177.7" fill="#191919" text-anchor="start" font-weight="400">10+5</text>
 </svg>

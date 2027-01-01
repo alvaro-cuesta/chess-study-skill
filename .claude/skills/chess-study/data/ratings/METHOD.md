@@ -1,6 +1,6 @@
 # How the table of ratings was made
 
-Measured on 2026-12-30. On 2027-01-01, Chess.com's bullet and rapid were corrected from the same measurements, and then the clocks of bullet and rapid were measured again with many more games. You don't need this file to convert a rating: `convert_rating.py` does it, and its `--help` says how far to trust it. This is for whoever wants to check the table, correct it or make it again.
+Measured on 2026-12-30. On 2027-01-01, Chess.com's bullet and rapid were corrected from the same measurements, and then every time control from 1+0 to 15+10 was measured again with many more games. You don't need this file to convert a rating: `convert_rating.py` does it, and its `--help` says how far to trust it. This is for whoever wants to check the table, correct it or make it again.
 
 The tool reads its numbers from three files here, so correct them there:
 
@@ -45,7 +45,7 @@ For each group of players, we took positions after move 10 from their rated game
 - Lichess: 23,940 positions, from the start of the [open database](https://database.lichess.org) (CC0).
 - Chess.com: 26,394 positions, through its public API: random players from the lists of 12 countries, then their opponents, until every rating had enough.
 
-**The groups are 200 points wide, and narrower ones weren't considered at the time.** They only make sure that every level has enough games: the curve is fitted to each player's own rating, not to the group's. So groups of 100 with the same number of games in all should give almost the same (not tried). More games would help more, above all at both ends. For the time controls, only every other group was used (800 to 999, 1200 to 1399...), to ask for less, and the curve covers the gaps.
+**The groups are 200 points wide, and narrower ones weren't considered at the time.** They only make sure that every level has enough games: the curve is fitted to each player's own rating, not to the group's. So groups of 100 with the same number of games in all should give almost the same (not tried). More games would help more, above all at both ends. For the time controls, the first games were only from every other group (800 to 999, 1200 to 1399...), to ask for less, and the new ones are from all of them.
 
 The Maia rating that fits each group, with all its time controls together:
 
@@ -66,28 +66,28 @@ The lines are the curves, and each dot is a group of 200 points by itself. On Li
 
 ### The clock
 
-The same for each time control on Lichess (75,817 positions). On both sites, the clocks of bullet and rapid have four to five times as many as those of blitz, because they were the least sure: 1 January 2027 added games of October 2026 on Lichess and of December on Chess.com.
+The same for each time control on Lichess (116,072 positions). On both sites, each one has 11,000 to 14,000 positions, from 2,250 to 2,800 games. The first 500 to 600 games of each were too few, so on 1 January 2027 we added games of October 2026 on Lichess and of December on Chess.com.
 
 | Lichess rating | 1+0 | 2+1 | 3+0 | 5+0 | 3+2 | 5+3 | 10+0 | 10+5 | 15+10 |
 |---|---|---|---|---|---|---|---|---|---|
-| 900 | 810 | 1200 | 950 | 1010 | 1000 | 990 | 870 | 910 | 920 |
-| 1300 | 1160 | 1540 | 1340 | 1360 | 1440 | 1460 | 1280 | 1340 | 1380 |
-| 1700 | 1480 | 1840 | 1740 | 1720 | 1860 | 1920 | 1700 | 1770 | 1840 |
-| 2100 | 1780 | 2110 | 2130 | 2090 | 2240 | 2360 | 2140 | 2190 | 2290 |
+| 900 | 810 | 1200 | 920 | 990 | 1000 | 1050 | 870 | 910 | 920 |
+| 1300 | 1160 | 1540 | 1290 | 1400 | 1430 | 1480 | 1280 | 1340 | 1380 |
+| 1700 | 1480 | 1840 | 1680 | 1780 | 1830 | 1910 | 1700 | 1770 | 1840 |
+| 2100 | 1780 | 2110 | 2080 | 2150 | 2190 | 2320 | 2140 | 2190 | 2290 |
 
-An increment matters more than the minutes: 3+0 and 5+0 come out the same, and 2+1 is 330 to 390 above 1+0. Here the margin is 50 to 100 points, and more at 2500.
+An increment matters more than the minutes: 2+1 is 330 to 390 above 1+0, and 3+2 is 80 to 150 above 3+0, with 5+0 in between. The margin is about 30 to 60 points, and more at both ends.
 
-The same on Chess.com (75,826 positions):
+The same on Chess.com (108,819 positions):
 
 | Chess.com rating | 1+0 | 2+1 | 3+0 | 5+0 | 3+2 | 10+0 | 10+5 | 15+10 |
 |---|---|---|---|---|---|---|---|---|
-| 500 | 810 | 1130 | 1070 | 1040 | 1090 | 850 | 950 | 920 |
-| 900 | 1090 | 1420 | 1330 | 1400 | 1410 | 1200 | 1300 | 1330 |
-| 1300 | 1350 | 1700 | 1590 | 1720 | 1700 | 1530 | 1630 | 1700 |
-| 1700 | 1590 | 1970 | 1840 | 1990 | 1970 | 1850 | 1950 | 2030 |
-| 2100 | 1800 | 2230 | 2090 | 2220 | 2210 | 2150 | 2250 | 2320 |
+| 500 | 810 | 1130 | 1050 | 990 | 1100 | 850 | 950 | 920 |
+| 900 | 1090 | 1420 | 1340 | 1400 | 1450 | 1200 | 1300 | 1330 |
+| 1300 | 1350 | 1700 | 1610 | 1730 | 1760 | 1530 | 1630 | 1700 |
+| 1700 | 1590 | 1970 | 1860 | 1990 | 2030 | 1850 | 1950 | 2030 |
+| 2100 | 1800 | 2230 | 2090 | 2180 | 2260 | 2150 | 2250 | 2320 |
 
-In the three clocks of rapid, both sites agree within 85 points from Maia 1400 up, and at 1000 all three add 150 to 190 less on Chess.com. With the first games, 15+10 seemed to add 120 to 160 less there up to 1800, which from 1400 up was mostly chance: 500 games for a clock are too few to tell such things.
+In the three clocks of rapid, both sites agree within 95 points from Maia 1400 up, and at 1000 all three add 145 to 180 less on Chess.com. With the first games, 15+10 seemed to add 120 to 160 less there up to 1800, which from 1400 up was mostly chance: 500 games for a clock are too few to tell such things.
 
 What the clock adds to the number in the table, or takes away, on each site:
 
@@ -95,7 +95,13 @@ What the clock adds to the number in the table, or takes away, on each site:
 
 ![What each time control changes on Chess.com, by its increment](each-clock-chesscom.svg)
 
-**Each site has its own figures** since 1 January 2027. Before, `clocks.csv` had the average of both, which was wrong for both wherever they differ: in 1+0, Maia's number came out 35 to 150 too high for a Chess.com rating. We made the figures in both ways from the first games, and judged them with the new ones, which hadn't been used: with the average, Maia's number in bullet was 58 points off on average, and with each site's own, 39. The worst was the same (164 and 163). In the same way, with 12,599 new games of rapid, the average was 68 points off and each site's own figures 54. Nearly all the gain is on Lichess (30 instead of 53): on Chess.com both were about as good, because the first games were too few. Blitz hasn't been tested like this. Part of what separates the sites at the same clock is chance, above all at the bottom.
+**Each site has its own figures** since 1 January 2027. Before, `clocks.csv` had the average of both, which was wrong for both wherever they differ: in 1+0, Maia's number came out 35 to 150 too high for a Chess.com rating. We made the figures in both ways from the first games, and judged them with the new ones, which hadn't been used: with the average, Maia's number in bullet was 58 points off on average, and with each site's own, 39. The worst was the same (164 and 163). In the same way, with 12,599 new games of rapid, the average was 68 points off and each site's own figures 54. Nearly all the gain is on Lichess (30 instead of 53): on Chess.com both were about as good, because the first games were too few. In blitz, with 14,653 new games, each site's own figures were even worse than the average, 38 against 31, for the same reason. So we tried once more with all the games, making the figures from half of them and judging them on the other half (8 times), and there each site's own are better at every speed:
+
+| Points off on average | Each site's own | One for both |
+|---|---|---|
+| bullet | 30 | 59 |
+| blitz | 28 | 33 |
+| rapid | 35 | 48 | Part of what separates the sites at the same clock is chance, above all at the bottom.
 
 ### Classical and daily
 
@@ -157,24 +163,24 @@ At both ends, the line leaves the middle of the band, because it matches ranks (
 | bullet, rapid | 326 | 173 | 162 |
 | rapid, bullet | 326 | 185 | 147 |
 
-**Another 522 people agree with them,** found the same day with `measure.py speeds`, after the table was made: as many of each rating as we could, where the first ones were few at the top. By matching ranks, both groups give the same rapid and bullet for a blitz rating within about 40 points from 500 to 2300. With the new people in too, the table would move by 15 points at most, so it stays as it was. For a low blitz there, both groups have less rapid than the table says: by 50 to 100 under 500 when matching ranks, and usually by 35 to 70 for each person from 200 to 800 (443 people). From 800 to 900 it's only about 20. The tool says so, and the table isn't corrected for it, because half of the people are further off than that anyway.
+**Another 522 people agree with them,** found the same day with `measure.py speeds`, after the table was made: as many of each rating as we could, where the first ones were few at the top. By matching ranks, both groups give the same rapid and bullet for a blitz rating within about 40 points from 500 to 2300. With the new people in too, the table would move by 15 points at most, so it stays as it was. For a low blitz there, both groups have less rapid than the table says: by 50 to 100 under 500 when matching ranks, and usually by 45 to 65 for each person from 200 to 800 (458 people). From 800 to 1100 it's about 40. The tool says so, and the table isn't corrected for it, because half of the people are further off than that anyway.
 
 Half of the new people were found by their blitz and half by their rapid. Somebody chosen for a very high or low blitz usually has a less extreme rapid, and the other way around, so choosing by only one would bend the curve between them.
 
 **It also holds between the sites**, by two tests:
 
-- 137 people are active on both: 22 link to their Chess.com account from their Lichess profile, and the rest have the same long name on both, so a few may be two different people. From Chess.com to Lichess, half are within 82 points of the table in blitz (81 people), 67 in rapid (50) and 83 in bullet (45). The other way it's 124, 103 and 103, because Chess.com's ratings are more spread out. They were used to make it too, so the real figure is a bit worse.
-- For a given person and clock, the Maia rating found from Lichess's games and the one found from Chess.com's should be the same. From 1400 to 2200 they differ by less than 100 points in every clock but 2+1 (up to 150). At 1000 it's up to 190. The correction with the people of Chess.com made these differences larger: they say that its bullet and its lowest rapid are worth more than the moves do.
+- 137 people are active on both: 22 link to their Chess.com account from their Lichess profile, and the rest have the same long name on both, so a few may be two different people. From Chess.com to Lichess, half are within 84 points of the table in blitz (81 people), 71 in rapid (50) and 88 in bullet (45). The other way it's 129, 107 and 114, because Chess.com's ratings are more spread out. They were used to make it too, so the real figure is a bit worse.
+- For a given person and clock, the Maia rating found from Lichess's games and the one found from Chess.com's should be the same. From 1400 to 2200 they differ by about 100 points at most in every clock but 2+1 (up to 150). At 1000 it's up to 190. The correction with the people of Chess.com made these differences larger: they say that its bullet and its lowest rapid are worth more than the moves do.
 
 **Another 52 people, who surely are the same on both sites, agree with the table** in blitz and rapid. We found them later on 1 January 2027, and they didn't help to make it. They link to their Chess.com account from their Lichess profile, among 30,000 names of its open database taken at random, whatever their rating. From Chess.com to Lichess:
 
 | | People | Half are within | They usually have |
 |---|---|---|---|
-| blitz | 27 | 58 | -12 |
-| rapid | 26 | 68 | -20 |
-| bullet | 23 | 84 | +62 |
+| blitz | 27 | 54 | -18 |
+| rapid | 26 | 70 | -26 |
+| bullet | 23 | 83 | +54 |
 
-- **In bullet, the table gives too little Lichess rating at the bottom.** With everybody, 14 of the 16 people from 400 to 1100 on Chess.com have more than it says: usually about 200 more the 7 linked ones, and about 70 more the 9 with the same name. The tool says which way, without a figure, and the table isn't corrected, because they are so few.
+- **In bullet, the table gives too little Lichess rating at the bottom.** With everybody, 13 of the 16 people from 400 to 1100 on Chess.com have more than it says: usually about 190 more the 7 linked ones, and about 60 more the 9 with the same name. The tool says which way, without a figure, and the table isn't corrected, because they are so few.
 - **Some of those with the same name are probably somebody else.** In blitz, their ratings on both sites go together much less (a correlation of 0.77) than those of the linked ones (0.98), and by themselves they give a higher Lichess rating at the bottom. But the table made without them is no better for linked people held back: in blitz half are within 62 points instead of 61, and in rapid 74 instead of 63. So they stay.
 - **Half for the people and half for the moves is still right,** also now that each site has its own clocks: no other weight that we tried in bullet and rapid was clearly better.
 - To find more people, look for links: they are certain. Names from Chess.com don't help, because only 23 of 1,500 were active on Lichess, nearly all of them strong.
@@ -189,14 +195,14 @@ Maia's number is usually within 50 to 100 points, by the margins of the fits abo
 
 | From, to | Lichess, rows under 1000 | 1000 to 2200 | 2200 and up | Chess.com, rows under 1000 |
 |---|---|---|---|---|
-| blitz, rapid | +38 | -1 | +16 | -61 |
-| rapid, blitz | +68 | -3 | -84 | +111 |
-| bullet, blitz | +91 | +3 | -16 | +65 |
-| blitz, bullet | +122 | +2 | -54 | +25 |
-| bullet, rapid | +130 | -5 | +4 | +9 |
-| rapid, bullet | +218 | -3 | -201 | +111 |
+| blitz, rapid | +38 | -1 | +16 | -57 |
+| rapid, blitz | +68 | -3 | -84 | +104 |
+| bullet, blitz | +91 | +3 | -16 | +35 |
+| blitz, bullet | +122 | +2 | -54 | +59 |
+| bullet, rapid | +130 | -5 | +4 | -23 |
+| rapid, bullet | +218 | -3 | -201 | +147 |
 
-Only 10 to 14 people were found at the top of Chess.com for each, too few to say. To repeat this, count also the people whose other rating is under 400: without them, everybody at the bottom of Chess.com seemed to have more than the table says.
+Only 10 to 15 people were found at the top of Chess.com for each, too few to say. To repeat this, count also the people whose other rating is under 400: without them, everybody at the bottom of Chess.com seemed to have more than the table says.
 
 The tool says which way, and by how much, where this shows. **Guesses don't get numbers of their own:** we tried a curve made only for guessing (the median of the people with that rating; half of the people made it and the other half tested it, 60 times). It took away most of the lean at the ends, but half of the people were within 113 points instead of 114 from blitz to bullet, and within 1 to 7 of the table's figure in the other five. Even in the lowest tenth it only helped clearly when guessing between bullet and rapid (from 183 to 150 and from 176 to 157). It would also be a second table, which can't be read both ways.
 
@@ -204,12 +210,12 @@ The tool says which way, and by how much, where this shows. **Guesses don't get 
 
 1. **Lichess blitz gives Maia's number**, by the curve above: the row for Maia 1580 is somebody with 1500 there.
 2. **Lichess bullet and rapid** are the usual ratings of the people with that blitz rating, matching ranks.
-3. **Each Chess.com speed comes from the same speed on Lichess**, half by each of two signals. One is the moves: which Lichess rating fits the same Maia with the same clock, the average of 1+0 and 2+1 in bullet; 3+0, 3+2 and 5+0 in blitz; and 10+0, 10+5 and 15+10 in rapid. The other is the people active on both sites, matching ranks. The clock has to be the same because bullet on Lichess is mostly 1+0, and Chess.com has much more 2+1: with all of them together, the same bullet rating seemed to be worth far more on Chess.com. Below about 1900 the people always give the higher Lichess rating: in blitz and rapid by 50 to 130 points from 1100 up, 90 to 155 at 900 and 145 to 225 at 500; in bullet by 130 at 1500, 220 at 900 and 270 at 500. In bullet it isn't chance: with the new games, the moves alone are sure within about 50 points from 500 to 1900 (before, 80 to 300), and the two signals are still that far apart. We don't know which one is right there, so the table is weakest at the bottom.
+3. **Each Chess.com speed comes from the same speed on Lichess**, half by each of two signals. One is the moves: which Lichess rating fits the same Maia with the same clock, the average of 1+0 and 2+1 in bullet; 3+0, 3+2 and 5+0 in blitz; and 10+0, 10+5 and 15+10 in rapid. The other is the people active on both sites, matching ranks. The clock has to be the same because bullet on Lichess is mostly 1+0, and Chess.com has much more 2+1: with all of them together, the same bullet rating seemed to be worth far more on Chess.com. Below about 1900 the people always give the higher Lichess rating: in blitz by only 10 to 50 points from 1100 up, 70 at 900 and 145 at 500; in rapid by 80 to 130 from 1100 up, 155 at 900 and 225 at 500; in bullet by 130 at 1500, 220 at 900 and 270 at 500. In bullet it isn't chance: with the new games, the moves alone are sure within about 50 points from 500 to 1900 (before, 80 to 300), and the two signals are still that far apart. We don't know which one is right there, so the table is weakest at the bottom.
 
    ![From Chess.com to Lichess, by each signal and in the table](each-site.svg)
 
    At first, rapid only had 10+0. Adding 10+5 and 15+10 brought the two signals closer at the bottom (from 360 points apart to 220, at 500), and the people on both sites closer to the table (half within 73 points instead of 85).
-4. **Chess.com bullet and rapid** are then moved halfway to the usual ratings of the people with that Chess.com blitz, matching ranks. Going all the way fits those people a bit better (half within 94 points from rapid to blitz instead of 102), but then the Maia rating found from the moves of each site differs more for the same person and clock: by 135 points on average in bullet, against 114 halfway and 93 before, and by 97, 82 and 69 in rapid. We tried again with the new 522 people (half of everybody made the curves and the other half tested them, 30 times), and halfway is still where most of the gain is: from blitz to bullet, half are within 121 points without them, 111 halfway and 107 all the way, and from rapid to blitz, 156, 123 and 106. All this was before the new bullet games, which then moved Chess.com's bullet column by 20 points at most up to the row of Maia 2000, and by up to 70 above. The new rapid games would only move a few numbers by 10, so `ratings.csv` stays without them.
+4. **Chess.com bullet and rapid** are then moved halfway to the usual ratings of the people with that Chess.com blitz, matching ranks. Going all the way fits those people a bit better (half within 94 points from rapid to blitz instead of 102), but then the Maia rating found from the moves of each site differs more for the same person and clock: by 135 points on average in bullet, against 114 halfway and 93 before, and by 97, 82 and 69 in rapid. We tried again with the new 522 people (half of everybody made the curves and the other half tested them, 30 times), and halfway is still where most of the gain is: from blitz to bullet, half are within 121 points without them, 111 halfway and 107 all the way, and from rapid to blitz, 156, 123 and 106. All this was before the new games of every clock, which then moved Chess.com's blitz down by 10 to 30 points in most rows, its bullet by 20 at most up to the row of Maia 2000 and by up to 70 above, and its other columns by 10 or 20.
 5. **Lichess classical and Chess.com daily** are the usual ratings of the people with that rapid rating on the same site.
 6. **What the clock changes** (`clocks.csv`) is the Maia rating that fits a person's rating in each time control, less the number of their row, on each site, rounded to 50.
 
@@ -293,7 +299,7 @@ An earlier trial, with 1,629 positions of one player's opponents, says the same,
 
 ## Making it again
 
-`measure.py`, in this folder. `graphs.py` draws the graphs again, from the same files, and `compare.py --save` compares the new table with ChessGoals'. `measure.py --help` has the steps in order: positions from both sites, Maia's answers, the ratings of the same people, and `table`, which puts everything together and prints `ratings.csv` and `clocks.csv`. It was tidied from the scripts that made these measurements, but the classical and daily games and people came from other scripts: its own way of finding classical and daily games (`--by long`) has only been tried in tests. Its last step made the table, and the rest was only tried on small samples: nobody has run it from start to finish yet. Allow an hour or two, mostly waiting. Chess.com refuses to go on if asked too much (it did in the end this time), so leave it time in between: `games`, `people` and `speeds` save each answer, and the same command goes on from there. That also serves to add more games or people to the same files. Lichess publishes each month's games some days after it ends. The check with Stockfish isn't in the script: it was `eval_many.py --played` on the moves of both.
+`measure.py`, in this folder. `graphs.py` draws the graphs again, from the same files, and `compare.py --save` compares the new table with ChessGoals'. `measure.py --help` has the steps in order: positions from both sites, Maia's answers, the ratings of the same people, and `table`, which puts everything together and prints `ratings.csv` and `clocks.csv`. It was tidied from the scripts that made these measurements, but the classical and daily games and people came from other scripts: its own way of finding classical and daily games (`--by long`) has only been tried in tests. `games --by clock`, `speeds` and `table` made the table as it is now. The rest was only tried on small samples: nobody has run it from start to finish yet. Allow an hour or two, mostly waiting. Chess.com refuses to go on if asked too much (it did in the end this time), so leave it time in between: `games`, `people` and `speeds` save each answer, and the same command goes on from there. That also serves to add more games or people to the same files. Lichess publishes each month's games some days after it ends. The check with Stockfish isn't in the script: it was `eval_many.py --played` on the moves of both.
 
 It's worth doing if a site changes how it rates, if a new Maia comes out, or if the table stops matching the people it's used for.
 
