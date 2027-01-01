@@ -177,8 +177,9 @@ class Sample:
         return True
 
     def enough(self) -> bool:
-        """The first and last groups are rare, and could take the whole month."""
-        return all(self.have[k, b] >= self.games for k in self.kinds for b in range(800, 2201, 200))
+        """The last group is rare, and also the first two on Lichess: looking for them could take the whole month."""
+        first = 800 if self.site == "lichess" else 400
+        return all(self.have[k, b] >= self.games for k in self.kinds for b in range(first, 2201, 200))
 
     def report(self) -> None:
         for kind in dict.fromkeys(k for k, _ in self.have):
@@ -283,6 +284,8 @@ def random_players(api: ChessCom, kept: Kept, rng: random.Random) -> list[str]:
 
 def chesscom_games(sample: Sample, month: str, minutes: float, kept: Kept) -> None:
     """Random players first, and then the opponents of whom we have seen, for the ratings that lack games."""
+    if sample.enough():
+        return
     end, api, rng = time.time() + 60 * minutes, ChessCom(), sample.rng
     first = random_players(api, kept, rng)
     known: dict[tuple, list[str]] = defaultdict(list)
@@ -292,7 +295,7 @@ def chesscom_games(sample: Sample, month: str, minutes: float, kept: Kept) -> No
             seen.add(key.removeprefix("games "))
             for kind, group, who in met:
                 known[kind, group].append(who)
-    while time.time() < end:
+    while time.time() < end and not sample.enough():
         lacking = sorted((k for k, names in known.items() if names and sample.have[k] < sample.games),
                          key=lambda k: sample.have[k])
         if first and (len(seen) < 120 or not lacking):

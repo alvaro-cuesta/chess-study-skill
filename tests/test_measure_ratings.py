@@ -97,6 +97,17 @@ class ChessCom(unittest.TestCase):
         self.assertIn("https://api.chess.com/pub/player/first/games/2026/11", asked)
         self.assertNotIn("someone", s.out.getvalue())
 
+    def test_stops_when_only_the_strongest_are_missing(self):
+        def asked_with(lacking):
+            s, asked = measure.Sample("chesscom", "clock", 2, io.StringIO(), random.Random(1), only=("10+5",)), []
+            s.have.update({("10+5", g): 2 for g in range(400, 2401, 200) if g not in lacking})
+            with mock.patch.object(measure, "http_get_json", side_effect=self.answer(asked)), mock.patch.object(measure.time, "sleep"):
+                measure.chesscom_games(s, "2026-11", 1, Nothing())
+            return asked
+        self.assertEqual(asked_with({2400}), [])
+        for group in 400, 1400:  # the lowest are common there
+            self.assertTrue(any("/games/" in url for url in asked_with({group, 2400})), group)
+
     def test_finds_who_plays_daily_by_their_opponents(self):
         last = {"date": 1000, "rd": 40}
         stats = {f"chess_{s}": {"last": last | {"rating": r}, "record": {"win": 40, "loss": 0, "draw": 0}}
