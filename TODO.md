@@ -77,10 +77,13 @@ Should we reorganize the skill so that the coach reads less, at the start of a s
 
 My games, notes and preferences follow me to other computers and to Claude chat since 2026-12-30 (`references/SYNC.md`). What is left:
 
-- BTW, note than when Claude Chat is working on a computer through the desktop app it might also be able to touch the computer's files, or even in mobile but when the PC is open, so maybe we want to support that case too?
-  - For the notes: with git, chats can already change them without my computer. It would help with storage that doesn't let a chat change files, such as Google Drive: the chat could edit the synced folder on the computer, instead of leaving notes in `inbox/`
-  - First test what it can really reach. Then `references/SYNC.md` needs a rule for it, because it only separates my own computers from temporary machines
-  - It could also use the rest of my computer: see "Multi-environment support"
+- Claude Chat can be linked to a computer through the desktop app. Should the skill do something about it, for anyone who uses it and not only for my setup? Most people don't know what git is
+  - Goal: a chat could use the chess folder on their computer directly, also from the phone. That would help people without cloud storage, who now get a ZIP, and with storage that doesn't let a chat change files, such as Google Drive, where it leaves notes in `inbox/`
+  - If Dropbox or another app already syncs that folder, the chat could use it there instead of going through a connector. Is that risky? For example, with files that are only online, or changes that haven't synced yet
+  - Tradeoff: it only works while the computer is on, with Claude's desktop app running and linked. That's something to take into account, not a reason to write it off
+  - What a linked chat said that it can do (2027-01-01, not tried with the skill): change files in the folders that I connect, run commands in a Linux environment that only sees those folders and not my installed programs, and use local tool servers (MCP)
+  - Still open: whether to adjust the skill for this at all, to only mention it in `references/SYNC.md`, or something more. `SYNC.md` only separates people's own computers from temporary machines
+  - For engines, databases and the live board, see "Multi-environment support"
 
 ## A folder per tool
 
