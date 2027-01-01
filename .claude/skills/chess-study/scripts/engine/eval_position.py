@@ -43,6 +43,11 @@ With --elo:
   ask again and it can be another one. A rating's likeliest move is stronger than a player of
   that rating: it is what most of them agree on. It sees the moves before the position too: give
   it the PGN if you can, not a FEN.
+- The chance that maia3 gives a move is also how intuitive it is at that rating, and several ratings show
+  from which level. If several moves are good, add them up. It's for a game, where nobody says that
+  there is something to find: a queen sacrifice that mates in two, rated 1420 as a puzzle on Lichess, got
+  0.1% even at 2600. So not intuitive isn't the same as too difficult, and if a puzzle has a rating, that
+  says better how hard it is to solve.
 - maia3 also gives the score that the side to move can expect from there, against somebody of the
   same rating (a draw is half a point). It says how much an advantage is worth in practice at that
   level, which Stockfish's win% overstates: a player of about 1500 scored 69% from positions with a win%
