@@ -12,19 +12,20 @@ game_databases.py needs to read .zst files.
   eval_many.py li.jsonl --engine maia3 --elo 600,800,1000,1200,1400,1600,1800,2000,2200,2400,2600 > li-maia.jsonl
   measure.py fit li-maia.jsonl cc-maia.jsonl     # the Maia rating that plays like each group
   measure.py people people.json                  # the same people's ratings, by speed and site: 20 minutes
+  measure.py speeds more.json --add people.json  # more people who play blitz and rapid on Chess.com, of every rating
   measure.py jumps people.json                   # is one number enough for a person?
   measure.py table people.json li-maia.jsonl li-clock-maia.jsonl cc-clock-maia.jsonl li-long-maia.jsonl cc-long-maia.jsonl
                                                  # ratings.csv, and what each clock changes
   graphs.py people.json li-maia.jsonl cc-maia.jsonl li-clock-maia.jsonl cc-clock-maia.jsonl     # METHOD.md's graphs
 
-`games` and `people` save what they get as it arrives. If they stop halfway, or if you want more, give the same
+`games`, `people` and `speeds` save what they get as it arrives. If they stop halfway, or if you want more, give the same
 command again and they go on from there, with --minutes more. What they need for that is in a file next to the
 other, out.progress, with usernames: delete it when you don't want more. eval_many.py answers in order: if it was
 cut, give it only the rows that lack an answer, and add them at the end.
 
 Be gentle with both sites: this asks for one thing at a time and stops if Chess.com refuses. Put the files
-outside the repository. The ones from `games` have public games without names, and the one from `people`
-has only ratings.
+outside the repository. The ones from `games` have public games without names, and the ones from `people`
+and `speeds` have only ratings.
 """
 
 from __future__ import annotations
@@ -70,6 +71,7 @@ FIRST_PLY = 20          # after move 10, where people are on their own
 POSITIONS = 5           # from each game
 MIN_PLIES = 30
 ELOS = list(range(600, 2601, 200))
+SAME_PEOPLE = "blitz", "rapid"  # what nearly everybody plays on Chess.com
 EVERY = 5000            # games of Lichess's file between one note of how far it got and the next
 UNLIKELY = 1e-4         # the chance given to a move that Maia didn't expect at all
 
@@ -102,7 +104,7 @@ class Kept:
         before, self.month = self.found["job"]
         if before != job or month not in (None, self.month):
             sys.exit(f"{self.path} is from `{before}` with --month {self.month}: give the same to go on, or choose another name")
-        if len(self.found) > 1 and job != "people" and not Path(out).exists():
+        if len(self.found) > 1 and job.startswith("games") and not Path(out).exists():
             sys.exit(f"{out} is gone, and {self.path.name} says what it had: delete that one too to start again")
 
     def add(self, key: str, value) -> None:
@@ -471,6 +473,51 @@ def daily_people(api: ChessCom, rng: random.Random, month: str, end: float, kept
     return found
 
 
+def people_of_every_rating(api: ChessCom, rng: random.Random, month: str, end: float, kept: Kept, wanted: int) -> list[dict]:
+    """Who plays blitz and rapid on Chess.com: `wanted` of each group of 200 points in each speed, found among the
+    opponents of others. As many by one speed as by the other: somebody chosen for a very high or low blitz usually has
+    a less extreme rapid, and the other way around, so choosing by only one would bend the curve between them."""
+    def rivals(name: str) -> list | None:
+        games = api.ask(f"player/{name}/games/{month.replace('-', '/')}")
+        if games is None:
+            return None
+        met = {(g["time_class"], g[side]["rating"], g[side]["username"].lower()) for g in games.get("games", []) for side in ("white", "black")
+               if g.get("time_class") in SAME_PEOPLE and g.get("rated") and g.get("rules") == "chess"}
+        return _some(rng, sorted(m for m in met if m[2] != name), 60)
+
+    first = random_players(api, kept, rng)
+    have: dict[tuple, int] = {(s, g): 0 for s in SAME_PEOPLE for g in range(0, 2401, 200)}
+    known: dict[tuple, list] = {cell: [] for cell in have}  # not asked yet for their ratings
+    places: dict[str, dict[str, int]] = {}                  # not asked yet for their games: their rating by speed
+    found, seen, met_by = [], set(), set()
+    while time.time() < end and (lacking := [c for c in have if have[c] < wanted]):
+        cell = min(lacking, key=lambda c: (have[c], not known[c], rng.random()))
+        if len(known[cell]) < 10:  # look for more around that rating, or as near as we can get
+            speed, group = cell
+            near = sorted((abs(rating - group - 100) // 100, name) for name, by in places.items() if (rating := by.get(speed)) is not None)
+            near = [name for off, name in near if off == near[0][0]]
+            name = rng.choice(near) if near else first.pop() if first else None
+            if name:
+                places.pop(name, None)
+                met_by.add(name)
+                for s, rating, who in kept(f"rivals {name}", lambda: rivals(name)) or []:
+                    if who not in met_by and s not in places.setdefault(who, {}):
+                        places[who][s] = rating
+                        if who not in seen:
+                            known[s, min(rating // 200 * 200, 2400)].append(who)
+            elif not known[cell]:
+                have[cell] = wanted  # there is nobody else
+        if known[cell]:
+            who = known[cell].pop(rng.randrange(len(known[cell])))
+            if who not in seen:
+                seen.add(who)
+                ratings = chesscom_person(api, who, kept)
+                if all(s in ratings for s in SAME_PEOPLE):
+                    found.append(ratings)
+                    have[cell] += 1
+    return found
+
+
 def chesscom_speeds(found: list[dict]) -> list[dict]:
     """Who plays several speeds there."""
     return [r for p in found if len(r := {s: p[s] for s in SPEEDS if s in p}) > 1]
@@ -495,11 +542,23 @@ def people(out: str, month: str, minutes: float, kept: Kept) -> None:
             result["both"].append({"lichess": ratings, "chesscom": there, "how": how})
     there = daily_people(api, rng, month, time.time() + 60 * minutes, kept)
     result["daily"] = [{s: p[s] for s in ("rapid", "daily")} for p in there if "rapid" in p and "daily" in p]
+    there += people_of_every_rating(api, rng, month, time.time() + 60 * minutes, kept, 25)
     result["chesscom"] = chesscom_speeds([p["chesscom"] for p in result["both"]] + there)
     Path(out).write_text(json.dumps(result), encoding="utf-8")
     print(f"{len(result['lichess'])} with several speeds on Lichess, {len(result['both'])} on both sites, "
           f"{len(result['classical'])} with classical, {len(result['daily'])} with daily, "
           f"{len(result['chesscom'])} with several speeds on Chess.com")
+
+
+def speeds(out: str, minutes: float, kept: Kept, wanted: int, add: str | None) -> None:
+    found = people_of_every_rating(ChessCom(), random.Random(11), kept.month, time.time() + 60 * minutes, kept, wanted)
+    result = json.loads(Path(add).read_text(encoding="utf-8")) if add else {}
+    result["chesscom"] = result.get("chesscom", []) + chesscom_speeds(found)
+    Path(out).write_text(json.dumps(result), encoding="utf-8")
+    print(f"{len(found)} with blitz and rapid on Chess.com, and {len(result['chesscom'])} in all. By group of 200 points:")
+    for s in SAME_PEOPLE:
+        groups = [p[s] // 200 * 200 for p in found]
+        print(f"  {s}: " + ", ".join(f"{g} {groups.count(g)}" for g in sorted(set(groups))))
 
 
 def same_rank(pairs, degree: int = 2):
@@ -617,7 +676,11 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--games", type=int, default=160, help="for each group of 200 points (default 160)")
     p = sub.add_parser("people", help="the ratings of the same people")
     p.add_argument("out")
-    for x in (g, p):
+    m = sub.add_parser("speeds", help="more people who play blitz and rapid on Chess.com, as many of every rating")
+    m.add_argument("out")
+    m.add_argument("--people", type=int, default=25, help="for each group of 200 points in each speed (default 25)")
+    m.add_argument("--add", metavar="PEOPLE", help="a file from `people`, to write all of them together")
+    for x in (g, p, m):
         x.add_argument("--month", help="YYYY-MM (default: the last one, or the same as before when it goes on)")
         x.add_argument("--minutes", type=float, default=20, help="stop each part after this long (default 20)")
     sub.add_parser("fit", help="the Maia rating of each group").add_argument("answers", nargs="+")
@@ -626,11 +689,14 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("people")
     t.add_argument("answers", nargs="+", help="of Lichess by speed, and of both sites by clock")
     opts = ap.parse_args(argv)
-    if opts.command in ("games", "people"):
-        kept = Kept(opts.out, f"games {opts.site} {opts.by}" if opts.command == "games" else "people", opts.month)
+    if opts.command in ("games", "people", "speeds"):
+        kept = Kept(opts.out, f"games {opts.site} {opts.by}" if opts.command == "games" else opts.command, opts.month)
         try:
             if opts.command == "people":
                 people(opts.out, kept.month, opts.minutes, kept)
+                return 0
+            if opts.command == "speeds":
+                speeds(opts.out, opts.minutes, kept, opts.people, opts.add)
                 return 0
             before = whole_lines(Path(opts.out))
             with open(opts.out, "a", encoding="utf-8", newline="\n") as f:

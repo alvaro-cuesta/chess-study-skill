@@ -269,6 +269,52 @@ class GoesOn(TempDirTest):
         self.assertEqual(found["daily"], [{"rapid": 900, "daily": 900}] * 3)
         self.assertNotIn("first", json.dumps(found))
 
+    def site(self, asked, fails=()):
+        """People from 100 to 2300 by name, such as p0700, whose blitz is 100 less than their rapid. Each one plays
+        with who is a bit better and a bit worse, and who ends in 50 doesn't play enough."""
+        def rating(who, speed):
+            return int(who[1:]) + (100 if speed == "rapid" else 0)
+
+        def get(url):
+            asked.append(url.split("/pub/")[1])
+            if len(asked) in fails:
+                raise measure.FetchError("network error for x")
+            if url.endswith("/players"):
+                return {"players": ["p1000"] if "country/PT" in url else []}
+            who = url.split("/player/")[1].split("/")[0]
+            if url.endswith("/stats"):
+                games = 3 if who.endswith("50") else 40
+                return {f"chess_{s}": {"last": {"date": measure.time.time(), "rd": 40, "rating": rating(who, s)},
+                                       "record": {"win": games, "loss": 0, "draw": 0}} for s in ("blitz", "rapid")}
+            near = [f"p{n:04}" for n in range(int(who[1:]) - 150, int(who[1:]) + 151, 50) if 100 <= n <= 2300]
+            return {"games": [{"rated": True, "rules": "chess", "time_class": s, "white": {"username": who.upper(), "rating": rating(who, s)},
+                               "black": {"username": p, "rating": rating(p, s)}} for p in near for s in ("blitz", "rapid", "bullet")]}
+        return get
+
+    def test_people_of_every_rating_by_either_speed(self):
+        asked = []
+        code, out, err = self.measure("speeds", ["--month", "2026-11", "--people", "1"], http_get_json=self.site(asked))
+        self.assertEqual(code, 0, err)
+        found = json.loads(self.out.read_text(encoding="utf-8"))["chesscom"]
+        self.assertTrue(all(p["rapid"] - p["blitz"] == 100 for p in found))
+        self.assertEqual({p["blitz"] // 200 for p in found} | {p["rapid"] // 200 for p in found}, set(range(13)))
+        self.assertEqual(len(found), len({p["blitz"] for p in found}), "nobody twice")
+        self.assertEqual(len(asked), len(set(asked)))
+        self.assertNotIn("p1", json.dumps(found))
+        self.assertIn("blitz", out)
+
+    def test_people_of_every_rating_goes_on_and_adds_to_others(self):
+        asked, old = [], self.dir / "old.json"
+        old.write_text(json.dumps({"both": [], "chesscom": [{"blitz": 1, "rapid": 2}]}), encoding="utf-8")
+        code, _, err = self.measure("speeds", ["--month", "2026-11", "--people", "1"], http_get_json=self.site(asked, range(40, 60)))
+        self.assertEqual(code, 1, err)
+        code, _, err = self.measure("speeds", ["--people", "1", "--add", str(old)], http_get_json=self.site(again := []))
+        self.assertEqual(code, 0, err)
+        self.assertFalse(set(again) & set(asked[:39]))
+        found = json.loads(self.out.read_text(encoding="utf-8"))
+        self.assertEqual((found["both"], found["chesscom"][0]), ([], {"blitz": 1, "rapid": 2}))
+        self.assertGreater(len(found["chesscom"]), 10)
+
     def test_what_counts_as_refused(self):
         api = measure.ChessCom()
         for said, answer in (("not found (404): https://api.chess.com/pub/player/bob403", {}), ("HTTP 410 for player/x429", {}),

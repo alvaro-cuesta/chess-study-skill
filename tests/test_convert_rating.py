@@ -63,7 +63,7 @@ class ConvertRating(unittest.TestCase):
         self.assertGreater(within["chesscom-rapid"], within["lichess-rapid"])
 
     def test_between_speeds_it_is_less_sure_on_chesscom(self):
-        for a, b in ("blitz", "rapid"), ("bullet", "rapid"):
+        for a, b in ("bullet", "blitz"), ("blitz", "rapid"), ("bullet", "rapid"):
             lichess, chesscom = (data("1500", "--from", f"{site}-{a}", "--to", f"{site}-{b}")["to"][f"{site}-{b}"]["within"]
                                  for site in ("lichess", "chesscom"))
             self.assertGreater(chesscom, lichess)

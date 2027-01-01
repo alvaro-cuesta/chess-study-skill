@@ -153,6 +153,10 @@ At both ends, the line leaves the middle of the band, because it matches ranks (
 | bullet, rapid | 326 | 173 | 162 |
 | rapid, bullet | 326 | 185 | 147 |
 
+**Another 522 people agree with them,** found the same day with `measure.py speeds`, after the table was made: as many of each rating as we could, where the first ones were few at the top. By matching ranks, both groups give the same rapid and bullet for a blitz rating within about 40 points from 500 to 2300. With the new people in too, the table would move by 15 points at most, so it stays as it was. For a blitz under 500 there, both groups have 50 to 100 less rapid than the table says.
+
+Half of the new people were found by their blitz and half by their rapid. Somebody chosen for a very high or low blitz usually has a less extreme rapid, and the other way around, so choosing by only one would bend the curve between them.
+
 **It also holds between the sites**, by two tests:
 
 - 137 people are active on both: 22 link to their Chess.com account from their Lichess profile, and the rest have the same long name on both, so a few may be two different people. From Chess.com to Lichess, half are within 82 points of the table in blitz (81 people), 67 in rapid (50) and 83 in bullet (45). The other way it's 124, 103 and 103, because Chess.com's ratings are more spread out. They were used to make it too, so the real figure is a bit worse.
@@ -160,7 +164,7 @@ At both ends, the line leaves the middle of the band, because it matches ranks (
 
 ### How far off it can be
 
-`margins.csv` has these tests in round numbers: between two speeds of a site, the middle of going one way and the other; between the sites, also the middle of both ways, or a bit more in rapid and bullet, because those people had helped to make the table. For several steps, such as Lichess blitz to Chess.com rapid, the tool adds them up as independent errors (the root of the sum of their squares), which wasn't tested. A few people are off by 300 points or more.
+`margins.csv` has these tests in round numbers: between two speeds of a site, the middle of going one way and the other (on Chess.com, with both groups of people there, always on the half that was held back); between the sites, also the middle of both ways, or a bit more in rapid and bullet, because those people had helped to make the table. For several steps, such as Lichess blitz to Chess.com rapid, the tool adds them up as independent errors (the root of the sum of their squares), which wasn't tested. A few people are off by 300 points or more.
 
 Maia's number is usually within 50 to 100 points, by the margins of the fits above.
 
@@ -188,7 +192,7 @@ The tool says which way, and by how much, where this shows. **Guesses don't get 
    ![From Chess.com to Lichess, by each signal and in the table](each-site.svg)
 
    At first, rapid only had 10+0. Adding 10+5 and 15+10 brought the two signals closer at the bottom (from 360 points apart to 220, at 500), and the people on both sites closer to the table (half within 73 points instead of 85).
-4. **Chess.com bullet and rapid** are then moved halfway to the usual ratings of the people with that Chess.com blitz, matching ranks. Going all the way fits those people a bit better (half within 94 points from rapid to blitz instead of 102), but then the Maia rating found from the moves of each site differs more for the same person and clock: by 135 points on average in bullet, against 114 halfway and 93 before, and by 97, 82 and 69 in rapid.
+4. **Chess.com bullet and rapid** are then moved halfway to the usual ratings of the people with that Chess.com blitz, matching ranks. Going all the way fits those people a bit better (half within 94 points from rapid to blitz instead of 102), but then the Maia rating found from the moves of each site differs more for the same person and clock: by 135 points on average in bullet, against 114 halfway and 93 before, and by 97, 82 and 69 in rapid. We tried again with the new 522 people (half of everybody made the curves and the other half tested them, 30 times), and halfway is still where most of the gain is: from blitz to bullet, half are within 121 points without them, 111 halfway and 107 all the way, and from rapid to blitz, 156, 123 and 106.
 5. **Lichess classical and Chess.com daily** are the usual ratings of the people with that rapid rating on the same site.
 6. **What the clock changes** (`clocks.csv`) is the Maia rating that fits a person's rating in each time control, less the number of their row: the average of both sites, rounded to about 50.
 
@@ -272,7 +276,7 @@ An earlier trial, with 1,629 positions of one player's opponents, says the same,
 
 ## Making it again
 
-`measure.py`, in this folder. `graphs.py` draws the graphs again, from the same files, and `compare.py --save` compares the new table with ChessGoals'. `measure.py --help` has the steps in order: positions from both sites, Maia's answers, the ratings of the same people, and `table`, which puts everything together and prints `ratings.csv`, and what each clock changes by each site, to average for `clocks.csv`. It was tidied from the scripts that made these measurements, but the classical and daily games and people came from other scripts: its own way of finding classical and daily games (`--by long`) has only been tried in tests. Its last step made the table, and the rest was only tried on small samples: nobody has run it from start to finish yet. Allow an hour or two, mostly waiting. Chess.com refuses to go on if asked too much (it did in the end this time), so leave it time in between: `games` and `people` save each answer, and the same command goes on from there. That also serves to add more games or people to the same files. Lichess publishes each month's games some days after it ends. The check with Stockfish isn't in the script: it was `eval_many.py --played` on the moves of both.
+`measure.py`, in this folder. `graphs.py` draws the graphs again, from the same files, and `compare.py --save` compares the new table with ChessGoals'. `measure.py --help` has the steps in order: positions from both sites, Maia's answers, the ratings of the same people, and `table`, which puts everything together and prints `ratings.csv`, and what each clock changes by each site, to average for `clocks.csv`. It was tidied from the scripts that made these measurements, but the classical and daily games and people came from other scripts: its own way of finding classical and daily games (`--by long`) has only been tried in tests. Its last step made the table, and the rest was only tried on small samples: nobody has run it from start to finish yet. Allow an hour or two, mostly waiting. Chess.com refuses to go on if asked too much (it did in the end this time), so leave it time in between: `games`, `people` and `speeds` save each answer, and the same command goes on from there. That also serves to add more games or people to the same files. Lichess publishes each month's games some days after it ends. The check with Stockfish isn't in the script: it was `eval_many.py --played` on the moves of both.
 
 It's worth doing if a site changes how it rates, if a new Maia comes out, or if the table stops matching the people it's used for.
 
@@ -285,7 +289,7 @@ It's worth doing if a site changes how it rates, if a new Maia comes out, or if 
 - Ratings of new accounts, which still move a lot, weren't left out of the games.
 - It's weakest in bullet and at both ends, above all under 700 on Chess.com. Daily varies the most from person to person.
 - To guess a rating that somebody doesn't have, it exaggerates at both ends ("How far off it can be").
-- Between speeds on Chess.com, rapid is further off than on Lichess. At both ends, ours and ChessGoals' differ by about 100, and we don't know which is closer.
+- Between speeds on Chess.com, rapid is further off than on Lichess. At both ends, ours and ChessGoals' differ by about 100, and we don't know which is closer, although both of our groups of people agree with each other.
 - Nothing was measured in FIDE or other federations, in variants, or below 400.
 - Few games were found from daily players over 2000, and from classical ones under 800 or over 2200.
 - The people who play daily were found by their opponents' games, so those who play a lot of it weigh more.

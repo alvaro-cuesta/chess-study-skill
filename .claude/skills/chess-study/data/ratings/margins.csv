@@ -3,9 +3,9 @@ blitz,rapid,lichess,80
 bullet,blitz,lichess,110
 bullet,rapid,lichess,140
 rapid,classical,lichess,60
-blitz,rapid,chesscom,110
-bullet,blitz,chesscom,110
-bullet,rapid,chesscom,160
+blitz,rapid,chesscom,120
+bullet,blitz,chesscom,115
+bullet,rapid,chesscom,170
 rapid,daily,chesscom,120
 blitz,blitz,other,100
 rapid,rapid,other,90
