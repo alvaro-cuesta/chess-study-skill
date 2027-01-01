@@ -49,6 +49,7 @@ MAIA = "maia"
 MAIA_RANGE = 600, 2600
 LOWEST = 400  # nobody below it was measured
 ENDS = 1000, 2200  # the rows from which guesses at another speed go too far
+LOW_RAPID = 1340   # the row of 800 in Chess.com blitz: below it, the rapid there comes out too high
 FASTEST_FIRST = "bullet", "blitz", "rapid", "classical", "daily"
 CLOCK = re.compile(r"(\d+)\+(\d+)")
 SITES = {"lichess": "Lichess", "chesscom": "Chess.com"}
@@ -95,6 +96,8 @@ def usually(start: str, name: str, row: float) -> str | None:
         return None
     before, (site, after) = start.split("-")[1], name.split("-")
     faster = FASTEST_FIRST.index(after) < FASTEST_FIRST.index(before)
+    if (start, name) == ("chesscom-blitz", "chesscom-rapid") and row < LOW_RAPID:
+        return "less"
     if row < ENDS[0]:
         # Chess.com's blitz and bullet are under 400 here, and its rapid doesn't come out too low
         return "more" if faster or (site == "lichess" and before == "bullet" and after in ("blitz", "rapid")) else None
@@ -190,7 +193,9 @@ def show(answer: dict) -> None:
         sides = {got.get("usually") for got in answer["to"].values()}
         if "more" in sides:
             print("Where it says \"usually more\", people this low usually have 70 to 130 points more than that, or 100 to 200 from rapid to bullet.")
-        if "less" in sides:
+        if "less" in sides and answer["rating"] < 1000:
+            print("Where it says \"usually less\", people this low usually have about 50 points less than that.")
+        elif "less" in sides:
             print("Where it says \"usually less\", people this high usually have 50 to 100 points less than that, or about 200 from rapid to bullet.")
     print("An estimate of our own from December 2026, not an official conversion.")
 

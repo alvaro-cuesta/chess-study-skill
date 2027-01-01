@@ -153,7 +153,7 @@ At both ends, the line leaves the middle of the band, because it matches ranks (
 | bullet, rapid | 326 | 173 | 162 |
 | rapid, bullet | 326 | 185 | 147 |
 
-**Another 522 people agree with them,** found the same day with `measure.py speeds`, after the table was made: as many of each rating as we could, where the first ones were few at the top. By matching ranks, both groups give the same rapid and bullet for a blitz rating within about 40 points from 500 to 2300. With the new people in too, the table would move by 15 points at most, so it stays as it was. For a blitz under 500 there, both groups have 50 to 100 less rapid than the table says.
+**Another 522 people agree with them,** found the same day with `measure.py speeds`, after the table was made: as many of each rating as we could, where the first ones were few at the top. By matching ranks, both groups give the same rapid and bullet for a blitz rating within about 40 points from 500 to 2300. With the new people in too, the table would move by 15 points at most, so it stays as it was. For a low blitz there, both groups have less rapid than the table says: by 50 to 100 under 500 when matching ranks, and usually by 35 to 70 for each person from 200 to 800 (443 people). From 800 to 900 it's only about 20. The tool says so, and the table isn't corrected for it, because half of the people are further off than that anyway.
 
 Half of the new people were found by their blitz and half by their rapid. Somebody chosen for a very high or low blitz usually has a less extreme rapid, and the other way around, so choosing by only one would bend the curve between them.
 

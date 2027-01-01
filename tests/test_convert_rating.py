@@ -86,6 +86,17 @@ class ConvertRating(unittest.TestCase):
         self.assertIn("70 to 130 points more", out)
         self.assertNotIn("usually", run("1500", "--from", "lichess-blitz", "--to", "lichess-bullet")[1])
 
+    def test_rapid_from_a_low_blitz_on_chesscom_is_too_high(self):
+        ask = "--from", "chesscom-blitz", "--to"
+        for rating in "300", "500", "790":
+            self.assertEqual(data(rating, *ask, "chesscom-rapid")["to"]["chesscom-rapid"].get("usually"), "less", rating)
+        out = run("500", *ask, "chesscom-rapid")[1]
+        self.assertIn("about 50 points less", out)
+        self.assertNotIn("this high", out)
+        self.assertNotIn("usually", run("850", *ask, "chesscom-rapid")[1])
+        self.assertNotIn("usually", run("600", *ask, "lichess-rapid")[1])
+        self.assertIn("this high", run("2400", "--from", "lichess-rapid", "--to", "lichess-bullet")[1])
+
     def test_a_clock_that_was_not_measured(self):
         for clock, like in ("3+1", "2+1"), ("45+45", "30+20"), ("60+0", "30+0"):
             code, out, _ = run("1500", "--from", "lichess-blitz", "--to", "maia", "--clock", clock)

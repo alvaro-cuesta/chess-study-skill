@@ -23,7 +23,6 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
 
 - Make it better where it's weakest, below about 700 on Chess.com, in bullet and in daily: more games there, and more people who play on both sites (137 so far, 45 of them in bullet)
   - Why does 15+10 change Maia's number much less on Chess.com than on Lichess? More games would say if it's only chance
-- For a blitz under 500 on Chess.com, people have 50 to 100 less rapid than the table says (`METHOD.md`, "Is one number enough?"). Is it worth correcting for so few rows, or should the tool only say so?
 - Run `measure.py` from start to finish: its last step made the table, but the rest was only tried on small samples. Do it the next time that the table is measured, which it needs now and then because ratings drift. The measurements of 2026-12-30 are in `.cache/ratings/`, to try other ideas without asking the sites or Maia again. Leave time between requests to Chess.com
   - Try groups of players 100 points wide then, instead of 200. It should change little
 
