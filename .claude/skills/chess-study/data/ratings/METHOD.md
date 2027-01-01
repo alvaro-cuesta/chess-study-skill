@@ -6,7 +6,7 @@ The tool reads its numbers from three files here, so correct them there:
 
 - `ratings.csv`: the table. Each row is one person: the Maia-3 rating that stands for their skill, and the rating they would usually have in each place. Empty means under 400, where nobody was measured.
 - `clocks.csv`: what each time control adds to the row's number, at Maia 1000, 1400, 1800 and 2200, because the row is for blitz. From 25+0 to 30+20 are classical on Lichess.
-- `margins.csv`: how many points half of the people are within, from one speed to another on the same site, or from one site to the other at the same speed.
+- `margins.csv`: how many points half of the people are within, from one speed to another on each site, or from one site to the other (`other`) at the same speed.
 
 The table is our own approximation, not an official conversion: neither Lichess, Chess.com nor the authors of Maia publish one. It describes the ratings of late 2026. Both sites' ratings drift (ChessGoals saw Lichess blitz move by about 30 points against Chess.com's in a year), so it will need new measurements from time to time.
 
@@ -140,6 +140,19 @@ Below 1200 it's worse. Bullet is the weak spot everywhere: guessing it from blit
 
 At both ends, the line leaves the middle of the band, because it matches ranks (see "Why it's done like this"). Somebody with 800 in blitz more often has a bullet rating above the table's than below it.
 
+**On Chess.com it's less exact.** Its columns come from Lichess's, so how its speeds go together was never used to make the table. We tested it on 1 January 2027 with the finished table and the people already found there: those active on both sites, those found by their daily games, and the random players of "Why not percentiles". They had 30 games or more in each speed and a deviation under 90. The three groups agree that it's further off than on Lichess:
+
+| From, to, on Chess.com | People | Half are within | 80% are within | Usual miss, rows under 1000 | 1000 to 1400 | 1400 to 2200 |
+|---|---|---|---|---|---|---|
+| blitz, rapid | 393 | 116 | 230 | -20 | -85 | +13 |
+| rapid, blitz | 319 | 137 | 276 | +264 | +70 | -72 |
+| bullet, blitz | 258 | 149 | 283 | +211 | +92 | +93 |
+| blitz, bullet | 232 | 146 | 257 | +187 | -8 | -136 |
+| bullet, rapid | 266 | 163 | 308 | +50 | -51 | +57 |
+| rapid, bullet | 211 | 218 | 382 | +350 | +56 | -196 |
+
+With +, people have more than the table says. Part of it is the table's own fault: in the rows from 1400 to 2200, its Chess.com bullet is about 100 too high for its blitz.
+
 **It also holds between the sites**, by two tests:
 
 - 137 people are active on both: 22 link to their Chess.com account from their Lichess profile, and the rest have the same long name on both, so a few may be two different people. Half are within about 80 points of the table in blitz (81 people), 75 in rapid (50) and 110 in bullet (45). They were used to make it too, so the real figure is a bit worse.
@@ -147,9 +160,22 @@ At both ends, the line leaves the middle of the band, because it matches ranks (
 
 ### How far off it can be
 
-`margins.csv` has these tests in round numbers: between two speeds, the middle of going one way and the other; between the sites, a bit more than what we saw, because those people had helped to make the table. For several steps, such as Lichess blitz to Chess.com rapid, the tool adds them up as independent errors (the root of the sum of their squares), which wasn't tested. A few people are off by 300 points or more.
+`margins.csv` has these tests in round numbers: between two speeds of a site, the middle of going one way and the other; between the sites, a bit more than what we saw, because those people had helped to make the table. For several steps, such as Lichess blitz to Chess.com rapid, the tool adds them up as independent errors (the root of the sum of their squares), which wasn't tested. A few people are off by 300 points or more.
 
 Maia's number is usually within 50 to 100 points, by the margins of the fits above.
+
+**Guesses at another speed go too far at both ends,** because matching ranks keeps the spread of the ratings, and the same person is seldom as extreme at every speed. By the finished table, on Lichess, people usually have this much more or less than it says:
+
+| From, to | Rows under 1000 | 1000 to 2200 | 2200 and up |
+|---|---|---|---|
+| blitz, rapid | +38 | -1 | +16 |
+| rapid, blitz | +68 | -3 | -84 |
+| bullet, blitz | +91 | +3 | -16 |
+| blitz, bullet | +122 | +2 | -54 |
+| bullet, rapid | +130 | -5 | +4 |
+| rapid, bullet | +218 | -3 | -201 |
+
+The tool says which way, and by how much, where this shows. **Guesses don't get numbers of their own:** we tried a curve made only for guessing (the median of the people with that rating; half of the people made it and the other half tested it, 60 times). It took away most of the lean at the ends, but half of the people were within 113 points instead of 114 from blitz to bullet, and within 1 to 7 of the table's figure in the other five. Even in the lowest tenth it only helped clearly when guessing between bullet and rapid (from 183 to 150 and from 176 to 157). It would also be a second table, which can't be read both ways.
 
 ### How the signals become the table
 
@@ -253,7 +279,8 @@ It's worth doing if a site changes how it rates, if a new Maia comes out, or if 
 - People who play on both sites, or at several speeds, may not be like the rest.
 - Ratings of new accounts, which still move a lot, weren't left out of the games.
 - It's weakest in bullet and at both ends, above all under 700 on Chess.com. Daily varies the most from person to person.
-- To guess a rating that somebody doesn't have, it exaggerates at both ends, as the graph above shows for bullet.
+- To guess a rating that somebody doesn't have, it exaggerates at both ends ("How far off it can be").
+- Between speeds on Chess.com, it's further off than on Lichess, and its bullet column seems too high in the middle.
 - Nothing was measured in FIDE or other federations, in variants, or below 400.
 - Few games were found from daily players over 2000, and from classical ones under 800 or over 2200.
 - The people who play daily were found by their opponents' games, so those who play a lot of it weigh more.

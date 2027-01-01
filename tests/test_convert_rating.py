@@ -34,8 +34,8 @@ class ConvertRating(unittest.TestCase):
             self.assertEqual([p[1] for p in points], sorted(p[1] for p in points), name)
         self.assertEqual(adds["1+0"], [(1000, -150), (1400, -250), (1800, -350), (2200, -400)])
         self.assertIn("daily", adds)
-        self.assertEqual(within[frozenset(["blitz", "rapid"]), True], 80)
-        self.assertEqual(within[frozenset(["blitz"]), False], 80)
+        self.assertEqual(within[frozenset(["blitz", "rapid"]), "lichess"], 80)
+        self.assertEqual(within[frozenset(["blitz"]), "other"], 80)
 
     def test_a_row_gives_its_own_numbers_both_ways(self):
         ladder, _, _ = convert_rating.tables()
@@ -61,6 +61,28 @@ class ConvertRating(unittest.TestCase):
         within = {k: v["within"] for k, v in data("1500", "--from", "lichess-blitz")["to"].items() if k != "maia"}
         self.assertTrue(all(within.values()))
         self.assertGreater(within["chesscom-rapid"], within["lichess-rapid"])
+
+    def test_between_speeds_it_is_less_sure_on_chesscom(self):
+        for a, b in ("bullet", "blitz"), ("blitz", "rapid"), ("bullet", "rapid"):
+            lichess, chesscom = (data("1500", "--from", f"{site}-{a}", "--to", f"{site}-{b}")["to"][f"{site}-{b}"]["within"]
+                                 for site in ("lichess", "chesscom"))
+            self.assertGreater(chesscom, lichess)
+
+    def test_says_which_way_it_misses_at_both_ends(self):
+        def usually(rating, start, to):
+            return data(rating, "--from", start, "--to", to)["to"][to].get("usually")
+        self.assertEqual(usually("800", "lichess-blitz", "lichess-bullet"), "more")
+        self.assertEqual(usually("600", "chesscom-rapid", "lichess-blitz"), "more")
+        self.assertEqual(usually("700", "lichess-bullet", "lichess-rapid"), "more")
+        self.assertEqual(usually("2400", "lichess-rapid", "lichess-bullet"), "less")
+        for rating, start, to in (("1500", "lichess-blitz", "lichess-bullet"), ("800", "lichess-blitz", "chesscom-blitz"),
+                                  ("800", "lichess-rapid", "lichess-classical"), ("800", "lichess-blitz", "lichess-rapid"), ("2400", "lichess-bullet", "lichess-rapid"), ("2400", "chesscom-rapid", "chesscom-bullet"),
+                                  ("800", "maia", "lichess-bullet")):
+            self.assertIsNone(usually(rating, start, to), (rating, start, to))
+        out = run("800", "--from", "lichess-blitz", "--to", "lichess-bullet")[1]
+        self.assertIn("740 (usually more)", out)
+        self.assertIn("70 to 200 points more", out)
+        self.assertNotIn("usually", run("1500", "--from", "lichess-blitz", "--to", "lichess-bullet")[1])
 
     def test_a_clock_that_was_not_measured(self):
         for clock, like in ("3+1", "2+1"), ("45+45", "30+20"), ("60+0", "30+0"):

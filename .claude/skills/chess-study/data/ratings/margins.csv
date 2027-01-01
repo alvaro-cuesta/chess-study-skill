@@ -1,9 +1,12 @@
 speed,other,site,within
-blitz,rapid,same,80
-bullet,blitz,same,110
-bullet,rapid,same,140
-rapid,classical,same,60
-rapid,daily,same,120
+blitz,rapid,lichess,80
+bullet,blitz,lichess,110
+bullet,rapid,lichess,140
+rapid,classical,lichess,60
+blitz,rapid,chesscom,125
+bullet,blitz,chesscom,150
+bullet,rapid,chesscom,190
+rapid,daily,chesscom,120
 blitz,blitz,other,80
 rapid,rapid,other,80
 bullet,bullet,other,115

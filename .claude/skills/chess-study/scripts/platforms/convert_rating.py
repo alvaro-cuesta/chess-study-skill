@@ -48,6 +48,8 @@ TABLES = Path(SCRIPTS).parent / "data" / "ratings"
 MAIA = "maia"
 MAIA_RANGE = 600, 2600
 LOWEST = 400  # nobody below it was measured
+ENDS = 1000, 2200  # the rows from which guesses at another speed go too far
+FASTEST_FIRST = "bullet", "blitz", "rapid", "classical", "daily"
 CLOCK = re.compile(r"(\d+)\+(\d+)")
 SITES = {"lichess": "Lichess", "chesscom": "Chess.com"}
 
@@ -61,7 +63,7 @@ def tables() -> tuple[dict, dict, dict]:
     rows = read("ratings")
     ladder = {name: [(int(r[MAIA]), int(r[name])) for r in rows if r[name]] for name in rows[0]}
     adds = {r.pop("clock"): [(int(maia), int(more)) for maia, more in r.items()] for r in read("clocks")}
-    within = {(frozenset((r["speed"], r["other"])), r["site"] == "same"): int(r["within"]) for r in read("margins")}
+    within = {(frozenset((r["speed"], r["other"])), r["site"]): int(r["within"]) for r in read("margins")}
     return ladder, adds, within
 
 
@@ -81,10 +83,22 @@ def how_far(a: str, b: str, within: dict) -> int | None:
                 if MAIA in (one, other):
                     continue
                 (site, speed), (site2, speed2) = one.split("-"), other.split("-")
-                step = within.get((frozenset((speed, speed2)), site == site2))
+                step = within.get((frozenset((speed, speed2)), site if site == site2 else "other"))
                 if step and so_far + step ** 2 < best.get(other, math.inf):
                     best[other] = so_far + step ** 2
     return round(math.sqrt(best[b]) / 5) * 5 if b in best else None
+
+
+def usually(start: str, name: str, row: float) -> str | None:
+    """Which way people are from the guess at both ends, where it goes too far. METHOD.md has how much."""
+    if MAIA in (start, name):
+        return None
+    before, after = (n.split("-")[1] for n in (start, name))
+    faster = FASTEST_FIRST.index(after) < FASTEST_FIRST.index(before)
+    if row < ENDS[0] and (faster or (before == "bullet" and after in ("blitz", "rapid"))):
+        return "more"
+    # Too few people were found this high on Chess.com
+    return "less" if row >= ENDS[1] and faster and name.startswith("lichess") else None
 
 
 def nearest_clock(clock: str, adds: dict) -> str:
@@ -136,6 +150,8 @@ def convert(rating: int, start: str, to: list[str], clock: str | None) -> dict:
         else:
             there = round(between(ladder[name], row) / 10) * 10
             answer["to"][name] = {"rating": there if there >= LOWEST else None, "within": None if start == MAIA else how_far(start, name, within)}
+            if there >= LOWEST and (side := usually(start, name, row)):
+                answer["to"][name]["usually"] = side
     return answer
 
 
@@ -145,7 +161,8 @@ def show(answer: dict) -> None:
     for name, got in answer["to"].items():
         if name != MAIA:
             near = f", and half of the people are within {got['within']} points" if got["within"] else ""
-            print(f"  {said(name)}: {got['rating'] or f'under {LOWEST}'}{near}")
+            side = f" (usually {got['usually']})" if "usually" in got else ""
+            print(f"  {said(name)}: {got['rating'] or f'under {LOWEST}'}{side}{near}")
         elif "elo" in got:
             like = "" if answer["clock"] == answer["clock_used"] else f" (not measured: as in {answer['clock_used']}, the most similar)"
             print(f"  Maia-3 at {answer['clock']}: --elo {got['elo']}{like}, give or take 50 to 100")
@@ -169,8 +186,11 @@ def show(answer: dict) -> None:
             print("From 2000 up, Maia's larger networks (23m and 79m) may need about 50 more.")
     if any(n not in (MAIA, start) for n in answer["to"]):
         print("Some people are simply better at one speed or on one site.")
-        if {n.split("-")[-1] for n in answer["to"] if n != MAIA} != {start.split("-")[-1]} and start != MAIA:
-            print("From one speed to another, very low and very high ratings come out too extreme.")
+        sides = {got.get("usually") for got in answer["to"].values()}
+        if "more" in sides:
+            print("Where it says \"usually more\", people this low usually have 70 to 200 points more than that, or 200 to 350 from rapid to bullet.")
+        if "less" in sides:
+            print("Where it says \"usually less\", people this high usually have 50 to 100 points less than that, or about 200 from rapid to bullet.")
     print("An estimate of our own from December 2026, not an official conversion.")
 
 
