@@ -149,7 +149,8 @@ def positions(moves: list[chess.Move], white: bool, rng: random.Random) -> list[
 class Sample:
     """Positions of people of every rating, until each group has enough games."""
 
-    def __init__(self, site: str, by: str, games: int, out, rng: random.Random, before: list[dict] = ()):
+    def __init__(self, site: str, by: str, games: int, out, rng: random.Random, before: list[dict] = (), only: tuple = ()):
+        self.kinds = only or kinds_of(site, by)
         self.site, self.by, self.games, self.out, self.rng = site, by, games, out, rng
         self.have: dict[tuple, int] = defaultdict(int)
         self.taken: set[str] = set()
@@ -159,7 +160,7 @@ class Sample:
                 self.have[row["kind"], band(row["rating"])] += 1
 
     def wants(self, kind: str | None, rating: int) -> bool:
-        return bool(kind and band(rating)) and self.have[kind, band(rating)] < self.games
+        return bool(kind in self.kinds and band(rating)) and self.have[kind, band(rating)] < self.games
 
     def add(self, kind: str, rating: int, white: bool, game: str, pgn: str) -> bool:
         if game in self.taken:
@@ -176,7 +177,7 @@ class Sample:
 
     def enough(self) -> bool:
         """The first and last groups are rare, and could take the whole month."""
-        return all(self.have[k, b] >= self.games for k in kinds_of(self.site, self.by) for b in range(800, 2201, 200))
+        return all(self.have[k, b] >= self.games for k in self.kinds for b in range(800, 2201, 200))
 
     def report(self) -> None:
         for kind in dict.fromkeys(k for k, _ in self.have):
@@ -239,16 +240,17 @@ def lichess_games(sample: Sample, month: str, minutes: float, kept: Kept) -> Non
 
 
 class ChessCom:
-    """Its public API, slowly, and no more once it refuses twice."""
+    """Its public API, slowly: slower each time that it refuses, and no more if it refuses twice in a row."""
 
     def __init__(self):
+        self.pause = 0.35
         self.refused = self.lost = 0
 
     def ask(self, path: str) -> dict | None:
         """{} if there is no such thing, and None if it didn't answer, so that it can be asked another time."""
-        time.sleep(0.35)
+        time.sleep(self.pause)
         try:
-            found = http_get_json(CHESSCOM + path)
+            found = http_get_json(CHESSCOM + path, retries=0)
         except FetchError as e:
             code = re.search(r"HTTP (\d+)|\((404)\)", str(e))
             code = code and (code[1] or code[2])
@@ -256,15 +258,16 @@ class ChessCom:
                 self.refused += 1
                 if self.refused > 1:
                     sys.exit("Chess.com refuses: stopped. Give the same command again later to go on")
+                self.pause = min(2 * self.pause, 6)
                 time.sleep(60)
-                return None
+                return self.ask(path)
             if not code or code[0] != "4":
                 self.lost += 1
                 if self.lost >= 5:
                     sys.exit(f"Chess.com doesn't answer: stopped ({e}). Give the same command again later to go on")
                 return None
             found = {}
-        self.lost = 0
+        self.refused = self.lost = 0
         return found
 
 
@@ -281,7 +284,6 @@ def chesscom_games(sample: Sample, month: str, minutes: float, kept: Kept) -> No
     """Random players first, and then the opponents of whom we have seen, for the ratings that lack games."""
     end, api, rng = time.time() + 60 * minutes, ChessCom(), sample.rng
     first = random_players(api, kept, rng)
-    kinds = kinds_of("chesscom", sample.by)
     known: dict[tuple, list[str]] = defaultdict(list)
     seen: set[str] = set()
     for key, met in kept.found.items():
@@ -309,7 +311,7 @@ def chesscom_games(sample: Sample, month: str, minutes: float, kept: Kept) -> No
         met = []
         for g in _some(rng, found.get("games", []), 250):
             kind = kind_of(g.get("time_control", ""), g.get("time_class"), sample.by)
-            if kind not in kinds or not g.get("rated") or g.get("rules") != "chess" or "[FEN " in g.get("pgn", "[FEN "):
+            if kind not in sample.kinds or not g.get("rated") or g.get("rules") != "chess" or "[FEN " in g.get("pgn", "[FEN "):
                 continue
             for side in ("white", "black"):
                 rating, who = g[side]["rating"], g[side]["username"].lower()
@@ -674,6 +676,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--by", choices=["speed", "clock", "long"], default="speed",
                    help="bullet, blitz and rapid; 1+0, 2+1...; or classical (Lichess) and daily (Chess.com)")
     g.add_argument("--games", type=int, default=160, help="for each group of 200 points (default 160)")
+    g.add_argument("--only", metavar="KINDS", help="only some of them, such as 1+0,2+1 with --by clock")
     p = sub.add_parser("people", help="the ratings of the same people")
     p.add_argument("out")
     m = sub.add_parser("speeds", help="more people who play blitz and rapid on Chess.com, as many of every rating")
@@ -690,7 +693,13 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("answers", nargs="+", help="of Lichess by speed, and of both sites by clock")
     opts = ap.parse_args(argv)
     if opts.command in ("games", "people", "speeds"):
-        kept = Kept(opts.out, f"games {opts.site} {opts.by}" if opts.command == "games" else opts.command, opts.month)
+        job, only = opts.command, ()
+        if job == "games":
+            only = tuple(opts.only.split(",")) if opts.only else ()
+            if wrong := set(only) - set(kinds_of(opts.site, opts.by)):
+                ap.error(f"--only {', '.join(sorted(wrong))}: with --by {opts.by} there is {', '.join(kinds_of(opts.site, opts.by))}")
+            job = " ".join(["games", opts.site, opts.by, *sorted(only)])
+        kept = Kept(opts.out, job, opts.month)
         try:
             if opts.command == "people":
                 people(opts.out, kept.month, opts.minutes, kept)
@@ -700,7 +709,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
             before = whole_lines(Path(opts.out))
             with open(opts.out, "a", encoding="utf-8", newline="\n") as f:
-                sample = Sample(opts.site, opts.by, opts.games, f, random.Random(1), before)
+                sample = Sample(opts.site, opts.by, opts.games, f, random.Random(1), before, only)
                 (lichess_games if opts.site == "lichess" else chesscom_games)(sample, kept.month, opts.minutes, kept)
             sample.report()
         except (FetchError, DatabaseError, OSError) as e:

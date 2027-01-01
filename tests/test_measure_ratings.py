@@ -78,7 +78,7 @@ class Games(unittest.TestCase):
 
 class ChessCom(unittest.TestCase):
     def answer(self, asked):
-        def get(url):
+        def get(url, **_):
             asked.append(url)
             if url.endswith("/players"):
                 return {"players": ["first"] if "country/PT" in url else []}
@@ -102,7 +102,7 @@ class ChessCom(unittest.TestCase):
         stats = {f"chess_{s}": {"last": last | {"rating": r}, "record": {"win": 40, "loss": 0, "draw": 0}}
                  for s, r in (("rapid", 900), ("daily", 1100))}
 
-        def get(url):
+        def get(url, **_):
             if url.endswith("/stats"):
                 return stats if "/other/" in url else {}
             if url.endswith("/players"):
@@ -174,6 +174,21 @@ class GoesOn(TempDirTest):
         self.assertEqual(set(games), before | {"game0002", "game0003"})
         self.assertEqual(len(games), 4 * measure.POSITIONS)
 
+    def test_only_some_time_controls(self):
+        def unzstd(_):
+            yield "".join(pgn(1350, 3000, c, e).replace("abcd1234", f"game{i:04}") for i, (c, e) in enumerate(
+                (("60+0", "Rated Bullet game"), ("180+0", "Rated Blitz game"), ("120+1", "Rated Bullet game"), ("60+0", "Rated Bullet game")))).encode()
+        ask = {"unzstd": unzstd, "urlopen": lambda _: mock.MagicMock()}
+        code, _, err = self.measure("games", "lichess", ["--by", "clock", "--only", "1+0,2+1"], **ask)
+        self.assertEqual(code, 0, err)
+        self.assertEqual({r["kind"] for r in self.rows()}, {"1+0", "2+1"})
+        code, _, err = self.measure("games", "lichess", ["--by", "clock"], **ask)
+        self.assertEqual(code, 1, "the others would be missing from the games already read")
+        self.out = self.dir / "another.jsonl"
+        code, _, err = self.measure("games", "lichess", ["--by", "clock", "--only", "1+0,7+7"], **ask)
+        self.assertEqual((code, self.out.exists()), (1, False))
+        self.assertIn("7+7", err)
+
     def test_what_was_already_read_does_not_count_as_time(self):
         with mock.patch.object(measure, "EVERY", 1):
             self.lichess([900, 1100, 1300, 1500], cut=True)
@@ -216,7 +231,7 @@ class GoesOn(TempDirTest):
         """First has played Second, and Second has played Third."""
         rivals = {"first": "second", "second": "third", "third": "first"}
 
-        def get(url):
+        def get(url, **_):
             asked.append(url.split("/pub/")[1])
             if url.endswith("/players"):
                 return {"players": ["first"] if "country/PT" in url else []}
@@ -275,7 +290,7 @@ class GoesOn(TempDirTest):
         def rating(who, speed):
             return int(who[1:]) + (100 if speed == "rapid" else 0)
 
-        def get(url):
+        def get(url, **_):
             asked.append(url.split("/pub/")[1])
             if len(asked) in fails:
                 raise measure.FetchError("network error for x")
@@ -314,6 +329,19 @@ class GoesOn(TempDirTest):
         found = json.loads(self.out.read_text(encoding="utf-8"))
         self.assertEqual((found["both"], found["chesscom"][0]), ([], {"blitz": 1, "rapid": 2}))
         self.assertGreater(len(found["chesscom"]), 10)
+
+    def test_goes_slower_each_time_that_it_is_refused(self):
+        refused = measure.FetchError("HTTP 429 for x")
+        api = measure.ChessCom()
+        with mock.patch.object(measure, "http_get_json", side_effect=[{}, refused, {"a": 1}, refused, {}, {}]) as get:
+            self.assertEqual([api.ask("x") for _ in range(4)], [{}, {"a": 1}, {}, {}], "it asks for the same again")
+        self.assertTrue(all(c.kwargs == {"retries": 0} for c in get.call_args_list), "network.py would insist too soon")
+        waits = [c.args[0] for c in measure.time.sleep.call_args_list]
+        self.assertEqual(waits.count(60), 2)
+        self.assertEqual([w / waits[0] for w in waits if w != 60], [1, 1, 2, 2, 4, 4])
+        with mock.patch.object(measure, "http_get_json", side_effect=refused) as get, self.assertRaises(SystemExit):
+            api.ask("x")
+        self.assertEqual(get.call_count, 2)
 
     def test_what_counts_as_refused(self):
         api = measure.ChessCom()

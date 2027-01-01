@@ -157,8 +157,8 @@ def http_get(url: str, accept: str | None = None, retries: int = 2,
     raise FetchError(f"giving up on {url}")
 
 
-def http_get_json(url: str, token: str | None = None) -> dict:
-    raw = http_get(url, accept="application/json", token=token)
+def http_get_json(url: str, token: str | None = None, retries: int = 2) -> dict:
+    raw = http_get(url, accept="application/json", token=token, retries=retries)
     try:
         return json.loads(raw)
     except ValueError:
