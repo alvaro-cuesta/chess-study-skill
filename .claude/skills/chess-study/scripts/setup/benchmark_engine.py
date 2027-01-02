@@ -92,7 +92,7 @@ from helptext import from_docstring  # noqa: E402
 from chesskit import (ANALYSIS_HASH, MACHINE_FILE, ChessError, add_engine_choice, benchmarks, configured,  # noqa: E402
                       hash_size, installed_engine, label, open_engine, open_engines, play_line)
 from eval_many import NODES, Asked, ask_engines, ask_maia, start  # noqa: E402
-from engines import ENGINES, base, installed, parts  # noqa: E402
+from engines import ENGINES, base, installed, net_for, parts  # noqa: E402
 from paths import need  # noqa: E402
 from machine import available_cpus  # noqa: E402
 
@@ -377,7 +377,8 @@ def configurations() -> list[str]:
     found = []
     for name in ENGINES:
         have = installed(name)
-        found += [configured(name, build, net) for build in have["builds"] for net in list(have["nets"]) or [None]]
+        found += [configured(name, build, net) for build in have["builds"] for net in list(have["nets"]) or [None]
+                  if not net or net_for(build, have["nets"][net]) is not None]
     return found
 
 

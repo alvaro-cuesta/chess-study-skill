@@ -12,12 +12,15 @@ from pathlib import Path
 from unittest import mock
 
 from helpers import FAKE_ENGINE, SCRIPTS, RawServer, TempDirTest, run
+import benchmark_engine
 import check_network
+import chesskit
 import engines
 import install_engine
 import install_syzygy
 from network import FetchError
 
+ONNX = b"\x0a\x0e/Tile_output_0 \x12\x0e/Tile_output_0 \x0a\x0e/Tile_output_0"  # an input's name is field 1, an output's 2
 CUT = b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nxxxxx"
 
 
@@ -49,7 +52,7 @@ class Catalog(unittest.TestCase):
 
     def test_what_each_system_can_install(self):
         for system, missing in (("windows-x86-64", set()), ("linux-x86-64", {"lc0"}),
-                                ("macos-arm64", {"lc0"}), ("macos-x86-64", {"lc0", "maia3"})):
+                                ("macos-arm64", {"lc0"}), ("macos-x86-64", {"lc0"})):
             with self.subTest(system), mock.patch("install_engine.system", return_value=system), \
                     mock.patch("install_engine.shutil.which", return_value=None):
                 self.assertEqual({n for n in engines.ENGINES if not install_engine.available(n)}, missing)
@@ -235,7 +238,7 @@ class Install(TempDirTest):
         with mock.patch("install_engine.system", return_value=system), \
                 mock.patch("install_engine.subprocess.run", side_effect=ran) as runs, \
                 mock.patch("install_engine.fetch",
-                           side_effect=lambda url, to, sha: Path(to).write_text("x")) as self.fetched, \
+                           side_effect=lambda url, to, sha: Path(to).write_bytes(ONNX if url.endswith(".onnx") else b"x")) as self.fetched, \
                 mock.patch("install_engine.check", side_effect=None if works else FetchError("no kernel image")):
             code, _, err = run(install_engine.main, "maia3", *args)
         return code, err, [c.args[0] for c in runs.call_args_list if "pip" in c.args[0]]
@@ -253,9 +256,9 @@ class Install(TempDirTest):
         self.assertEqual((len(installs), self.fetched.call_count), (2, 1))
 
     def test_maia3_says_at_once_that_a_system_will_not_do(self):
-        code, err, installs = self.install_maia3(system="macos-x86-64")
+        code, err, installs = self.install_maia3("--build", "cpu", system="macos-x86-64")
         self.assertEqual((code, installs, self.fetched.called), (1, [], False))
-        self.assertIn("maia3 doesn't work on macos-x86-64", err)
+        self.assertIn("maia3 has no cpu build for macos-x86-64, only onnx", err)
 
     def test_maia3_leaves_nothing_outside_its_folder(self):
         """pip would keep a copy of the packages, hundreds of MB, in the user's cache."""
@@ -282,6 +285,52 @@ class Install(TempDirTest):
                 self.assertEqual(run(install_engine.main, "maia3", "--remove", "--build", "nvidia")[0], 0)
                 self.assertFalse(Path(".cache/engines/maia3/python-nvidia").exists())
                 self.assertTrue(Path(engines.engine_command("maia3")[0]).exists())
+
+    def test_maia3_without_pytorch(self):
+        code, err, installs = self.install_maia3("--build", "onnx")
+        self.assertEqual((code, [c[-1] for c in installs]), (0, ["onnxruntime==1.32.0"]), err)
+        self.assertEqual(engines.resolve("maia3"), "maia3:onnx:5m")
+        command = engines.engine_command("maia3")
+        self.assertEqual([Path(c).name for c in command[1:]], ["maia3_onnx.py", "maia3-5m.onnx"])
+        self.assertEqual(engines.installed_info("maia3")["tag"], self.fetched.call_args[0][0].split("/resolve/")[1][:7])
+        code, err, installs = self.install_maia3()  # an update, of the builds that there are
+        self.assertEqual((code, installs, self.fetched.called), (0, [], False), err)
+        self.assertEqual(self.install_maia3("--build", "onnx", "--force", system="macos-x86-64")[2][0][-1], "onnxruntime==1.23.2")
+        self.assertEqual(self.install_maia3("--force", system="macos-x86-64")[0], 0)
+
+    def test_maia3s_builds_side_by_side_with_different_networks(self):
+        """PyTorch and ONNX Runtime read different files, and a network can be there for only one."""
+        folder = Path(".cache/engines/maia3")
+        self.install_maia3("--net", "79m")
+        self.install_maia3("--build", "onnx")
+        self.assertEqual([engines.resolve(k) for k in ("maia3", "maia3::5m", "maia3:onnx", "maia3:cpu:5m", "maia3:onnx:79m")],
+                         ["maia3:cpu:79m", "maia3:onnx:5m", "maia3:onnx:5m", None, None])
+        self.assertEqual([chesskit.configured("maia3", many=many) for many in (False, True)], ["maia3:cpu:79m"] * 2)
+        out = run(install_engine.main, "--list")[1]
+        self.assertRegex(out, r"cpu \(installed\), onnx \(installed\).*\n.*5m \(installed for onnx\), 23m \(92 MB\), 79m \(installed for cpu\)")
+        self.assertEqual(chesskit.configured("maia3", "onnx"), "maia3:onnx:5m")
+        self.assertEqual(sorted(k for k in benchmark_engine.configurations()), ["maia3:cpu:79m", "maia3:onnx:5m"])
+        code, _, err = run(install_engine.main, "maia3", "--remove", "--net", "5m")
+        self.assertEqual((code, "the only network of maia3's onnx build" in err), (1, True), err)
+        self.assertTrue((folder / "maia3-5m.onnx").exists())
+        self.install_maia3("--net", "5m")  # for both
+        self.assertEqual(self.fetched.call_count, 1)
+        self.assertEqual(engines.resolve("maia3:cpu:5m"), "maia3:cpu:5m")
+        self.assertEqual(run(install_engine.main, "maia3", "--remove", "--build", "cpu")[0], 0)
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["engine.json", "maia3-5m.onnx", "python-onnx"])
+        self.assertEqual(engines.installed("maia3")["nets"].keys(), {"5m"})
+
+    def test_maia3s_onnx_network_takes_the_moves_before(self):
+        model = self.dir / "x.onnx"
+        model.write_bytes(ONNX)
+        install_engine.take_history(model)
+        data = model.read_bytes()
+        self.assertTrue(data.startswith(ONNX.replace(b"\x12\x0e/Tile_output_0", b"\x12\x0e/Tile_unused_0")))
+        added = data[len(ONNX):]
+        self.assertEqual((added[0], added[1], added[2], added[3]), (7 << 3 | 2, len(added) - 2, 11 << 3 | 2, len(added) - 4))
+        self.assertIn(engines.MAIA3_HISTORY_INPUT.encode(), added)
+        with self.assertRaisesRegex(FetchError, "isn't made as expected"):  # twice, or another file
+            install_engine.take_history(model)
 
     def test_maia3_for_a_card_that_will_not_do_leaves_nothing(self):
         self.install_maia3()
@@ -441,7 +490,7 @@ class Install(TempDirTest):
         self.assertIn("stockfish has no --net small", self.install("stockfish", "--net", "small")[2])
         with mock.patch("install_engine.system", return_value="macos-x86-64"):
             out = run(install_engine.main, "--list")[1]
-        self.assertRegex(out, r"maia3 +not for macos-x86-64")
+        self.assertRegex(out, r"maia3 +\d\d MB, 1\d\d on disk")  # without PyTorch
         self.assertRegex(out, r"lc0 +no download, see --help")  # it can come from Homebrew
         self.assertIn("200 MB to download, 850 MB on disk", engines.missing("maia3"))
         self.assertNotIn("temporary", engines.missing("maia3"))

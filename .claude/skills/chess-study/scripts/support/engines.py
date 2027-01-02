@@ -31,10 +31,11 @@ def _stockfish(key: str) -> list[str]:
 # files, to install when GitHub doesn't give the list (GitHub shows them in the release's page).
 # `builds` (--build): the first is the one installed by default. `prefer` is the one to use, if it's
 # installed, when none is asked for; otherwise, the first. `files` are the files of the release to try on
-# each system, best first (maia3 has an installer of its own).
+# each system, best first (maia3 has an installer of its own). Without `files` or `systems`, it's for all but `not_on`.
 # `nets` (--net): the networks, for engines that come without one, with their size in MB; the
 # first is the default. `larger_for_one`: for one position, take the largest that is installed
-# instead, because it's better and still quick.
+# instead, because it's better and still quick. `onnx` is the same networks for maia3's onnx build, which
+# needs them in another format: where they come from, and the SHA-256 of each.
 ENGINES: dict[str, dict] = {
     "stockfish": {"about": "the strongest: best moves and lines, and checking moves", "mb": 110,
                   "repo": "official-stockfish/Stockfish", "path": "stockfish",
@@ -57,14 +58,19 @@ ENGINES: dict[str, dict] = {
                           "a1f0e3bcc5a6927a11fe6fc8e54a779754645f3c2bae2cf13420fd1957adaa77"})},
     "maia3": {"about": "what people of a rating would play, with chances", "mb": 200, "disk": 850,
               "larger_for_one": True,
-              "builds": {"cpu": {"mb": 180},
+              "builds": {"cpu": {"mb": 180, "not_on": ("macos-x86-64",)},  # PyTorch no longer supports it
+                         "onnx": {"mb": 35, "disk": 140},
                          "nvidia": {"mb": 2600, "disk": 4400, "systems": ("windows-x86-64", "linux-x86-64")}},
               "nets": {"5m": (21, "Maia3-5M", "b6559de2398d7140b985f28fd2c19fb5e47ddabe",
                               "ba14208b2992d85502f5fb501934abf6aaaeb355e9f3fdf90e326911f562524f"),
                        "23m": (92, "Maia3-23M", "51a0145a8178046f7de23119160b136672deeb2b",
                                "bce6cd1af5f0399ac7eed33fabb7a6a2ef6193662c2740f262bf93af7bfb3569"),
                        "79m": (316, "Maia3-79M", "a107d6ceb7b298cb04ae1da4edffe2939858b894",
-                               "3fc6181d5db789b45a15305732148757ae74efa3e0028e81ba335b462dac45c2")}},
+                               "3fc6181d5db789b45a15305732148757ae74efa3e0028e81ba335b462dac45c2")},
+              "onnx": ("bqrio/maia3-onnx", "923df9a2e9396b54a09b168bb858ebbd5e5b76bc", {
+                  "5m": "02944645ab2454f628aa814887e5d4bdcd1b4f58b1aed6cfdbd1bbfbc55b7e4a",
+                  "23m": "b0469eda3eba7b934de4c7356768f0dc4fd640aa45ae5df031cd1efd6b63545d",
+                  "79m": "fbdf7d32b41184c1fb6f352ed901c4cf1b60e93a71b6708c5e9e4c7ca0805c04"})},
     "lc0": {"about": "Leela: learned by itself; another view of quiet positions", "mb": 61,
             "repo": "LeelaChessZero/lc0", "path": "lc0", "prefer": "nvidia",
             "builds": {"cpu": {"mb": 24, "files": {
@@ -77,6 +83,7 @@ ENGINES: dict[str, dict] = {
                      "elite": (9, f"{_ELITE}/Elite-Leela-v2-128x10x8h-1704000.pb.gz")}},
 }
 SYSTEM = "system"  # the name of a build that was found on PATH
+MAIA3_HISTORY_INPUT = "/Tile_output_0"  # in maia3's onnx networks (install_engine.py, take_history)
 
 
 # An engine with its configuration is written "lc0:nvidia:small" (engine:build:network) inside
@@ -114,22 +121,31 @@ def installed(name: str, dest: Path | None = None) -> dict:
             "nets": {data["net"]: {"file": data["file"], "tag": data["tag"]}} if data.get("net") else {}}
 
 
+def net_for(build: str | None, net: dict) -> dict | None:
+    """The file and the version of a network (as in installed()) that a build can use, or None if it isn't
+    installed for it. maia3's onnx build has its own, inside the same record."""
+    return net.get("onnx") if build == "onnx" else net if set(net) != {"onnx"} else None
+
+
 def resolve(kind: str, dest: Path | None = None) -> str | None:
     """The whole configuration, with what was left out filled in, or None if it isn't installed.
 
     Left out, the build is one installed by the name of its file, else the `prefer` of ENGINES,
-    else the first there that is installed. The network is the first in ENGINES too."""
+    else the first there that is installed. The network is the first in ENGINES too. Only those that
+    go together: a network may be installed for some of the builds."""
     name, build, net = parts(kind)
     have, nets = installed(name, dest), ENGINES[name].get("nets", {})
-    if not build:
-        usual = sorted(ENGINES[name]["builds"], key=lambda b: b != ENGINES[name].get("prefer")) + [SYSTEM]
-        order = [b for b in reversed(have["builds"]) if b not in usual] + usual
-        build = next((b for b in order if b in have["builds"]), None)
-    if not net:
-        net = next((n for n in nets if n in have["nets"]), None)
-    if build not in have["builds"] or (nets and net not in have["nets"]):
-        return None
-    return joined(name, build, net)
+    usual = sorted(ENGINES[name]["builds"], key=lambda b: b != ENGINES[name].get("prefer")) + [SYSTEM]
+    order = [build] if build else [b for b in reversed(have["builds"]) if b not in usual] + usual
+    for b in order:
+        if b not in have["builds"]:
+            continue
+        if not nets:
+            return joined(name, b)
+        for n in [net] if net else nets:
+            if n in have["nets"] and net_for(b, have["nets"][n]) is not None:
+                return joined(name, b, n)
+    return None
 
 
 def installed_info(kind: str, dest: Path | None = None) -> dict | None:
@@ -141,9 +157,10 @@ def installed_info(kind: str, dest: Path | None = None) -> dict | None:
     have = installed(name, dest)
     info = {**have["builds"][build], "build": build}
     if net:
-        info.update(net=net, file=have["nets"][net]["file"])
+        found = net_for(build, have["nets"][net])
+        info.update(net=net, file=found["file"])
         if name == "maia3":  # its networks are what has versions
-            info.update(tag=have["nets"][net]["tag"])
+            info.update(tag=found["tag"])
     return info
 
 
@@ -171,8 +188,10 @@ def start_command(name: str, program: Path, weights: Path | None, net: str | Non
 
 
 def maia3_command(python: Path, model: Path, net: str, build: str | None = None) -> list[str]:
-    runner = Path(__file__).resolve().with_name("maia3_uci.py")
     # Not resolve() on the Python: on Linux it would leave the environment, following the link.
+    if build == "onnx":
+        return [os.path.abspath(python), str(Path(__file__).resolve().with_name("maia3_onnx.py")), str(model.resolve())]
+    runner = Path(__file__).resolve().with_name("maia3_uci.py")
     return [os.path.abspath(python), str(runner), "--model", f"maia3-{net}", "--checkpoint-path",
             str(model.resolve()), "--use-uci-history", "--device", "cuda" if build == "nvidia" else "cpu",
             "--multipv", "20"]

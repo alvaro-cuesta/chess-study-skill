@@ -359,14 +359,15 @@ def configured(name: str, build: str | None = None, net: str | None = None, many
     if build and build not in builds:
         raise ChessError(f"{name} has no --build {build}: {', '.join(builds)}")
     if not net and not many and engines.ENGINES[name].get("larger_for_one"):
-        net = next((n for n in reversed(nets) if n in engines.installed(name)["nets"]), None)
+        net = next((n for n in reversed(nets) if engines.resolve(engines.joined(name, build, n))), None)
     kind = engines.joined(name, build, net)
     kind = engines.resolve(kind) or kind
-    there = engines.installed(name)["builds"]
+    net = engines.parts(kind)[2]
+    there = [b for b in engines.installed(name)["builds"] if engines.resolve(engines.joined(name, b, net))]
     if build or len(there) < 2:
         return kind
     speed = {}
-    for k in (engines.joined(name, b, engines.parts(kind)[2]) for b in there):
+    for k in (engines.joined(name, b, net) for b in there):
         s = engine_settings(k)
         speed[k] = 1 / (s["many"]["ms_per_position"] or math.inf) if many else s["speed"]
     return max(speed, key=speed.get) if all(speed.values()) else kind
@@ -462,8 +463,8 @@ def add_engine_args(ap: argparse.ArgumentParser, depth: int | None = None,
 def add_engine_choice(ap: argparse.ArgumentParser, **kw) -> None:
     """--engine and its configuration."""
     ap.add_argument("--engine", choices=engines.ENGINES, **kw)
-    ap.add_argument("--build", help="which of its installed builds: cpu or nvidia for lc0 and maia3 (default: the "
-                                    "faster one here, if benchmark_engine.py measured both; else, nvidia for lc0 and "
+    ap.add_argument("--build", help="which of its installed builds: cpu or nvidia for lc0, and also onnx for maia3 (default: the "
+                                    "fastest one here, if benchmark_engine.py measured them all; else, nvidia for lc0 and "
                                     "cpu for maia3). install_engine.py --list shows them")
     ap.add_argument("--net", help="which of its installed networks, for lc0 and maia3 (default: the first that "
                                   "install_engine.py --list shows as installed; for one position, maia3 takes the last)")

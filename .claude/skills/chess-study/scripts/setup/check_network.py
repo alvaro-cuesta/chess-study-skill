@@ -73,6 +73,8 @@ FEATURES = {
     "maia3": ("Installing Maia-3 (install_engine.py maia3)",
               ["github.com", "codeload.github.com", "huggingface.co", "us.aws.cdn.hf.co", "download.pytorch.org",
                "download-r2.pytorch.org", "pypi.org", "files.pythonhosted.org"]),
+    "maia3-onnx": ("Installing Maia-3 without PyTorch (install_engine.py maia3 --build onnx)",
+                   ["huggingface.co", "us.aws.cdn.hf.co", "pypi.org", "files.pythonhosted.org"]),
     "lc0": ("Installing Leela (install_engine.py lc0)",
             ["api.github.com", "github.com", "release-assets.githubusercontent.com",
              "storage.lczero.org", "raw.githubusercontent.com"]),

@@ -132,6 +132,14 @@ class EvalMany(TempDirTest):
                     next(eval_many.ask_maia("maia3", [], [1500], 32, half))
                 self.assertEqual(popen.call_args[0][0][-1], option)
 
+    def test_maia_without_pytorch_has_its_own_program(self):
+        command = engines.maia3_command(Path("python"), Path("x.onnx"), "5m", "onnx")
+        with mock.patch("eval_many.engine_command", return_value=command), \
+                mock.patch("eval_many.subprocess.Popen", side_effect=OSError) as popen:
+            with self.assertRaises(OSError):
+                next(eval_many.ask_maia("maia3:onnx:5m", [], [1500], 32))
+        self.assertEqual([Path(c).name for c in popen.call_args[0][0][1:]], ["maia3_onnx.py", "x.onnx", "--many"])
+
     def test_what_maia_says_when_it_fails(self):
         code, out, err = self.ask_maia([{"fen": START}], "--elo", "666")
         self.assertEqual((code, out), (1, []))

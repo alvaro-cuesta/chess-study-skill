@@ -78,7 +78,7 @@ sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other a
 from helptext import from_docstring  # noqa: E402
 from chesskit import (ChessError, add_engine_choice, configured, engine_settings, fmt_pov, hash_size,  # noqa: E402
                       label, open_engines, win_percent)
-from engines import ENGINES, base, engine_command, installed, missing, parts  # noqa: E402
+from engines import ENGINES, base, engine_command, installed, missing, net_for, parts  # noqa: E402
 
 import chess  # noqa: E402
 import chess.engine  # noqa: E402
@@ -131,8 +131,11 @@ def ask_maia(kind: str, asked: list[Asked], elos: list[int], batch: int, half: b
     command = engine_command(kind)
     if not command:
         raise ChessError(missing(kind))
-    command[1] = str(Path(command[1]).with_name("maia3_many.py"))  # instead of the one that speaks UCI
-    command.append("--use-amp" if half else "--no-use-amp")  # half precision (fp16), only for a card; its default is yes
+    if Path(command[1]).name == "maia3_onnx.py":
+        command.append("--many")
+    else:
+        command[1] = str(Path(command[1]).with_name("maia3_many.py"))  # instead of the one that speaks UCI
+        command.append("--use-amp" if half else "--no-use-amp")  # half precision (fp16), only for a card; its default is yes
     with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as log, \
             subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
                              encoding="utf-8") as maia:
@@ -158,7 +161,8 @@ def other_nets(kind: str, build: str | None, positions: int) -> str:
     name, _, used = parts(kind)
     said = []
     for net in ENGINES[name]["nets"]:
-        if net != used and net in installed(name)["nets"]:
+        have = installed(name)["nets"].get(net)
+        if net != used and have is not None and (not build or net_for(build, have) is not None):
             ms = engine_settings(configured(name, build, net, many=True))["many"]["ms_per_position"]
             said.append(f"{net} ({f'about {ms * positions / 60_000:.1f} min' if ms else 'not measured'})")
     return ", ".join(said)
