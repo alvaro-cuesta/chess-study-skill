@@ -511,7 +511,7 @@ So somebody who played a lot long ago is worth more than the deviation says, and
 
 If the games aren't known, it only adds the deviation, whole. What isn't corrected is that an unsettled rating is usually low for that person, often by 50 to 100 points and by more with very few games.
 
-**Each answer starts from the rating with the smallest margin,** not from an average of all. The exception is Maia's number for 1+0 and 2+1, which starts from Lichess blitz and not from its bullet, and on Chess.com from the average of both ("Who plays 2+1"). Averaging the two others only helped for blitz, which is between them. Half of the people were within:
+**Each answer starts from the rating with the smallest margin,** not from an average of all. The exception is Maia's number for 1+0 and 2+1, which starts from Lichess blitz and not from its bullet, and on Chess.com from the average of both ("Who plays 2+1"). For a classical time control on Lichess it starts from classical if that has settled, and if not, from the surer one of classical and rapid. Averaging the two others only helped for blitz, which is between them. Half of the people were within:
 
 | | People | From the nearest one | From both |
 |---|---|---|---|

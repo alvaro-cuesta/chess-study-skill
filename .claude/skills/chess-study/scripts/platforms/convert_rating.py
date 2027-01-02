@@ -249,8 +249,8 @@ def alike(clock: str, measured: dict) -> list[tuple[str, float]]:
     lasts = seconds(clock)
     if in_bullet(clock):  # an increment counts for as much as the time that it adds, and nobody has less than 1+0 here
         return sharing([(seconds(c), c) for c in parts if in_bullet(c)], lasts) or [("1+0" if lasts < 60 else "2+1", 1.0)]
-    same_kind = sorted((seconds(c), c) for c, at in parts.items() if bool(at[1]) == bool(wanted[1]) and not in_bullet(c))
-    return sharing(same_kind, lasts) or [(same_kind[0 if lasts < same_kind[0][0] else -1][1], 1.0)]
+    same_kind = [(seconds(c), c) for c, at in parts.items() if bool(at[1]) == bool(wanted[1]) and not in_bullet(c)]
+    return sharing(same_kind, lasts) or [(min(same_kind, key=lambda x: abs(x[0] - lasts))[1], 1.0)]  # one that lasts the same, or the last one
 
 
 def playing(clocks: list[tuple[str, float]], plays: dict) -> list[tuple[int, float]]:
@@ -273,7 +273,7 @@ def guess(rating: int, start: str, name: str, clock: str | None = None) -> dict:
     columns, plays, _, _, _, _, borrowed = tables()
     site = (name if start == MAIA else start).split("-")[0]
     clocks = alike(clock, plays[site]) if clock and MAIA in (start, name) else []
-    line = [(maia, level) for level, maia in playing(clocks, plays[site])] if start == MAIA else way_back(start, clock)
+    line = [(maia, level) for level, maia in playing(clocks, plays[site])] if start == MAIA else way_back(start, clock if name == MAIA else None)
     level, measured = between(line, rating), line[0][0] <= rating <= line[-1][0] and not any((site, c) in borrowed for c, _ in clocks)
     if name != MAIA:
         added = correction(start, name, rating)
@@ -299,16 +299,16 @@ def guess(rating: int, start: str, name: str, clock: str | None = None) -> dict:
 
 
 def finished(name: str, got: dict) -> dict:
-    """With the limits of what can be said."""
+    """With the limits of what can be said, except for their own rating, which is as it is."""
     got = dict(got)
-    number = got.pop("number")
-    number = number if got.get("used") == [name] else tens(number)  # their own rating is as it is
+    number, own = got.pop("number"), got.get("used") == [name]
+    number = number if own else tens(number)
     got["added"] = tens(got["added"])
     if name == MAIA:
         low, high = MAIA_RANGE
         outside = {"outside": "lowest" if number < low else "highest"} if not low <= number <= high else {}
         return {"elo": min(max(number, low), high)} | got | outside
-    outside = f"under {LOWEST}" if number < LOWEST else f"over {HIGHEST}" if number > HIGHEST else None
+    outside = None if own else f"under {LOWEST}" if number < LOWEST else f"over {HIGHEST}" if number > HIGHEST else None
     return {"rating": None if outside else number} | got | ({"outside": outside} if outside else {})
 
 
@@ -331,19 +331,16 @@ def together(parts: dict[str, dict], shares: dict[str, float]) -> dict:
 
 def sides(have: dict[str, Rating], clock: str) -> list[list[str]]:
     """On each site, the ratings to start from for Maia: of the speed that it will play, or what comes closest."""
+    def off(name: str) -> float:
+        return math.hypot(maia_within(name, clock) or 0, unsure(name, have[name]))
     found = []
     for site in SITES:
         speed = speed_at(clock, site)
-        names = [n for n in (f"{site}-{s}" for s in ("bullet", "blitz", "rapid", "classical", "daily")) if n in have]
-        sure = {n: settled(n, have[n]) for n in names}
-        if in_bullet(clock):
-            names = [n for n in names if n.endswith(("bullet", "blitz"))]
-            if site == "lichess" and len(names) == 2:  # METHOD.md, "Who plays 2+1"
-                names = ["lichess-blitz" if sure["lichess-blitz"] or unsure("lichess-blitz", have["lichess-blitz"]) <= unsure("lichess-bullet", have["lichess-bullet"]) else "lichess-bullet"]
-        elif speed == "classical" and not sure.get("lichess-classical"):
-            names = [n for n in ("lichess-rapid", "lichess-classical") if n in have][:1]
-        else:
-            names = [n for n in names if n == f"{site}-{speed}"]
+        speeds = {"bullet": ("bullet", "blitz"), "classical": ("rapid", "classical")}.get(speed, (speed,))
+        names = [n for n in (f"{site}-{s}" for s in speeds) if n in have]
+        if site == "lichess" and len(names) == 2:  # only one: METHOD.md, "Who plays 2+1" and "Several ratings"
+            other, first = names
+            names = [first if settled(first, have[first]) or off(first) <= off(other) else other]
         if names:
             found.append(names)
     return found
@@ -507,7 +504,8 @@ def show(answer: dict) -> None:
     def rating(got: dict) -> str:
         if got.get("outside"):
             return got["outside"]
-        return f"{got['rating']}{rough(got)}" + (half(got["rating"], got, "are", (LOWEST - 100, HIGHEST + 200)) if got["within"] else ", give or take 50 to 100" if MAIA in have else "")
+        ends = (LOWEST - 100, HIGHEST + 200) if LOWEST <= got["rating"] <= HIGHEST else RATINGS  # beyond, it's their own rating
+        return f"{got['rating']}{rough(got)}" + (half(got["rating"], got, "are", ends) if got["within"] else ", give or take 50 to 100" if MAIA in have else "")
 
     def rough(got: dict) -> str:
         return "" if got["measured"] else " (rough guess)"

@@ -273,6 +273,14 @@ class OneRating(unittest.TestCase):
         self.assertNotIn(little, run(1500, "--from", "chesscom-rapid", "--to", "chesscom-daily")[1])
         self.assertGreater(one(1500, "chesscom-daily", "chesscom-rapid")["within"], 200)
 
+    def test_the_clock_is_only_for_maia(self):
+        """Asking for both at once gives the same as asking for each."""
+        for rating in 1700, 2200:
+            every = data(rating, "--from", "chesscom-daily", "--clock", "daily")["to"]
+            self.assertEqual(set(every), {*PLACES, "maia"} - {"chesscom-daily"})
+            for to, got in every.items():
+                self.assertEqual(got, one(rating, "chesscom-daily", to, "daily" if to == "maia" else None), (rating, to))
+
     def test_daily_suits_also_who_does_not_play_a_lot_of_it(self):
         # Before, the column came only from who was found by their daily games: 1250 and 1310
         for start, rating, usual in ("chesscom-rapid", 1280, 1100), ("lichess-rapid", 1650, 1140):
@@ -392,6 +400,12 @@ class Clocks(unittest.TestCase):
         for rating, start in (1000, "lichess-rapid"), (1500, "chesscom-blitz"):
             low, got, high = (one(rating, start, "maia", k)["elo"] for k in ("3+0", "3+1", "3+2"))
             self.assertTrue(low < got < high, (low, got, high))
+
+    def test_one_that_lasts_the_same_as_a_measured_one(self):
+        for clock, like in ("1+5", "3+2"), ("3+6", "5+3"), ("8+8", "10+5"), ("12+2", "10+5"), ("5+25", "15+10"), ("10+25", "20+10"):
+            got = data(1500, "--from", "lichess-blitz", "--to", "maia", "--clock", clock)
+            self.assertEqual((got["clock_used"], got["to"]["maia"]["elo"]), ([like], one(1500, "lichess-blitz", "maia", like)["elo"]), clock)
+            self.assertEqual(data(1500, "--from", "maia", "--to", "lichess-blitz", "--clock", clock)["to"], data(1500, "--from", "maia", "--to", "lichess-blitz", "--clock", like)["to"], clock)
 
     def test_every_one_is_between_the_ones_around_it(self):
         """With what is corrected in it: where a time control counts as another speed, the number doesn't jump."""
@@ -581,6 +595,20 @@ class SeveralRatings(unittest.TestCase):
         self.assertIn("Lichess bullet 1396 hasn't settled (a deviation of 113), so it counts for less", out)
         self.assertIn("Lichess classical 1704 hasn't settled (a deviation of 424), so it was left out", out)
 
+    def test_their_own_rating_has_no_limits(self):
+        """Few people were found under 200 and over 3000, but what they have isn't an estimate."""
+        for name, r in ("chesscom-bullet", 150), ("lichess-blitz", 3120):
+            have = f"{name}={r}:45:500"
+            got = data("--from", have, "--to", name)["to"][name]
+            self.assertEqual((got["rating"], got["used"]), (r, [name]))
+            self.assertNotIn("outside", got)
+            self.assertIn(f": {r}, from that rating itself", run("--from", have, "--to", name)[1])
+        for have, r in ("chesscom-bullet=110:120:500", 110), ("lichess-blitz=3300:120:500", 3300):
+            name = have.split("=")[0]
+            out = run("--from", have, "--to", name)[1]
+            low, high = map(int, re.search(rf": {r} \(half of the people like this are between (\d+) and (\d+)\)", out).groups())
+            self.assertTrue(low < r < high, out)
+
     def test_a_settled_rating_of_that_speed_goes_first(self):
         self.assertEqual(maia("3+2", "lichess-blitz=1500:89:30", "lichess-rapid=1700:45:5000")["used"], ["lichess-blitz"], "also if it has only just settled")
 
@@ -677,12 +705,28 @@ class SeveralRatings(unittest.TestCase):
         self.assertEqual(maia("25+0", rapid, there, "lichess-classical=1700:50:900")["used"], ["lichess-classical", "chesscom-rapid"])
         self.assertEqual(maia("25+0", rapid, there, "lichess-classical=1700:300:3")["used"], ["lichess-rapid", "chesscom-rapid"])
 
+    def test_a_slow_game_starts_from_the_surest_of_classical_and_rapid(self):
+        """Without a jump where the classical one starts to count as settled."""
+        rapid = "lichess-rapid=1500:45:1000"
+        for clock in "25+0", "30+0", "30+20":
+            for more in (), ("chesscom-rapid=1100:50:900",):
+                around = [maia(clock, f"lichess-classical=1800:{d}:500", rapid, *more) for d in (89, 90, 91)]
+                self.assertEqual([got["used"][0] for got in around], ["lichess-classical"] * 3, (clock, more))
+                self.assertLessEqual(max(got["elo"] for got in around) - min(got["elo"] for got in around), 20, (clock, more))
+                self.assertEqual(maia(clock, "lichess-classical=1800:250:500", rapid, *more)["used"][0], "lichess-rapid", (clock, more))
+        # It takes more to leave it out if the rapid one hasn't settled either
+        self.assertEqual(maia("30+0", "lichess-classical=1800:200:500", "lichess-rapid=1500:250:20")["used"], ["lichess-classical"])
+
     def test_only_puzzles_do_not_give_maia(self):
         self.assertNotIn("maia", data("--from", "lichess-puzzle=1800:70")["to"])
         self.assertIn("maia", data("--from", "lichess-puzzle=1800:70", "--from", "lichess-blitz=1500")["to"])
 
 
 class Profiles(unittest.TestCase):
+    def today(self, day: str):
+        """With this as the date, because the answer says if a profile is old."""
+        return mock.patch.object(convert_rating.dt, "date", mock.Mock(today=lambda: convert_rating.dt.datetime.fromisoformat(day).date()))
+
     def setUp(self):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
@@ -691,8 +735,8 @@ class Profiles(unittest.TestCase):
                              ("chesscom", {"rapid": {"rating": 1247, "rd": 53, "last_played": "2026-07-27T10:20:33+00:00"}, "puzzle": {"best": 1800}}):
             Path(folder(site, "someone")).mkdir()
             (Path(folder(site, "someone")) / "profile.json").write_text(json.dumps({"ratings": ratings, "fetched_at": "2027-01-01T10:00:00+00:00"}))
-        for name, by in ("player_dir", folder), ("my_accounts", lambda: {"lichess": "someone", "chesscom": "someone"}):
-            patch = mock.patch.object(convert_rating, name, by)
+        for patch in (mock.patch.object(convert_rating, "player_dir", folder), self.today("2027-01-02"),
+                      mock.patch.object(convert_rating, "my_accounts", lambda: {"lichess": "someone", "chesscom": "someone"})):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -720,7 +764,7 @@ class Profiles(unittest.TestCase):
     def test_says_if_the_profile_is_old(self):
         said = "saved on 2027-01-01"
         for today, yes in ("2027-01-31", False), ("2027-02-01", True):
-            with mock.patch.object(convert_rating.dt, "date", mock.Mock(today=lambda: convert_rating.dt.datetime.fromisoformat(today).date())):
+            with self.today(today):
                 out = run("--me")[1]
             self.assertEqual(out.count(said), 2 * yes, "once for each site")
             self.assertEqual("fetch_user.py gets the ones of now" in out, yes)

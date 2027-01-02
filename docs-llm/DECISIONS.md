@@ -214,7 +214,7 @@ A decision can change when its reason has. Before you go against one, tell the u
 - **From Chess.com's daily there is another column to start from,** as from Lichess's puzzles (2027-01-02).
   *Why:* read backwards, the first one gave 2380 in blitz for 1700 in daily. It's still a poor start, and the tool says so and asks for another rating.
 - **If both sites have a rating for Maia's number, each counts by how settled it is** (2027-01-02), and not only if both have settled.
-  *Why:* with a fixed limit, one more point of deviation could change the answer by over 100 points.
+  *Why:* with a fixed limit, one more point of deviation could change the answer by over 100 points. Lichess classical had such a limit too: at 90 it gave way to rapid, and the answer went from 1820 to 1530. Now that happens only where rapid is the surer one.
 - `support/maia3_uci.py`, `support/maia3_many.py` and `support/maia3_onnx.py` stay, although the tools are for any engine.
   *Why:* Stockfish and Leela are programs that already say all we ask of them. Maia-3 is a Python package, with an environment of its own, whose program gives the order of the likely moves but not their chances (`maia3_uci.py` adds them), and takes one position at a time (`maia3_many.py` takes hundreds). They are what lets the tools treat it like the others.
 - Don't run engine measurements next to other engine work.
