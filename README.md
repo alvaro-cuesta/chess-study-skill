@@ -205,4 +205,4 @@ Copyright © 2026 Álvaro Cuesta. [GPL 3.0](LICENSE) or later: you can use, chan
 
 The live board uses [Chessground](https://github.com/lichess-org/chessground), the board of lichess.org (GPL 3.0 or later). The tools use [python-chess](https://github.com/niklasf/python-chess) (GPL 3.0 or later), which comes with the skill. The opening names come from Lichess's [chess-openings](https://github.com/lichess-org/chess-openings) (CC0). The chess pieces, on the board and in the example, are by [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) (GFDL, BSD and GPL).
 
-The chess engines are installed separately, under their own licenses (GPL or AGPL), and so is CQLi (BSD). This project isn't affiliated with Lichess, Chess.com or any AI company.
+The chess engines are installed separately, under their own licenses (GPL or AGPL), and so is CQLi (BSD). Maia-3's authors haven't said whether the AGPL of its code also covers its networks. This project isn't affiliated with Lichess, Chess.com or any AI company.

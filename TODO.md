@@ -54,7 +54,6 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
   - Before building, look at the ones that exist. For Lichess there are at least two that run locally: [karayaman's](https://github.com/karayaman/lichess-mcp), with a token made by hand, and jamespdaily's, which logs in through the browser
   - Does it work from the phone? Claude's docs say that local servers don't, but a linked chat said that it can use them (see "Online persistence"). Try it early, because it decides how much this is worth
   - It can only be an extra: the skill has to work without it, and in any agent
-- The license of Maia-3's networks: the authors haven't said whether the AGPL-3.0 of their code covers them (CSSLab/maia3 issues 8, 11 and 28, with no answer on 2027-01-02). Until they do, don't publish copies of ours
 - Other affordances for each place where I may be using the skill, and sometimes several at the same time on the same conversation, so what works in one may not open in another. Then say in `SKILL.md` what to use where. What is known (2026-12-26, from the docs except where it says tried):
 
   | Place | The skill runs on | Files stay | Showing a picture | Live board |

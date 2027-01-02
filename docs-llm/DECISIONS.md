@@ -143,7 +143,8 @@ A decision can change when its reason has. Before you go against one, tell the u
 - **Maia-3 uses only NVIDIA graphics cards, and with any other it runs on the processor** (2027-01-02, the user's choice not to look into the rest for now). ONNX Runtime has packages for AMD, Intel and Apple ones (`onnxruntime-webgpu`, and `onnxruntime-directml` on Windows), not tried with these networks.
 - **The networks for the `onnx` builds are somebody else's conversions (`bqrio/maia3-onnx`), and the installer changes them on the user's computer** (`take_history`).
   *Why change them:* as published, all but one take only the last position and repeat it in place of the 7 before. On 968 positions from games that Maia played against itself, 5m's likeliest move was then another in 17%.
-  *Why there, and not ready-made copies of ours:* Maia's authors haven't said which license their networks have (`TODO.md`), so we don't distribute any. It takes a few lines and no library.
+  *Why there, and not ready-made copies of ours:* we don't distribute any network, because Maia's authors haven't said whether the AGPL-3.0 of their code covers them (CSSLab/maia3 issues 8, 11 and 28, with no answer on 2027-01-02). Changing them there takes a few lines and no library.
+  *The risk:* `bqrio` shares them as AGPL-3.0, which the authors haven't confirmed either. If those copies disappeared, the `onnx` builds could no longer be installed, but what is installed would keep working, and so would the PyTorch builds, whose networks come from the authors. With a clear license, we could keep a copy of our own.
   *Why not only the one that has it:* it's 79m in half size.
 - **A network can be installed for only some of Maia-3's builds**, because PyTorch and ONNX Runtime read different files. `net_for` in `engines.py` says for which.
   *Why:* otherwise, adding the `onnx` build would download again every network that there is, up to 430 MB.
