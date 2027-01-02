@@ -2,7 +2,7 @@ from,to,within,maia
 lichess-blitz,lichess-rapid,75,80
 lichess-rapid,lichess-blitz,85,80
 lichess-bullet,lichess-blitz,100,90
-lichess-blitz,lichess-bullet,115,85
+lichess-blitz,lichess-bullet,115,
 lichess-bullet,lichess-rapid,125,130
 lichess-rapid,lichess-bullet,155,115
 lichess-rapid,lichess-classical,65,90

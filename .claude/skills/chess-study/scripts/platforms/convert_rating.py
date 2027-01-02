@@ -32,7 +32,8 @@ the most similar, and the output says which.
 
 How far to trust it:
 - Half of the people are within the margin that it prints. The rest are further off, a few by 300 or more.
-- A rating from the same speed is surer than one from another, also for Maia's number.
+- A rating from the same speed is surer than one from another, also for Maia's number, except on Lichess in 1+0 and 2+1,
+  where blitz is a better start than bullet.
 - It's weakest at both ends, above all under 700 on Chess.com and in bullet. Daily varies the most from
   person to person.
 - A puzzle rating says less about how somebody plays than any game rating: start from a game rating if they have one.
@@ -74,9 +75,9 @@ LOW_RAPID = 1350   # the row of 800 in Chess.com blitz: below it, the rapid ther
 LOW_PUZZLE = 1400  # the row of 1500 in Lichess puzzles: below it, the rapid and classical there come out too high
 LOW_THERE = {"chesscom-bullet": 1600, "chesscom-rapid": 1300}  # the rows of 1000: below them, each one misses the other
 # How much Maia's number usually misses where usually() says so, from a rating in another speed. METHOD.md has where
-# it's from, and why low Lichess blitz and rapid have none to bullet
+# it's from, and why Lichess blitz and low rapid have none to bullet
 MAIA_MISSES = {("lichess-bullet", "blitz", "more"): 100, ("lichess-bullet", "rapid", "more"): 150,
-               ("lichess-blitz", "bullet", "less"): 35, ("lichess-rapid", "bullet", "less"): 110,
+               ("lichess-rapid", "bullet", "less"): 110,
                ("lichess-rapid", "blitz", "more"): 70, ("lichess-rapid", "blitz", "less"): 50, ("chesscom-bullet", "rapid", "less"): 135,
                ("chesscom-blitz", "rapid", "less"): 50, ("chesscom-rapid", "bullet", "more"): 80, ("chesscom-rapid", "blitz", "more"): 45}
 FASTEST_FIRST = "bullet", "blitz", "rapid", "classical", "daily"
@@ -139,11 +140,16 @@ def speed_at(clock: str, site: str) -> str:
     return next((speed for speed, under in limits if seconds < under), "classical" if site == "lichess" else "rapid")
 
 
+def blitz_first(clock: str | None) -> bool:
+    """Whether Lichess's blitz rating is a better start than its bullet one for Maia's number. METHOD.md, "Who plays 2+1"."""
+    return clock is None or speed_at(clock, "lichess") == "bullet"
+
+
 def maia_within(start: str, clock: str, within: dict, maias: dict) -> int | None:
     """How far Maia's number is for half of the people, if their rating is from another speed than the one it will play.
-    Nothing if it's the same: then only the average of the people with that rating was measured."""
+    Nothing if it's the same, or as good: then only the average of the people with that rating was measured."""
     site, speed = start.split("-")
-    if (played := speed_at(clock, site)) == speed:
+    if (played := speed_at(clock, site)) == speed or (start == "lichess-blitz" and blitz_first(clock)):
         return None
     to = f"{site}-{played}" if f"{site}-{played}" in ALL else f"chesscom-{played}"
     return maias.get((start, to)) or how_far(start, to, within)
@@ -303,6 +309,8 @@ def from_several(have: dict[str, tuple[int, float | None, int | None]], to: list
                 share = [off ** -2 for off, _ in parts]
                 there = round(sum(one[key] * s for (_, one), s in zip(parts, share)) / sum(share) / 10) * 10
                 found.append((TOGETHER / math.sqrt(sum(share)), TYPICAL, len(found), {key: there, "measured": all(one["measured"] for _, one in parts), "used": pair}))
+        if name == MAIA and blitz_first(clock) and "lichess-blitz" in by_start and by_start["lichess-blitz"][0] < 50:
+            found = [f for f in found if f[3]["used"] != ["lichess-bullet"]]
         # Nothing says which site to trust if both have a settled rating in the speed that Maia will play
         same = [one for off, _, _, one in found if name == MAIA and len(one["used"]) == 1 and one["within"] is None and off < 50]
         if len(same) > 1:
@@ -382,6 +390,8 @@ def about_maia(answer: dict) -> None:
         print("\"Give or take\" is for the average person with that rating. Each one may be further off.")
     if any(margins) and answer.get("from") != PUZZLE:
         print("If they have a settled rating in the speed that Maia will play, start from that one: it's surer.")
+    if "lichess-bullet" in answer.get("have", [answer.get("from")]) and blitz_first(answer.get("clock")):
+        print("In 1+0 and 2+1, a settled Lichess blitz rating is a better start than a bullet one: people's moves follow it more closely, also in bullet.")
     if got.get("usually"):
         print("Where Maia's number says \"usually\", guesses from another speed go too far for people this low or high, so lean that way.")
     if max(got.get("by_clock", {}).values() or [got["elo"]]) >= 2000:

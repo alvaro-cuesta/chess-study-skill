@@ -267,7 +267,21 @@ So we asked Lichess for the other ratings of who played our games, and judged Ma
 - **It helps on other games too:** the first 2+1 games, from before, which hadn't been used for this. With 80 less, Maia predicts the moves better from a blitz rating (344 games) and from a rapid one (90), beyond chance, and probably from a bullet one (546).
 - **In the lowest rows 2+1 is still above 3+2,** by 80 at level 1100 and 160 at 900. Few games were found there.
 - **Chess.com's wasn't checked:** we don't know who played those games. Its 2+1 is below its 3+2 in every row.
-- **In bullet, the moves follow a player's blitz more than their bullet rating:** of two people with the same average of both, the one with 200 more bullet than blitz plays like a Maia 100 points lower in 1+0 (give or take 50), and 115 in 2+1 (70). The tool still prefers a bullet rating there.
+
+**In bullet, the moves follow a player's blitz more than their bullet rating.** Of two people with the same average of both, the one with 200 more bullet than blitz plays like a Maia 100 points lower in 1+0 (give or take 50), and 115 in 2+1 (70). So we took the table's number from each of their two ratings, and from every mix of both, and looked at which one predicts their moves best (2 January 2027):
+
+| Maia will play | Games | Best share of the other rating | Between |
+|---|---|---|---|
+| 1+0, from bullet or blitz | 986 | 100% blitz | 80% and 100% |
+| 2+1, from bullet or blitz | 853 | 90% blitz | 60% and 100% |
+| 1+0, in the first games | 317 | 100% blitz | 70% and 100% |
+| 2+1, in the first games | 344 | 90% blitz | 30% and 100% |
+| 3+0, 3+2, 5+0 and 5+3, from blitz or bullet | 292 to 711 | 0 to 10% bullet | 0% and 40% |
+
+- **On Lichess, the tool starts from blitz for 1+0 and 2+1** if that rating has settled, also when there is a bullet one. Only blitz alone is better than bullet alone by more than chance in the first three rows; in the fourth it's likely. The result is the same if each column may be a bit too high or low.
+- **We think that** a bullet rating depends more on how fast somebody is, which Maia doesn't imitate. We haven't checked it.
+- **On Chess.com it still starts from bullet,** because we don't know who played those games.
+- **Without blitz, rapid would help too** in 1+0 and 2+1, with a share of half or more, but only some 300 games say so. The tool doesn't use it.
 
 ### How far off it can be
 
@@ -293,7 +307,7 @@ Each comes from 63 to 172 people, so it's sure within 20 to 60 points. Many of t
 - **Between daily and Lichess the table misses at every level.** Only 14 to 30 people have both, and they usually have 110 to 270 less daily than it says, and 210 to 420 more on Lichess the other way. The column comes from people found by their daily games on Chess.com ("Classical and daily"), who may simply be better at it. The tool says so.
 - **Between Lichess's puzzles and Chess.com** there were 16 to 41 people.
 
-**Maia's number** is usually within 50 to 100 points, by the margins of the fits above, for the average person with a rating in the speed that Maia will play. We can't measure it for each person, because nobody has enough games here to fit a Maia to them alone. When the rating is from another speed, people differ more, and that can be measured: how far the number is from the one that their own rating in that speed gives. Half of them are within 80 to 90 points between blitz and the other two on Lichess and 75 to 95 on Chess.com, within 110 or 115 from rapid to bullet, and within 130 and 145 from bullet to rapid. It's less than between the ratings themselves in bullet, because Maia's number changes less there.
+**Maia's number** is usually within 50 to 100 points, by the margins of the fits above, for the average person with a rating in the speed that Maia will play. We can't measure it for each person, because nobody has enough games here to fit a Maia to them alone. When the rating is from another speed, people differ more, and that can be measured: how far the number is from the one that their own rating in that speed gives. From Lichess blitz to 1+0 and 2+1 it has no margin of that kind, because their bullet rating isn't surer there ("Who plays 2+1"). Half of them are within 80 to 90 points between blitz and the other two on Lichess and 75 to 95 on Chess.com, within 110 or 115 from rapid to bullet, and within 130 and 145 from bullet to rapid. It's less than between the ratings themselves in bullet, because Maia's number changes less there.
 
 **Guesses at another speed go too far at both ends,** because matching ranks keeps the spread of the ratings, and the same person is seldom as extreme at every speed. By the finished table, people usually have this much more or less than it says:
 
@@ -319,13 +333,13 @@ The tool says which way, and by how much, where this shows. **Maia's number goes
 | Lichess bullet | 10+0 to 15+10 | under 870 | 80 | +135 to +157 |
 | Lichess rapid | 1+0, 2+1 | from 2190 | 136 | -143, -77 |
 | Lichess rapid | 3+0 to 5+3 | from 2190 | 171 | -43 to -60 |
-| Lichess blitz | 1+0, 2+1 | from 2130 | 446 | -40, -26 |
+| Lichess blitz | 1+0, 2+1 | from 2130 | 446 | -40, -26 (no warning) |
 | Chess.com rapid | 1+0, 2+1 | under 1000 | 209 | +78, +83 |
 | Chess.com rapid | 3+0 to 5+0 | under 580 | 120 | +33 to +60 |
 | Chess.com bullet | 10+0 to 15+10 | under 1000 | 213 | -127 to -148 |
 | Chess.com blitz | 10+0 to 15+10 | under 800 | 268 | -46 to -56 |
 
-Two of them have no warning, since 2 January 2027, because the moves of those players don't say the same ("Who plays 2+1"). In 1+0 the right number was 70 lower from blitz (-400 to +90, 67 games) and 140 lower from rapid (-400 to +95, 33 games), so we can't say which way it misses. The moves do agree from bullet to the blitz clocks (+60 to +400), and from rapid to them they don't contradict it (0 to +250). The others weren't checked that way.
+Three of them have no warning, since 2 January 2027, because the moves of those players don't say the same ("Who plays 2+1"). From Lichess blitz, their bullet rating isn't a better guide than the blitz one that we started from. At the bottom, in 1+0, the right number was 70 lower from blitz (-400 to +90, 67 games) and 140 lower from rapid (-400 to +95, 33 games), so we can't say which way it misses. The moves do agree from bullet to the blitz clocks (+60 to +400), and from rapid to them they don't contradict it (0 to +250). The others weren't checked that way.
 
 Everywhere else the usual miss is under 30 points. The tool says which way and about how much, and doesn't correct the number: moving it to what the people with that rating usually have only helped clearly at a few ends (from Lichess rapid of 900 to 1100 to 1+0, half were within 116 points instead of 173), and over everybody by 0 to 6 points on Lichess and up to 18 on Chess.com.
 
@@ -358,7 +372,7 @@ So somebody who played a lot long ago is worth more than the deviation says, and
 
 If the games aren't known, it only adds the deviation, whole. What isn't corrected is that an unsettled rating is usually low for that person, often by 50 to 100 points and by more with very few games.
 
-**Each answer starts from the rating with the smallest margin,** not from an average of all. Averaging the two others only helped for blitz, which is between them. Half of the people were within:
+**Each answer starts from the rating with the smallest margin,** not from an average of all. The exception is Maia's number for 1+0 and 2+1, which starts from Lichess blitz and not from its bullet ("Who plays 2+1"). Averaging the two others only helped for blitz, which is between them. Half of the people were within:
 
 | | People | From the nearest one | From both |
 |---|---|---|---|
