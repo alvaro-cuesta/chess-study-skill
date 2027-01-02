@@ -25,12 +25,16 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
     - Explore the options before building one. A page (artifact) can hold a board to play on, as ChessDrive's do, but pages can feel awkward
     - A published page can also keep data that Claude reads and writes, and has a button-like way to send something to the Claude Code session that published it (from the docs on 2026-12-26, not tried). So one page could be the shared board everywhere, phone included. To test: does it work in the phone app, how fast does Claude hear a move, and can Claude Chat read the data too?
     - In Claude Chat on the web and the desktop app, Claude can draw inside the conversation, and a click there can send it a message. Not in the phone apps
-    - To explore: a small server of my own that Claude connects to (MCP), as blunderbase has. It has to run on the internet
+    - A board inside the chat of Claude's desktop app, from a small MCP server that the app starts on my computer (MCP Apps, an open standard). A prototype, not in the repo, worked there on 2027-01-02: I played on from one of my games against Maia, with my theme, and the coach could read my games and notes
+      - The coach doesn't hear the moves. The app accepts what the board tells it and doesn't pass it on ([a known bug](https://github.com/anthropics/claude-ai-mcp/issues/826)), and even without the bug it would only arrive with my next message. So it suits playing first and talking afterward, and the live board is still the one for teaching move by move
+      - To try: does the coach read the board by itself when I write, now that the prototype tells it to? What does the "Talk about it" button do? The app accepts its message at once, but that doesn't say whether it was sent or is waiting for my yes
+      - To decide, before any more work: would I use it instead of the live board for anything? If not, drop it
+      - If it goes on, it's one more thing to install. A plugin's local server runs in Claude Code and Cowork, but not in chat, so the chat needs a desktop extension (not tried) or editing the app's settings by hand. Not for the web or the phone: they would need a server on the internet, which I don't want. VS Code's own chat has MCP Apps as experimental, and other apps haven't been tried, so the skill can't depend on it
 - See how the skill does on other machines, when I use it there:
   - Claude Chat: does it make a ZIP only when I say yes?
   - A real sandbox: does the agent ask for access, instead of giving up or saving in the wrong place?
   - macOS and a Linux desktop: are the folders that `folders.py` proposes right?
-- When Claude Chat can reach my computer through the desktop app, also from the phone while the PC is on: can the skill use my engines, databases and live board there? First test what it can really reach (see "Online persistence")
+- When Claude Chat can reach my computer through the desktop app, also from the phone while the PC is on: can the skill use my engines, databases and live board there? With a local MCP server, a chat in the desktop app could use Maia, my games and my notes (the prototype in "Interactive board", above). Not tried: the databases, the live board, and from the phone (see "Online persistence")
 - Maia-3 without PyTorch works on Windows and Linux, and is the default. What is left:
   - Try it on a Mac with an Apple processor, and on one with an Intel processor, which gets an older ONNX Runtime (1.23.2, from October 2025)
   - Offer the half-size networks (fp16) too, as an option, and have `benchmark_engine.py` try the ones that are installed. In those, a `Cast` has to change too, as the README of `bqrio/maia3-onnx` says
