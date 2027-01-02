@@ -330,6 +330,7 @@ class GoesOn(TempDirTest):
         found = json.loads(self.out.read_text(encoding="utf-8"))
         self.assertEqual(found["both"], [{"lichess": {"blitz": 1500, "rapid": 1500}, "chesscom": {"blitz": 900, "rapid": 900, "daily": 900}, "how": "link"}])
         self.assertEqual(found["daily"], [{"rapid": 900, "daily": 900}] * 3)
+        self.assertIn({"rapid": 900, "daily": 900}, found["some daily"], "also who was found in other ways")
         self.assertEqual(found["puzzle"], [{"blitz": 1500, "puzzle": 1800}] * len(found["lichess"]))
         self.assertEqual(found["lichess"][0], {"blitz": 1500, "rapid": 1500})
         self.assertNotIn("first", json.dumps(found))
@@ -528,6 +529,20 @@ class Fit(unittest.TestCase):
         self.assertAlmostEqual(change.pop(("chesscom", "bullet")), -75, delta=5)
         for k, v in change.items():
             self.assertAlmostEqual(v, 0, delta=1, msg=k)
+
+    def test_daily_is_halfway_between_who_plays_a_lot_and_who_does_not(self):
+        rows = []
+        for less in None, 200:
+            found, people = self.world()
+            saved = json.loads(people.read_text())
+            if less:  # a few people, who count as much as the many
+                saved["some daily"] = [{"rapid": p["rapid"], "daily": p["daily"] - less} for p in saved["daily"][:300]]
+            with mock.patch.object(measure, "answers", return_value=found), \
+                    mock.patch.object(measure, "Path", return_value=mock.Mock(read_text=lambda **_: json.dumps(saved))):
+                rows.append(measure.together("people.json", [])["person"](1600))
+        change = {k: rows[1][k] - rows[0][k] for k in rows[0]}
+        self.assertAlmostEqual(change.pop(("chesscom", "daily")), -100, delta=25)
+        self.assertEqual(set(change.values()), {0})
 
     def test_between_the_sites_bullet_goes_only_by_the_people(self):
         sites = []

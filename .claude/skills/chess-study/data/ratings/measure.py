@@ -559,6 +559,10 @@ def chesscom_speeds(found: list[dict]) -> list[dict]:
     return [r for p in found if len(r := {s: p[s] for s in SPEEDS if s in p}) > 1]
 
 
+def chesscom_daily(found: list[dict]) -> list[dict]:
+    return [{s: p[s] for s in ("rapid", "daily")} for p in found if "rapid" in p and "daily" in p]
+
+
 def people(out: str, month: str, minutes: float, kept: Kept) -> None:
     """Active Lichess players, and their accounts on Chess.com: linked, or with the same long name."""
     rng, api = random.Random(9), ChessCom()
@@ -581,12 +585,13 @@ def people(out: str, month: str, minutes: float, kept: Kept) -> None:
         if there := chesscom_person(api, name, kept):
             result["both"].append({"lichess": ratings, "chesscom": there, "how": how})
     there = daily_people(api, rng, month, time.time() + 60 * minutes, kept)
-    result["daily"] = [{s: p[s] for s in ("rapid", "daily")} for p in there if "rapid" in p and "daily" in p]
-    there += people_of_every_rating(api, rng, month, time.time() + 60 * minutes, kept, 25)
-    result["chesscom"] = chesscom_speeds([p["chesscom"] for p in result["both"]] + there)
+    result["daily"] = chesscom_daily(there)
+    others = [p["chesscom"] for p in result["both"]] + people_of_every_rating(api, rng, month, time.time() + 60 * minutes, kept, 25)
+    result["some daily"] = chesscom_daily(others)
+    result["chesscom"] = chesscom_speeds(others + there)
     Path(out).write_text(json.dumps(result), encoding="utf-8")
     print(f"{len(result['lichess'])} with several speeds on Lichess, {len(result['both'])} on both sites, "
-          f"{len(result['classical'])} with classical, {len(result['daily'])} with daily, {len(result['puzzle'])} with puzzles, "
+          f"{len(result['classical'])} with classical, {len(result['daily'])} found by their daily games and {len(result['some daily'])} others with daily, {len(result['puzzle'])} with puzzles, "
           f"{len(result['chesscom'])} with several speeds on Chess.com")
 
 
@@ -594,6 +599,7 @@ def speeds(out: str, minutes: float, kept: Kept, wanted: int, add: str | None) -
     found = people_of_every_rating(ChessCom(), random.Random(11), kept.month, time.time() + 60 * minutes, kept, wanted)
     result = json.loads(Path(add).read_text(encoding="utf-8")) if add else {}
     result["chesscom"] = result.get("chesscom", []) + chesscom_speeds(found)
+    result["some daily"] = result.get("some daily", []) + chesscom_daily(found)
     Path(out).write_text(json.dumps(result), encoding="utf-8")
     print(f"{len(found)} with blitz and rapid on Chess.com, and {len(result['chesscom'])} in all. By group of 200 points:")
     for s in SAME_PEOPLE:
@@ -606,6 +612,12 @@ def same_rank(pairs, degree: int = 2):
     import numpy as np
     pairs, q = np.array(pairs, float), np.linspace(0.02, 0.98, 60)
     return np.polyfit(np.quantile(pairs[:, 0], q), np.quantile(pairs[:, 1], q), degree)
+
+
+def evenly(*groups: list) -> list:
+    """The people of several groups together, so that each group counts the same, however many there are in it."""
+    groups = [g for g in groups if g]
+    return [p for g in groups for p in g * (math.prod(map(len, groups)) // len(g))]
 
 
 def typical(pairs, degree: int = 2):
@@ -674,8 +686,9 @@ def together(people_path: str, paths: list[str]) -> dict:
     # Bullet and rapid on Chess.com also come from its blitz, by the people who play both there
     jump_there = {s: same_rank([(p["blitz"], p[s]) for p in found["chesscom"] if "blitz" in p and s in p]) for s in BY_BLITZ}
 
-    # The others, by the people who also play rapid there
-    rare = {(w, s): same_rank([(p["rapid"], p[s]) for p in found[s]]) for w, s in sorted(FROM_RAPID) if found.get(s)}
+    # The others, by the people who also play rapid there. Who plays a lot of daily is better at it than the rest, so
+    # it's half by who was found by their daily games and half by who was found in other ways
+    rare = {(w, s): same_rank([(p["rapid"], p[s]) for p in evenly(found[s], found.get(f"some {s}", []))]) for w, s in sorted(FROM_RAPID) if found.get(s)}
 
     # Puzzles, by who also plays blitz there, and the way back apart
     puzzles = [(p["blitz"], p["puzzle"]) for p in found.get("puzzle", [])]

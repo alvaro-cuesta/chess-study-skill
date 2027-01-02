@@ -159,10 +159,8 @@ def usually(start: str, name: str, level: float) -> str | None:
     """Which way people are from the guess at both ends, where it goes too far. METHOD.md has how much."""
     if start == PUZZLE and name in ("lichess-rapid", "lichess-classical") and level < LOW_PUZZLE:
         return "less"
-    if {MAIA, PUZZLE} & {start, name}:
+    if {MAIA, PUZZLE, DAILY} & {start, name}:  # in daily it depends on how much of it they play: about_daily()
         return None
-    if (side := daily_side(start, name)):
-        return side
     before, (site, after) = start.split("-")[1], name.split("-")
     faster = FASTEST_FIRST.index(after) < FASTEST_FIRST.index(before)
     if (start, name) == ("chesscom-blitz", "chesscom-rapid") and level < LOW_RAPID:
@@ -176,12 +174,6 @@ def usually(start: str, name: str, level: float) -> str | None:
         return "more" if faster or (site == "lichess" and before == "bullet" and after in ("blitz", "rapid")) else None
     # Too few people were found this high on Chess.com
     return "less" if level >= ENDS[1] and faster and site == "lichess" else None
-
-
-def daily_side(start: str, name: str) -> str | None:
-    """Between daily and Lichess it misses at every level: the few people found with both have less daily."""
-    lichess = {"lichess-bullet", "lichess-blitz", "lichess-rapid"}
-    return "less" if name == DAILY and start in lichess else "more" if start == DAILY and name in lichess else None
 
 
 def maia_side(start: str, clock: str, level: float) -> tuple[str, int] | None:
@@ -375,8 +367,9 @@ def what_usually(start: str, rating: int, side: str) -> str:
 
 
 def about_daily(start: str) -> str:
-    return (f"Between Chess.com's daily and Lichess it's only a rough idea: the few people found with both usually have "
-            f"{'200 to 400 points more on Lichess' if start == DAILY else '100 to 300 points less in daily'} than it says.")
+    if start == DAILY:
+        return "From Chess.com's daily it's only a rough idea: who plays a lot of it usually has less than that at the other speeds, and who doesn't has more."
+    return "Chess.com's daily is only a rough idea: it's halfway between who plays a lot of it, who usually has more, and who doesn't, who has less."
 
 
 def about_maia(answer: dict) -> None:
@@ -450,9 +443,11 @@ def show_several(answer: dict, notes: list[str]) -> None:
         print(PUZZLES_DONE)
     said_already = []
     for name, got in answer["to"].items():
+        start = got["used"][0] if name != MAIA else None
+        if name != MAIA and name != start and DAILY in (start, name):
+            said_already.append(about_daily(start))
         if name != MAIA and "usually" in got:
-            start = got["used"][0]
-            said_already.append(about_daily(start) if daily_side(start, name) else what_usually(start, answer["have"][start]["rating"], got["usually"]))
+            said_already.append(what_usually(start, answer["have"][start]["rating"], got["usually"]))
     for text in dict.fromkeys(said_already):
         print(text)
     print("Some people are simply better at one speed or on one site.")
@@ -495,8 +490,8 @@ def show(answer: dict) -> None:
         print(PUZZLES_DONE)
     if any(n not in (MAIA, PUZZLE, start) for n in answer["to"]):
         print("Some people are simply better at one speed or on one site.")
-        sides = {got.get("usually") for name, got in answer["to"].items() if name != MAIA and not daily_side(start, name)}
-        if any(daily_side(start, name) for name in answer["to"]):
+        sides = {got.get("usually") for name, got in answer["to"].items() if name != MAIA}
+        if DAILY in (start, *answer["to"]):
             print(about_daily(start))
         for side in "more", "less":
             if side in sides:

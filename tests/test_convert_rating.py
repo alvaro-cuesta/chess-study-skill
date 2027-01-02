@@ -296,17 +296,21 @@ class ConvertRating(unittest.TestCase):
             fast, slow = (data(rating, "--from", "lichess-blitz", "--to", "maia", "--clock", k)["to"]["maia"]["elo"] for k in ("2+1", "3+2"))
             self.assertLessEqual(fast, slow, rating)
 
-    def test_daily_from_a_lichess_rating_is_too_high(self):
-        for speed in "bullet", "blitz", "rapid":
-            self.assertEqual(data("1500", "--from", f"lichess-{speed}", "--to", "chesscom-daily")["to"]["chesscom-daily"]["usually"], "less")
-            self.assertEqual(data("1300", "--from", "chesscom-daily", "--to", f"lichess-{speed}")["to"][f"lichess-{speed}"]["usually"], "more")
-        out = run("1500", "--from", "lichess-blitz")[1]
-        self.assertIn("100 to 300 points less", out)
-        self.assertNotIn("this high", out)
-        out = run("1300", "--from", "chesscom-daily", "--to", "lichess-rapid")[1]
-        self.assertIn("200 to 400 points more", out)
-        self.assertNotIn("this low", out)
-        self.assertNotIn("usually", run("1300", "--from", "chesscom-daily", "--to", "chesscom-rapid")[1])
+    def test_daily_says_that_it_depends_on_how_much_they_play_it(self):
+        for start in "lichess-bullet", "lichess-blitz", "lichess-rapid", "chesscom-rapid", "chesscom-blitz":
+            for rating in "700", "1500", "2300":
+                self.assertNotIn("usually", data(rating, "--from", start, "--to", "chesscom-daily")["to"]["chesscom-daily"], (start, rating))
+                self.assertNotIn("usually", data(rating, "--from", "chesscom-daily", "--to", start)["to"][start], (start, rating))
+        depends = "who plays a lot of it"
+        for ask in (("1500", "--from", "lichess-blitz"), ("1300", "--from", "chesscom-daily", "--to", "chesscom-rapid"), ("--from", "lichess-blitz=1500:50", "--to", "chesscom-daily")):
+            self.assertEqual(run(*ask)[1].count(depends), 1, ask)
+        for ask in (("1500", "--from", "lichess-blitz", "--to", "chesscom-blitz"), ("--from", "chesscom-daily=1500:150", "--to", "chesscom-daily")):
+            self.assertNotIn(depends, run(*ask)[1], ask)
+
+    def test_daily_suits_also_who_does_not_play_a_lot_of_it(self):
+        # Before, the column came only from who was found by their daily games: 1250 and 1310
+        for start, rating, usual in ("chesscom-rapid", "1280", 1100), ("lichess-rapid", "1650", 1140):
+            self.assertAlmostEqual(data(rating, "--from", start, "--to", "chesscom-daily")["to"]["chesscom-daily"]["rating"], usual, delta=30)
 
     def test_between_speeds_it_is_less_sure_on_chesscom(self):
         for a, b in ("bullet", "blitz"), ("blitz", "rapid"), ("bullet", "rapid"):
@@ -400,7 +404,7 @@ class ConvertRating(unittest.TestCase):
         self.assertIn("130 to 230 points less", out)
         self.assertNotIn("this high", out)
         self.assertNotIn("about 50 points", run("900", "--from", "lichess-puzzle")[1])
-        self.assertNotIn("usually", run("1700", "--from", "lichess-puzzle")[1])
+        self.assertNotIn("(usually", run("1700", "--from", "lichess-puzzle")[1])
 
     def test_maia_from_puzzles_only_if_asked_for(self):
         code, out, _ = run("1800", "--from", "lichess-puzzle", "--to", "maia", "--clock", "3+2")

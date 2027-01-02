@@ -17,12 +17,6 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
   - The coach has to keep the real position with a tool, not in its head, and not show it by accident: no diagrams, and links to the board only at the end
   - The live board can hide the next moves, but not the pieces. Would that help, or is the chat enough?
 
-## The table of ratings
-
-`convert_rating.py` and its tables in `data/ratings/`, since 2026-12-30: which rating to give Maia-3 to play like somebody, and how Lichess's and Chess.com's ratings compare. What was measured, why it was done like that and its limits are in `METHOD.md`, there. The measurements are in `.cache/ratings/`, to try other ideas without asking the sites or Maia again. What is left:
-
-- Correct daily between the sites, which misses at every level. The tool only says which way (`METHOD.md`, "How far off it can be")
-
 ## Multi-environment support
 
 - Ensure stuff like Lichess login works in Claude Chat, and installing the skill from the repo (Plugins > Add marketplace)
