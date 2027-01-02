@@ -130,8 +130,9 @@ NETWORKS = "networks"  # the folder for them, inside the engine's
 # Not a release, so pinned to a commit.
 _MAIA3_CODE = "https://github.com/CSSLab/maia3/archive/1e13597c42d4858b7cfd7cfdae01e297263364b2.zip"
 _TORCH = "https://download.pytorch.org/whl/"  # and cpu, or the version of CUDA
-_ONNX_RUNTIME = {"macos-x86-64": "1.23.2"}  # the last one for it
-_ONNX_RUNTIME_ELSEWHERE = "1.32.0"
+# The version of ONNX Runtime, and the newest Python that it has packages for. When updating it, see if that changed.
+_ONNX_RUNTIME = {"macos-x86-64": ("1.23.2", 13)}  # the last one for it
+_ONNX_RUNTIME_ELSEWHERE = ("1.32.0", 14)
 
 
 # --------------------------------------------------------------------------- choosing a file
@@ -498,9 +499,6 @@ def install_maia3(dest: Path, have: dict, build: str, nets: list[str], force: bo
     if build not in builds_here("maia3"):
         raise FetchError(f"maia3 has no {build} build for {system()}, only {', '.join(builds_here('maia3'))}")
     onnx = build in ONNX_BUILDS
-    if onnx and system() in _ONNX_RUNTIME and sys.version_info >= (3, 14):
-        raise FetchError(f"on {system()}, maia3 needs Python 3.11 to 3.13, and this is {platform.python_version()}: run "
-                         "this with one of those, if there is one")
     # A Python environment can't be moved, so it is made in place.
     venv = dest / {"cpu": "python", "onnx-half": "python-onnx"}.get(build, f"python-{build}")
     python = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
@@ -518,10 +516,15 @@ def install_maia3(dest: Path, have: dict, build: str, nets: list[str], force: bo
                 shutil.rmtree(venv, ignore_errors=True)  # it can be several GB
             raise
 
-    version = _ONNX_RUNTIME.get(system(), _ONNX_RUNTIME_ELSEWHERE)
+    version, newest = _ONNX_RUNTIME.get(system(), _ONNX_RUNTIME_ELSEWHERE)
     test = f"import onnxruntime as o; assert o.__version__ == '{version}'" if onnx else "import maia3, torch"
     works = not force and python.exists() and not subprocess.run(
         [str(python), "-c", test], capture_output=True).returncode
+    if onnx and not works and sys.version_info >= (3, newest + 1):
+        other = (". Or ask the user about --build cpu, with the same answers but larger (--list has the sizes), which may "
+                 "have one for it") if "cpu" in builds_here("maia3") else ""
+        raise FetchError(f"on {system()}, maia3's {build} build needs Python 3.11 to 3.{newest}, and this is "
+                         f"{platform.python_version()}: run this with one of those, if there is one{other}")
     dest.mkdir(parents=True, exist_ok=True)
     if not works:
         torch = None if onnx else "cpu" if build == "cpu" else torch_for_the_card()

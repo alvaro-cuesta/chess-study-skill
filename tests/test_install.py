@@ -298,8 +298,14 @@ class Install(TempDirTest):
         self.assertEqual(self.install_maia3("--build", "onnx", "--force", system="macos-x86-64")[2][0][-1], "onnxruntime==1.23.2")
         with mock.patch("install_engine.sys.version_info", (3, 14)):
             code, err, installs = self.install_maia3("--force", system="macos-x86-64")
-            self.assertEqual((code, installs, "needs Python 3.11 to 3.13" in err), (1, [], True), err)
+            self.assertEqual((code, installs, "needs Python 3.11 to 3.13" in err, "--build cpu" in err), (1, [], True, False), err)
             self.assertEqual(self.install_maia3("--force", system="linux-x86-64")[0], 0)
+        with mock.patch("install_engine.sys.version_info", (3, 15)):
+            self.assertEqual(self.install_maia3()[0], 0)  # what is installed has a Python of its own
+            code, err, installs = self.install_maia3("--force", system="linux-x86-64")
+            self.assertEqual((code, installs, "needs Python 3.11 to 3.14" in err, "--build cpu" in err), (1, [], True, True), err)
+            self.assertTrue(engines.engine_command("maia3"))  # and stays
+            self.assertEqual(self.install_maia3("--build", "cpu", system="linux-x86-64")[0], 0)
 
     def test_an_old_maia3_is_the_pytorch_one(self):
         Path(".cache/engines/maia3").mkdir(parents=True)
