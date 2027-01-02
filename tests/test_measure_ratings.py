@@ -502,6 +502,8 @@ class Fit(unittest.TestCase):
         for name, more in ("lichess-3+2", 0), ("chesscom-3+2", 0), ("lichess-25+0", 150), ("lichess-30+20", 150), ("chesscom-daily", 150):
             for level in 1000, 1400, 1800, 2200:
                 self.assertAlmostEqual(int(plays[name][level]), level + more, delta=25, msg=(name, level))
+        for level, less in (1000, 80), (1600, 80), (1800, 40), (2000, 0):
+            self.assertAlmostEqual(int(plays["lichess-2+1"][level]), int(plays["chesscom-2+1"][level]) - less, delta=35, msg=level)
         self.assertNotIn("lichess-daily", plays)
         self.assertEqual(plays["chesscom-3+2"][600], "", "under 400 there are no games")
         self.assertEqual(plays["lichess-30+20"][2400][:2], "25")

@@ -707,6 +707,12 @@ def together(people_path: str, paths: list[str]) -> dict:
             "people": found["lichess"]}
 
 
+def less_for_who_plays_it(where: str, c: str, level: float) -> float:
+    """Who plays 2+1 on Lichess plays better than others with the same bullet rating, and the table is for everybody.
+    METHOD.md, "Who plays 2+1", has how much."""
+    return 80 * min(max((2000 - level) / 400, 0), 1) if (where, c) == ("lichess", "2+1") else 0
+
+
 def table(people_path: str, paths: list[str]) -> str:
     """A row for each level: the person's ratings, and then the Maia that plays like them at each time control."""
     all_of_it = together(people_path, paths)
@@ -718,7 +724,7 @@ def table(people_path: str, paths: list[str]) -> str:
     lines = [",".join(["level", *(f"{w}-{s}" for w, s in cells), *(f"maia-{w}-{name}" for w, _, name in plays)])]
     for level in range(600, 2401, 100):
         ratings = person(level)
-        maia = [round((level + clock(level, c)[w]) / 10) * 10 if enough(w, c, ratings[w, speeds[c]]) else 0 for w, c, _ in plays]
+        maia = [round((level + clock(level, c)[w] - less_for_who_plays_it(w, c, level)) / 10) * 10 if enough(w, c, ratings[w, speeds[c]]) else 0 for w, c, _ in plays]
         lines.append(",".join([str(level), *(str(round(ratings[c] / 10) * 10) if ratings[c] >= LEAST else "" for c in cells),
                                *(str(m) if ELOS[0] <= m <= ELOS[-1] else "" for m in maia)]))
     return "\n".join(lines)

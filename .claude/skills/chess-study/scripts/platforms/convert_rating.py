@@ -73,9 +73,10 @@ ENDS = 1000, 2200  # the rows from which guesses at another speed go too far
 LOW_RAPID = 1350   # the row of 800 in Chess.com blitz: below it, the rapid there comes out too high
 LOW_PUZZLE = 1400  # the row of 1500 in Lichess puzzles: below it, the rapid and classical there come out too high
 LOW_THERE = {"chesscom-bullet": 1600, "chesscom-rapid": 1300}  # the rows of 1000: below them, each one misses the other
-# How much Maia's number usually misses where usually() says so, from a rating in another speed. METHOD.md has where it's from
-MAIA_MISSES = {("lichess-bullet", "blitz", "more"): 100, ("lichess-bullet", "rapid", "more"): 150, ("lichess-blitz", "bullet", "more"): 95,
-               ("lichess-blitz", "bullet", "less"): 35, ("lichess-rapid", "bullet", "more"): 165, ("lichess-rapid", "bullet", "less"): 110,
+# How much Maia's number usually misses where usually() says so, from a rating in another speed. METHOD.md has where
+# it's from, and why low Lichess blitz and rapid have none to bullet
+MAIA_MISSES = {("lichess-bullet", "blitz", "more"): 100, ("lichess-bullet", "rapid", "more"): 150,
+               ("lichess-blitz", "bullet", "less"): 35, ("lichess-rapid", "bullet", "less"): 110,
                ("lichess-rapid", "blitz", "more"): 70, ("lichess-rapid", "blitz", "less"): 50, ("chesscom-bullet", "rapid", "less"): 135,
                ("chesscom-blitz", "rapid", "less"): 50, ("chesscom-rapid", "bullet", "more"): 80, ("chesscom-rapid", "blitz", "more"): 45}
 FASTEST_FIRST = "bullet", "blitz", "rapid", "classical", "daily"

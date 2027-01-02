@@ -244,6 +244,31 @@ Half of the new people were found by their blitz and half by their rapid. Somebo
 - **In blitz something similar may happen** under 950 on Lichess (+150, but only 9 people, and it could be chance).
 - **The moves and the people still disagree down there** ("How the signals become the table"). The column is halfway between both, and these people say that it's about the right place.
 
+### Who plays 2+1
+
+On Lichess, the lower rows had a higher Maia in 2+1 than in 3+2 (1340 and 1180 at level 1100), which is hard to believe for the same person. On 2 January 2027 we found most of the reason: **who plays 2+1 is stronger than others with the same bullet rating**, which is one for both 1+0 and 2+1. These are the usual blitz ratings of about 2,400 people who only played 1+0 in our sample, and as many who only played 2+1:
+
+| Lichess bullet | Blitz of who plays 1+0 | Blitz of who plays 2+1 | Blitz in the table |
+|---|---|---|---|
+| 1000 to 1100 | 1146 | 1216 | 1130 |
+| 1100 to 1200 | 1222 | 1327 | 1220 |
+| 1200 to 1300 | 1262 | 1391 | 1320 |
+| 1500 to 1700 | 1532 | 1686 | 1630 |
+
+So we asked Lichess for the other ratings of who played our games, and judged Maia's number by their moves from each rating. Each game counts by how common its player's rating is, because ours are spread evenly over the ladder. This is how far the right number was from the table's:
+
+| From Lichess blitz | 1+0 | 2+1 |
+|---|---|---|
+| 950 to 1200 | -50 (-150 to +85) | -120 (-250 to -20) |
+| 1200 to 1600 | +40 (-80 to +150) | -120 (-205 to -30) |
+| 1600 to 2130 | +50 (-40 to +120) | -30 (-80 to +30) |
+
+- **The 2+1 column on Lichess is 80 points lower than its games say** up to level 1600, and less and less until 2000. From a bullet rating the games ask for about 40 less, and from blitz for 120, so one column has to go in between. `measure.py table` does it.
+- **It helps on other games too:** the first 2+1 games, from before, which hadn't been used for this. With 80 less, Maia predicts the moves better from a blitz rating (344 games) and from a rapid one (90), beyond chance, and probably from a bullet one (546).
+- **In the lowest rows 2+1 is still above 3+2,** by 80 at level 1100 and 160 at 900. Few games were found there.
+- **Chess.com's wasn't checked:** we don't know who played those games. Its 2+1 is below its 3+2 in every row.
+- **In bullet, the moves follow a player's blitz more than their bullet rating:** of two people with the same average of both, the one with 200 more bullet than blitz plays like a Maia 100 points lower in 1+0 (give or take 50), and 115 in 2+1 (70). The tool still prefers a bullet rating there.
+
 ### How far off it can be
 
 `margins.csv` has the distance that half of the people are within, in round numbers. We measured all of it on 1 January 2027, with the table as it is now: half of everybody made a table, the other half was converted with it, and so 24 times. Each person counts once, with their average error. It includes the people found on both sites after the table was made, in every speed they have. A few people are off by 300 points or more.
@@ -287,9 +312,9 @@ The tool says which way, and by how much, where this shows. **Maia's number goes
 
 | From a rating in | Maia will play | Ratings | People | Usual miss |
 |---|---|---|---|---|
-| Lichess rapid | 1+0, 2+1 | under 1120 | 124 | +177, +153 |
+| Lichess rapid | 1+0, 2+1 | under 1120 | 124 | +177, +153 (no warning) |
 | Lichess rapid | 3+0 to 5+3 | under 1120 | 262 | +60 to +75 |
-| Lichess blitz | 1+0, 2+1 | under 950 | 138 | +95, +91 |
+| Lichess blitz | 1+0, 2+1 | under 950 | 138 | +95, +91 (no warning) |
 | Lichess bullet | 3+0 to 5+3 | under 870 | 108 | +96 to +106 |
 | Lichess bullet | 10+0 to 15+10 | under 870 | 80 | +135 to +157 |
 | Lichess rapid | 1+0, 2+1 | from 2190 | 136 | -143, -77 |
@@ -299,6 +324,8 @@ The tool says which way, and by how much, where this shows. **Maia's number goes
 | Chess.com rapid | 3+0 to 5+0 | under 580 | 120 | +33 to +60 |
 | Chess.com bullet | 10+0 to 15+10 | under 1000 | 213 | -127 to -148 |
 | Chess.com blitz | 10+0 to 15+10 | under 800 | 268 | -46 to -56 |
+
+Two of them have no warning, since 2 January 2027, because the moves of those players don't say the same ("Who plays 2+1"). In 1+0 the right number was 70 lower from blitz (-400 to +90, 67 games) and 140 lower from rapid (-400 to +95, 33 games), so we can't say which way it misses. The moves do agree from bullet to the blitz clocks (+60 to +400), and from rapid to them they don't contradict it (0 to +250). The others weren't checked that way.
 
 Everywhere else the usual miss is under 30 points. The tool says which way and about how much, and doesn't correct the number: moving it to what the people with that rating usually have only helped clearly at a few ends (from Lichess rapid of 900 to 1100 to 1+0, half were within 116 points instead of 173), and over everybody by 0 to 6 points on Lichess and up to 18 on Chess.com.
 
@@ -360,7 +387,7 @@ Even with the best weights, bullet was no closer (116) and neither was rapid (77
 4. **Chess.com bullet and rapid** are then moved to the usual ratings of the people with that Chess.com blitz, matching ranks: halfway in rapid, and three quarters of the way in bullet. At first it was half for both. Going all the way fits those people a bit better (half within 94 points from rapid to blitz instead of 102), but then the Maia rating found from the moves of each site differs more for the same person and clock: by 135 points on average in bullet, against 114 halfway and 93 before, and by 97, 82 and 69 in rapid. We tried again with the new 522 people (half of everybody made the curves and the other half tested them, 30 times), and halfway is still where most of the gain is: from blitz to bullet, half are within 121 points without them, 111 halfway and 107 all the way, and from rapid to blitz, 156, 123 and 106. All this was before the new games of every clock, which then moved Chess.com's blitz down by 10 to 30 points in most rows, its bullet by 20 at most up to the row of Maia 2000 and by up to 70 above, and its other columns by 10 or 20.
 5. **Lichess classical and Chess.com daily** are the usual ratings of the people with that rapid rating on the same site.
 6. **Lichess puzzles** are the usual puzzle rating of the people with that blitz rating, without matching ranks, and `from-lichess-puzzle` is the way back.
-7. **The Maia of each time control** (the columns with `maia-`) is the one that fits the person's rating in that speed on that site, by the curves of "The clock".
+7. **The Maia of each time control** (the columns with `maia-`) is the one that fits the person's rating in that speed on that site, by the curves of "The clock", except 2+1 on Lichess, which is lower ("Who plays 2+1").
 
 The rows go by 100 because the curves are smooth and it saves working out what is in between, not because they are that exact.
 
@@ -456,7 +483,7 @@ It's worth doing if a site changes how it rates, if a new Maia comes out, or if 
 - In bullet, the people found on Chess.com and the ones who link both accounts don't quite agree: these have more Lichess bullet for their Chess.com blitz. The column is between both.
 - People who play on both sites, or at several speeds, may not be like the rest.
 - Ratings that hadn't settled are left out of Lichess's games by time control ("Classical and daily"), but not of the first ones, which made the curve of its blitz, nor of Chess.com's, where they can't be seen.
-- In the lower rows, 2+1 on Lichess has a higher Maia than 3+2 (1340 and 1180 at level 1100), which is hard to believe for the same person. People may play 2+1 better than their bullet rating says, which is mostly from 1+0, but we haven't checked.
+- In the lowest rows, 2+1 on Lichess still has a higher Maia than 3+2, and who only plays 2+1 or 1+0 doesn't quite fit their bullet rating ("Who plays 2+1"). The same may happen in other speeds, which also mix time controls.
 - It's weakest at both ends, above all under 700 on Chess.com and in bullet. Daily varies the most from person to person.
 - Puzzle ratings are only Lichess's, and only of people who have done 50 or more.
 - To guess a rating that somebody doesn't have, it exaggerates at both ends ("How far off it can be").

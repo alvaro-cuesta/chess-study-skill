@@ -246,18 +246,19 @@ class ConvertRating(unittest.TestCase):
         def maia(rating, start, clock):
             got = data(rating, "--from", start, "--to", "maia", "--clock", clock)["to"]["maia"]
             return got.get("usually"), got.get("usually_by")
-        for rating, start, clock, usual in (("1000", "lichess-rapid", "1+0", ("more", 165)), ("2350", "lichess-rapid", "1+0", ("less", 110)),
+        for rating, start, clock, usual in (("1000", "lichess-rapid", "3+2", ("more", 70)), ("2350", "lichess-rapid", "1+0", ("less", 110)),
                                             ("800", "lichess-bullet", "3+2", ("more", 100)), ("700", "chesscom-bullet", "10+0", ("less", 135)),
                                             ("700", "chesscom-rapid", "2+1", ("more", 80)), ("600", "chesscom-blitz", "15+10", ("less", 50))):
             self.assertEqual(maia(rating, start, clock), usual, (rating, start, clock))
-        for rating, start, clock in (("1000", "lichess-rapid", "10+0"), ("1600", "lichess-rapid", "1+0"), ("1000", "lichess-rapid", "30+0"), ("1000", "lichess-rapid", "daily"),
+        for rating, start, clock in (("1000", "lichess-rapid", "10+0"), ("1600", "lichess-rapid", "1+0"), ("1000", "lichess-rapid", "1+0"), ("800", "lichess-blitz", "2+1"), ("1000", "lichess-rapid", "30+0"), ("1000", "lichess-rapid", "daily"),
                                      ("700", "lichess-classical", "10+0"), ("500", "chesscom-daily", "10+0"), ("900", "lichess-puzzle", "3+2")):
             self.assertEqual(maia(rating, start, clock), (None, None), (rating, start, clock))
-        out = run("1000", "--from", "lichess-rapid", "--to", "maia", "--clock", "1+0")[1]
-        self.assertIn("within 115 points (usually about 165 more)", out)
+        out = run("1000", "--from", "lichess-rapid", "--to", "maia", "--clock", "3+0")[1]
+        self.assertIn("within 80 points (usually about 70 more)", out)
         self.assertIn("lean that way", out)
         out = run("1000", "--from", "lichess-rapid", "--to", "maia")[1]
-        self.assertRegex(out, r"1\+0, half of the people within 115 \(usually about 165 more\)")
+        self.assertRegex(out, r"3\+0, half of the people within 80 \(usually about 70 more\)")
+        self.assertRegex(out, r"1\+0, half of the people within 115\n")
         self.assertRegex(out, r"10\+0, give or take 50 to 100\n")
         self.assertNotIn("lean that way", run("1600", "--from", "lichess-rapid", "--to", "maia")[1])
 
@@ -267,7 +268,14 @@ class ConvertRating(unittest.TestCase):
                  for level in range(600, 2401, 50) if (side := convert_rating.usually(a, b, level))}
         # Only for who has under 400 in blitz there, where there are no games and the number is a rough guess anyway
         found.remove(("chesscom-blitz", "bullet", "more"))
+        # The moves of low-rated people don't say which way it misses there, whatever their ratings say
+        found -= {("lichess-blitz", "bullet", "more"), ("lichess-rapid", "bullet", "more")}
         self.assertEqual(found, set(convert_rating.MAIA_MISSES))
+
+    def test_two_one_is_not_above_three_two_on_lichess_from_the_middle_up(self):
+        for rating in "1400", "1600", "1900":
+            fast, slow = (data(rating, "--from", "lichess-blitz", "--to", "maia", "--clock", k)["to"]["maia"]["elo"] for k in ("2+1", "3+2"))
+            self.assertLessEqual(fast, slow, rating)
 
     def test_daily_from_a_lichess_rating_is_too_high(self):
         for speed in "bullet", "blitz", "rapid":
