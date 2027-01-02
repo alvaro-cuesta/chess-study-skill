@@ -19,7 +19,7 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
 
 ## Multi-environment support
 
-- Ensure stuff like Lichess login works in Claude Chat, and installing the skill from the repo (Plugins > Add marketplace)
+- Ensure stuff like Lichess login works in Claude Chat, and installing the skill from the repo (Plugins > Add marketplace). For not having to log in again in each chat, see the local MCP server, below
 - Interactive board: the shared board works (`live_board.py`). Still to do:
   - Maybe also make it Claude-chat ready with an interface that allows interactive coaching like e.g. widgets or whatever...
     - Explore the options before building one. A page (artifact) can hold a board to play on, as ChessDrive's do, but pages can feel awkward
@@ -38,6 +38,22 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
   - Offer my computer's engines (Stockfish, Leela, Maia) to the chat through that server, when the computer is on. They are likely faster than on the chat's temporary machine, which also has to download them first. Not measured
     - The coach has to find out whether my computer is there, and carry on with the temporary machine's engines when it isn't
     - What to offer: the engine itself, or whole jobs, such as analyzing a game? The skill's tools start an engine as a program, and on the temporary machine they probably can't call an MCP server: only the coach can
+  - Use my Lichess login through it too, so that I don't have to log in again in each chat. Only temporary machines forget it: on my computer, `lichess_login.py` saves it for a year
+    - Better if the server asks Lichess and gives the chat only the answer, so that the token never leaves my computer. Handing over the token would let the tools on the temporary machine use it as they are, but it would end up in the conversation
+    - I would log in once, on the computer, as now: in the browser (OAuth), or with a token made by hand. A desktop extension can also ask for a token in its settings and keep it in the system's secure storage (from the docs on 2027-01-02, not tried)
+    - When the computer is off, is there another way? A token with no permissions opens nothing private, so maybe it could be kept where every chat reads it, such as a project's instructions
+  - What else it could offer, none of it tried unless it says so:
+    - Sites that the temporary machine can't reach (`check_network.py` says which): my computer would download from Lichess or Chess.com for it
+    - My whole history, the game databases and the endgame tables, without downloading them again in each chat
+    - Reading my games and notes (worked in the prototype), and saving them, with no cloud storage and no `inbox/` (see "Online persistence")
+    - Long jobs that go on after the coach has answered, such as analyzing many games, to ask for the result later
+    - The live board: the chat opens it and moves it on my computer. The coach would still not hear my moves until I write
+    - Pictures of the board as the answer of a tool: does the chat show them?
+    - The same for agents that run on my computer but in a sandbox, without my programs or the internet: Cowork, and maybe those of other companies
+  - To try first: one server for all of this, not one for each thing, that runs the skill's own tools on my computer. They already find the engines, the login and the files, so there would be little to build, and it would offer whole jobs. Only those tools, never any command, and careful with the options that delete or that write to any folder
+  - Before building, look at the ones that exist. For Lichess there are at least two that run locally: [karayaman's](https://github.com/karayaman/lichess-mcp), with a token made by hand, and jamespdaily's, which logs in through the browser
+  - Does it work from the phone? Claude's docs say that local servers don't, but a linked chat said that it can use them (see "Online persistence"). Try it early, because it decides how much this is worth
+  - It can only be an extra: the skill has to work without it, and in any agent
 - The license of Maia-3's networks: the authors haven't said whether the AGPL-3.0 of their code covers them (CSSLab/maia3 issues 8, 11 and 28, with no answer on 2027-01-02). Until they do, don't publish copies of ours
 - Fix the versions of what Maia-3 installs with `pip` for its PyTorch builds, which today are the newest of the day. Only its code and its networks have a fixed one, and ONNX Runtime in the `onnx` build
 - Other affordances for each place where I may be using the skill, and sometimes several at the same time on the same conversation, so what works in one may not open in another. Then say in `SKILL.md` what to use where. What is known (2026-12-26, from the docs except where it says tried):
@@ -83,7 +99,7 @@ My games, notes and preferences follow me to other computers and to Claude chat 
   - Tradeoff: it only works while the computer is on, with Claude's desktop app running and linked. That's something to take into account, not a reason to write it off
   - What a linked chat said that it can do (2027-01-01, not tried with the skill): change files in the folders that I connect, run commands in a Linux environment that only sees those folders and not my installed programs, and use local tool servers (MCP)
   - Still open: whether to adjust the skill for this at all, to only mention it in `references/SYNC.md`, or something more. `SYNC.md` only separates people's own computers from temporary machines
-  - For engines, databases and the live board, see "Multi-environment support"
+  - For engines, databases, the live board and the Lichess login, see "Multi-environment support"
 
 ## A folder per tool
 
