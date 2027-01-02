@@ -124,6 +124,13 @@ class Builds(TempDirTest):
 
 
 class Install(TempDirTest):
+    def setUp(self):
+        super().setUp()
+        # The same on every Python: Maia-3's onnx build isn't for the newest ones
+        patch = mock.patch("install_engine.sys.version_info", (3, 13))
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def install(self, *args, runs=lambda exe: True, system="windows-x86-64", tag="v1", on_path=None, refused=None):
         """Install without downloading; `runs` says whether a program works on this computer, and
         `refused` what GitHub answers instead of the list of releases."""
