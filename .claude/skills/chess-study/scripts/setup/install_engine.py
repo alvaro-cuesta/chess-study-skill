@@ -45,17 +45,20 @@ Builds and networks (--build, --net):
   one). On a GTX 1060, nvidia saw 11 times more than a 6-core CPU, or 5 times once both had
   their best threads (see benchmark_engine.py). It can also search at the same time as
   stockfish: they kept 84% and 89% of their speed, while lc0 on the CPU kept only 41%.
-- maia3 has three, which give the same answers:
+- maia3 has four, which give the same answers (onnx-half, within about half a point of each chance):
     onnx    the default. ONNX Runtime on the processor. It's the only one for Macs with an Intel
             processor, with an older version: nobody has tried it on one, so say so.
     cpu     PyTorch, also on the processor, and much larger (--list). On some computers it may be faster
             with thousands of positions.
+    onnx-half   as onnx, with networks of half the size: 11, 46 and 156 MB. For who wants a larger network
+            with a slow connection or little disk. Many processors can't calculate with such numbers and
+            have to convert them, so it may be slower.
     nvidia  PyTorch on an NVIDIA graphics card, on Windows and Linux. For thousands of positions
             (eval_many.py, whose --help has the times): the processor is enough for asking about a few. The
             sizes in --list are for a GTX 10 card on Windows, and not measured for others.
   Which is faster depends on the computer, so don't say beforehand: once they are installed, measure
-  them with benchmark_engine.py, and the tools use the fastest. The networks for onnx are other files
-  than for the other two: a --net goes to all the builds that are installed, or only to the one in --build.
+  them with benchmark_engine.py, and the tools use the fastest. onnx, onnx-half and the two of PyTorch
+  need different network files: a --net goes to all the builds that are installed, or only to the one in --build.
 - lc0's networks: small (the default), medium, large, and elite (taught by the games of strong
   Lichess players instead of its own). The larger ones judge better but see less in the same
   time: on a GTX 1060, medium and large found no better moves than small. Try them on a faster
@@ -117,8 +120,8 @@ from pathlib import Path
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from helptext import from_docstring  # noqa: E402
-from engines import (ENGINES, MAIA3_HISTORY_INPUT, ROOT, SYSTEM, engine_command, installed, installed_info,  # noqa: E402
-                     joined, label, maia3_command, missing, net_for, resolve, start_command)
+from engines import (ENGINES, MAIA3_HISTORY_INPUT, ONNX_BUILDS, ROOT, SYSTEM, engine_command, installed,  # noqa: E402
+                     installed_info, joined, label, maia3_command, missing, net_for, resolve, start_command)
 from network import (DROPPED, USER_AGENT, FetchError, blocked_hint, dropped, http_get_json,  # noqa: E402
                      urlopen)
 from paths import need  # noqa: E402
@@ -311,7 +314,7 @@ def _write(dest: Path, have: dict) -> None:
 def _gather_nets(dest: Path, have: dict) -> None:
     """The networks in their own folder, so that a build can be replaced."""
     for info in have["nets"].values():
-        file = Path(info.get("file", ""))  # without one if it's only for maia3's onnx build
+        file = Path(info.get("file", ""))  # without one if it's only for maia3's ONNX_BUILDS
         if len(file.parts) > 1 and file.parts[0] != NETWORKS:  # before 2026-12-28, inside the build's
             (dest / NETWORKS).mkdir(exist_ok=True)
             try:
@@ -469,7 +472,7 @@ def torch_for_the_card() -> str:
                          "(nvidia-smi doesn't answer)") from None
 
 
-def take_history(model: Path) -> None:
+def take_history(model: Path, half: bool = False) -> None:
     """Make a converted network of maia3 take the moves before the position.
 
     As published, it takes only the last position, and a step (a Tile) repeats it in place of the 7 before.
@@ -485,7 +488,7 @@ def take_history(model: Path) -> None:
     if data.count(result) != 1:
         raise FetchError(f"{model.name} isn't made as expected, so it can't be given the moves before the position")
     shape = part(1, part(2, b"batch_size")) + part(1, bytes([1 << 3, 64])) + part(1, bytes([1 << 3, 96]))  # 8 x 12
-    tensor = bytes([1 << 3, 1]) + part(2, shape)  # 1: float32
+    tensor = bytes([1 << 3, 10 if half else 1]) + part(2, shape)  # float16 or float32, what the step gave
     added = part(1, name) + part(2, part(1, tensor))  # ValueInfoProto: its name and type
     model.write_bytes(data.replace(result, part(2, name.replace(b"output", b"unused")))
                       + part(7, part(11, added)))  # ModelProto.graph, GraphProto.input
@@ -494,12 +497,12 @@ def take_history(model: Path) -> None:
 def install_maia3(dest: Path, have: dict, build: str, nets: list[str], force: bool) -> dict:
     if build not in builds_here("maia3"):
         raise FetchError(f"maia3 has no {build} build for {system()}, only {', '.join(builds_here('maia3'))}")
-    onnx = build == "onnx"
+    onnx = build in ONNX_BUILDS
     if onnx and system() in _ONNX_RUNTIME and sys.version_info >= (3, 14):
         raise FetchError(f"on {system()}, maia3 needs Python 3.11 to 3.13, and this is {platform.python_version()}: run "
                          "this with one of those, if there is one")
     # A Python environment can't be moved, so it is made in place.
-    venv = dest / ("python" if build == "cpu" else f"python-{build}")
+    venv = dest / {"cpu": "python", "onnx-half": "python-onnx"}.get(build, f"python-{build}")
     python = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
     def run(*args: str) -> None:
@@ -511,7 +514,7 @@ def install_maia3(dest: Path, have: dict, build: str, nets: list[str], force: bo
         try:
             check(maia3_command(python, model, net, build))
         except FetchError:
-            if build not in have["builds"]:
+            if all(Path(b["path"]).parts[0] != venv.name for b in have["builds"].values()):
                 shutil.rmtree(venv, ignore_errors=True)  # it can be several GB
             raise
 
@@ -536,7 +539,9 @@ def install_maia3(dest: Path, have: dict, build: str, nets: list[str], force: bo
     for net in nets:
         if onnx:
             repo, revision, files = ENGINES["maia3"]["onnx"]
-            sha, file, remote = files[net], f"maia3-{net}.onnx", f"maia3-{net}.fp32.onnx"
+            half = build == "onnx-half"
+            sha, file = files[build][net], f"maia3-{net}{'-half' if half else ''}.onnx"
+            remote = f"maia3-{net}.fp{16 if half else 32}.onnx"
         else:
             _, repo, revision, sha = ENGINES["maia3"]["nets"][net]
             repo, file = f"UofTCSSLab/{repo}", f"maia3-{net}.pt"
@@ -553,11 +558,11 @@ def install_maia3(dest: Path, have: dict, build: str, nets: list[str], force: bo
             new = Path(tmp, file)
             fetch(f"https://huggingface.co/{repo}/resolve/{revision}/{remote}", new, sha)
             if onnx:
-                take_history(new)
+                take_history(new, half)
             try_it(new, net)
             new.replace(dest / file)
         info = {"file": file, "tag": tag}
-        have["nets"].setdefault(net, {}).update({"onnx": info} if onnx else info)
+        have["nets"].setdefault(net, {}).update({build: info} if onnx else info)
     have["builds"][build] = {"name": "Maia-3", "path": python.relative_to(dest).as_posix(),
                              "installed": dt.date.today().isoformat()}
     _write(dest, have)
@@ -567,9 +572,9 @@ def install_maia3(dest: Path, have: dict, build: str, nets: list[str], force: bo
 def drop_unused_nets(dest: Path, have: dict) -> None:
     """Delete the networks of maia3 in a format that none of its builds uses any more."""
     for net, info in list(have["nets"].items()):
-        if "onnx" in info and "onnx" not in have["builds"]:
-            (dest / info.pop("onnx")["file"]).unlink(missing_ok=True)
-        if "file" in info and set(have["builds"]) == {"onnx"}:
+        for b in set(ONNX_BUILDS) & set(info) - set(have["builds"]):
+            (dest / info.pop(b)["file"]).unlink(missing_ok=True)
+        if "file" in info and set(have["builds"]) <= set(ONNX_BUILDS):
             (dest / info.pop("file")).unlink(missing_ok=True)
             del info["tag"]
         if not info:
@@ -600,7 +605,7 @@ def remove(name: str, dest: Path, build: str | None = None, net: str | None = No
     if name == "maia3":
         drop_unused_nets(dest, have)
     _tidy(dest, have)
-    for file in (gone.get("file"), gone.get("onnx", {}).get("file")):
+    for file in (gone.get("file"), *(gone.get(b, {}).get("file") for b in ONNX_BUILDS)):
         if file:
             (dest / file).unlink(missing_ok=True)
     return f"{name}{label(joined(name, build, net))}"
@@ -652,7 +657,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--tag", help="release tag, e.g. sf_19 (default: latest)")
     ap.add_argument("--net", help="which network: small, medium, large or elite for lc0; 5m, 23m or 79m for maia3")
     ap.add_argument("--build", metavar="BUILD",
-                    help="which build: cpu or nvidia for lc0; onnx, cpu or nvidia for maia3; or a part of the name of another file of the release")
+                    help="which build: cpu or nvidia for lc0; onnx, cpu, onnx-half or nvidia for maia3; or a part of the name of another file of the release")
     ap.add_argument("--force", action="store_true", help="reinstall even if up to date")
     ap.add_argument("--list", action="store_true", help="show the engines, their size, and which are installed")
     ap.add_argument("--which", action="store_true", help="print the engine path and exit")

@@ -34,8 +34,8 @@ def _stockfish(key: str) -> list[str]:
 # each system, best first (maia3 has an installer of its own). Without `files` or `systems`, it's for all but `not_on`.
 # `nets` (--net): the networks, for engines that come without one, with their size in MB; the
 # first is the default. `larger_for_one`: for one position, take the largest that is installed
-# instead, because it's better and still quick. `onnx` is the same networks for maia3's onnx build, which
-# needs them in another format: where they come from, and the SHA-256 of each.
+# instead, because it's better and still quick. `onnx` is the same networks for maia3's ONNX_BUILDS, which
+# need them in another format: where they come from, and the SHA-256 of each.
 ENGINES: dict[str, dict] = {
     "stockfish": {"about": "the strongest: best moves and lines, and checking moves", "mb": 110,
                   "repo": "official-stockfish/Stockfish", "path": "stockfish",
@@ -60,6 +60,7 @@ ENGINES: dict[str, dict] = {
               "larger_for_one": True,
               "builds": {"onnx": {"mb": 40, "disk": 150},
                          "cpu": {"mb": 180, "disk": 830, "not_on": ("macos-x86-64",)},  # PyTorch no longer supports it
+                         "onnx-half": {"mb": 40, "disk": 150},
                          "nvidia": {"mb": 2600, "disk": 4400, "systems": ("windows-x86-64", "linux-x86-64")}},
               "nets": {"5m": (21, "Maia3-5M", "b6559de2398d7140b985f28fd2c19fb5e47ddabe",
                               "ba14208b2992d85502f5fb501934abf6aaaeb355e9f3fdf90e326911f562524f"),
@@ -68,9 +69,12 @@ ENGINES: dict[str, dict] = {
                        "79m": (316, "Maia3-79M", "a107d6ceb7b298cb04ae1da4edffe2939858b894",
                                "3fc6181d5db789b45a15305732148757ae74efa3e0028e81ba335b462dac45c2")},
               "onnx": ("bqrio/maia3-onnx", "923df9a2e9396b54a09b168bb858ebbd5e5b76bc", {
-                  "5m": "02944645ab2454f628aa814887e5d4bdcd1b4f58b1aed6cfdbd1bbfbc55b7e4a",
-                  "23m": "b0469eda3eba7b934de4c7356768f0dc4fd640aa45ae5df031cd1efd6b63545d",
-                  "79m": "fbdf7d32b41184c1fb6f352ed901c4cf1b60e93a71b6708c5e9e4c7ca0805c04"})},
+                  "onnx": {"5m": "02944645ab2454f628aa814887e5d4bdcd1b4f58b1aed6cfdbd1bbfbc55b7e4a",
+                           "23m": "b0469eda3eba7b934de4c7356768f0dc4fd640aa45ae5df031cd1efd6b63545d",
+                           "79m": "fbdf7d32b41184c1fb6f352ed901c4cf1b60e93a71b6708c5e9e4c7ca0805c04"},
+                  "onnx-half": {"5m": "ca22fc3031975932e693f9758149302efc177749165443ed52de828add8864fa",
+                                "23m": "c093e4c54ead1ca51a4a52135c0f21f64b8639a0469d128fea0d0cdeb6fac1c7",
+                                "79m": "f0a383dbca0223dd9101bcc45a4094aaecfa45d535fc89b0064cdbbe30f06243"}})},
     "lc0": {"about": "Leela: learned by itself; another view of quiet positions", "mb": 61,
             "repo": "LeelaChessZero/lc0", "path": "lc0", "prefer": "nvidia",
             "builds": {"cpu": {"mb": 24, "files": {
@@ -83,6 +87,7 @@ ENGINES: dict[str, dict] = {
                      "elite": (9, f"{_ELITE}/Elite-Leela-v2-128x10x8h-1704000.pb.gz")}},
 }
 SYSTEM = "system"  # the name of a build that was found on PATH
+ONNX_BUILDS = ("onnx", "onnx-half")  # of maia3: the same program, with networks of their own each
 MAIA3_HISTORY_INPUT = "/Tile_output_0"  # in maia3's onnx networks (install_engine.py, take_history)
 
 
@@ -123,8 +128,10 @@ def installed(name: str, dest: Path | None = None) -> dict:
 
 def net_for(build: str | None, net: dict) -> dict | None:
     """The file and the version of a network (as in installed()) that a build can use, or None if it isn't
-    installed for it. maia3's onnx build has its own, inside the same record."""
-    return net.get("onnx") if build == "onnx" else net if set(net) != {"onnx"} else None
+    installed for it. maia3's ONNX_BUILDS have their own, inside the same record."""
+    if build in ONNX_BUILDS:
+        return net.get(build)
+    return None if net and not set(net) - set(ONNX_BUILDS) else net
 
 
 def resolve(kind: str, dest: Path | None = None) -> str | None:
@@ -189,8 +196,9 @@ def start_command(name: str, program: Path, weights: Path | None, net: str | Non
 
 def maia3_command(python: Path, model: Path, net: str, build: str | None = None) -> list[str]:
     # Not resolve() on the Python: on Linux it would leave the environment, following the link.
-    if build == "onnx":
-        return [os.path.abspath(python), str(Path(__file__).resolve().with_name("maia3_onnx.py")), str(model.resolve())]
+    if build in ONNX_BUILDS:
+        return [os.path.abspath(python), str(Path(__file__).resolve().with_name("maia3_onnx.py")), str(model.resolve()),
+                *(["--half"] if build == "onnx-half" else [])]
     runner = Path(__file__).resolve().with_name("maia3_uci.py")
     return [os.path.abspath(python), str(runner), "--model", f"maia3-{net}", "--checkpoint-path",
             str(model.resolve()), "--use-uci-history", "--device", "cuda" if build == "nvidia" else "cpu",

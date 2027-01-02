@@ -329,6 +329,22 @@ class Install(TempDirTest):
         self.assertEqual(sorted(p.name for p in folder.iterdir()), ["engine.json", "maia3-5m.onnx", "python-onnx"])
         self.assertEqual(engines.installed("maia3")["nets"].keys(), {"5m"})
 
+    def test_maia3s_half_size_networks_share_the_program(self):
+        folder = Path(".cache/engines/maia3")
+        self.install_maia3()
+        before = engines.installed("maia3")
+        self.assertEqual(self.install_maia3("--build", "onnx-half", works=False)[0], 1)  # what onnx needs stays
+        self.assertEqual((engines.installed("maia3"), (folder / "python-onnx").exists()), (before, True))
+        code, err, installs = self.install_maia3("--build", "onnx-half", "--net", "79m")
+        self.assertEqual((code, installs), (0, []), err)
+        self.assertTrue(self.fetched.call_args[0][0].endswith("/maia3-79m.fp16.onnx"))
+        commands = {k: [Path(c).name for c in engines.engine_command(k)[2:]] for k in ("maia3:onnx", "maia3:onnx-half")}
+        self.assertEqual(commands, {"maia3:onnx": ["maia3-5m.onnx"], "maia3:onnx-half": ["maia3-79m-half.onnx", "--half"]})
+        self.assertEqual([chesskit.configured("maia3", many=many) for many in (False, True)], ["maia3:onnx-half:79m", "maia3:onnx:5m"])
+        self.assertEqual(run(install_engine.main, "maia3", "--remove", "--build", "onnx")[0], 0)
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["engine.json", "maia3-79m-half.onnx", "python-onnx"])
+        self.assertEqual(engines.resolve("maia3"), "maia3:onnx-half:79m")
+
     def test_maia3s_onnx_network_takes_the_moves_before(self):
         model = self.dir / "x.onnx"
         model.write_bytes(ONNX)
@@ -338,6 +354,9 @@ class Install(TempDirTest):
         added = data[len(ONNX):]
         self.assertEqual((added[0], added[1], added[2], added[3]), (7 << 3 | 2, len(added) - 2, 11 << 3 | 2, len(added) - 4))
         self.assertIn(engines.MAIA3_HISTORY_INPUT.encode(), added)
+        model.write_bytes(ONNX)
+        install_engine.take_history(model, half=True)
+        self.assertEqual([(a, b) for a, b in zip(data, model.read_bytes()) if a != b], [(1, 10)])  # float32 and float16
         with self.assertRaisesRegex(FetchError, "isn't made as expected"):  # twice, or another file
             install_engine.take_history(model)
 

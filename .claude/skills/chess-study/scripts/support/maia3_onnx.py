@@ -1,5 +1,6 @@
 """Runs Maia-3 with ONNX Runtime instead of PyTorch, with the Python that install_engine.py set up for
-the onnx build (not a tool). It answers as maia3_uci.py does, or as maia3_many.py with --many.
+the onnx builds (not a tool). It answers as maia3_uci.py does, or as maia3_many.py with --many. --half is
+for the networks in half precision.
 
 Maia-3's own package needs PyTorch, so what we use of it is done here: how the network sees a board,
 and the order of its moves. It sees every position from the side to move, as if it were White.
@@ -56,19 +57,22 @@ def softmax(x: np.ndarray) -> np.ndarray:
 
 
 class Network:
-    def __init__(self, path: str):
+    def __init__(self, path: str, half: bool):
         import onnxruntime as ort
         options = ort.SessionOptions()
         options.log_severity_level = 3  # it warns of the part that install_engine.py disconnected
         if (cpus := available_cpus()) < (os.cpu_count() or 1):  # in a container, it would count the whole computer's
             options.intra_op_num_threads = cpus
+        if half:  # with all the optimizations, these networks make ONNX Runtime crash (1.23.2 and 1.32.0)
+            options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
+        self.precision = np.float16 if half else np.float32
         self.session = ort.InferenceSession(path, options, providers=["CPUExecutionProvider"])
 
     def ask(self, seen: np.ndarray, elo: int, oppo_elo: int) -> tuple[np.ndarray, np.ndarray]:
         """For each position, its moves and its loss, draw and win, before softmax."""
-        seen = seen.astype(np.float32)
         elos = {k: np.full(len(seen), v, np.float32) for k, v in (("elo_self", elo), ("elo_oppo", oppo_elo))}
-        return self.session.run(["logits_move", "logits_value"], {"tokens": seen[:, :, -12:], HISTORY_INPUT: seen, **elos})
+        return self.session.run(["logits_move", "logits_value"], {
+            "tokens": seen[:, :, -12:].astype(np.float32), HISTORY_INPUT: seen.astype(self.precision), **elos})
 
 
 def chances(board: chess.Board, logits: np.ndarray) -> list[tuple[chess.Move, float]]:
@@ -133,4 +137,4 @@ def uci(network: Network) -> None:
 
 
 if __name__ == "__main__":
-    (many if "--many" in sys.argv else uci)(Network(sys.argv[1]))
+    (many if "--many" in sys.argv else uci)(Network(sys.argv[1], "--half" in sys.argv))

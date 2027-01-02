@@ -463,7 +463,7 @@ def add_engine_args(ap: argparse.ArgumentParser, depth: int | None = None,
 def add_engine_choice(ap: argparse.ArgumentParser, **kw) -> None:
     """--engine and its configuration."""
     ap.add_argument("--engine", choices=engines.ENGINES, **kw)
-    ap.add_argument("--build", help="which of its installed builds: cpu or nvidia for lc0; onnx, cpu or nvidia for maia3 (default: the "
+    ap.add_argument("--build", help="which of its installed builds: cpu or nvidia for lc0; onnx, cpu, onnx-half or nvidia for maia3 (default: the "
                                     "fastest one here, if benchmark_engine.py measured them all; else, nvidia for lc0 and "
                                     "onnx for maia3, or cpu if it isn't there). install_engine.py --list shows them")
     ap.add_argument("--net", help="which of its installed networks, for lc0 and maia3 (default: the first that "
