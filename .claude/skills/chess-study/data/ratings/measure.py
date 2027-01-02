@@ -11,7 +11,7 @@ game_databases.py needs to read .zst files.
   measure.py games chesscom cc.jsonl             # slow: one request at a time, 10 to 25 minutes
   eval_many.py li.jsonl --engine maia3 --elo 600,800,1000,1200,1400,1600,1800,2000,2200,2400,2600 > li-maia.jsonl
   measure.py fit li-maia.jsonl cc-maia.jsonl     # the Maia rating that plays like each group
-  measure.py people people.json                  # the same people's ratings, by speed and site: 20 minutes
+  measure.py people people.json                  # the same people's ratings, by speed and site: 1 hour or more
   measure.py speeds more.json --add people.json  # more people who play blitz and rapid on Chess.com, of every rating
   measure.py jumps people.json                   # is one number enough for a person?
   measure.py table people.json li-maia.jsonl li-clock-maia.jsonl cc-clock-maia.jsonl li-long-maia.jsonl cc-long-maia.jsonl

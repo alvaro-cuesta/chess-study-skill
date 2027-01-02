@@ -265,7 +265,7 @@ class OneRating(unittest.TestCase):
         self.assertIsNone(one(1500, "chesscom-blitz", "maia", "5+5")["within"])
         self.assertTrue(one(*ask, "5+5")["within"])
         # On Lichess, 25+0 is already classical
-        self.assertEqual([one(1500, "lichess-rapid", "maia", k)["within"] for k in ("20+0", "25+0")], [None, 115])
+        self.assertEqual([one(1500, "lichess-rapid", "maia", k)["within"] for k in ("20+0", "25+0")], [None, 120])
         everything = data(1500, "--from", "lichess-blitz")["to"]["maia"]["by_clock"]
         self.assertEqual((everything["3+0"]["within"], everything["10+0"]["within"]), (None, 110))
         self.assertGreater(everything["daily"]["within"], 100)
@@ -582,10 +582,11 @@ class SeveralRatings(unittest.TestCase):
         out = run("--from", "lichess-blitz=1500:45:400", "--from", "lichess-classical=1500:200:12", "--to", "lichess-rapid")[1]
         self.assertIn("was left out", out)
         self.assertNotIn("usually too low", out, "it wasn't used")
-        # Used together with a better one, or by itself for its own answer
+        # Used together with a better one, also for its own answer
         both = "lichess-bullet=1400:95:400", "lichess-rapid=1500:50:900"
         self.assertIn("so it counts for less", run(*asking(*both), "--to", "lichess-blitz")[1])
-        self.assertIn("so the range is wider", run(*asking(*both), "--to", "lichess-bullet")[1])
+        self.assertIn("so it counts for less", run(*asking(*both), "--to", "lichess-bullet")[1])
+        self.assertIn("so the range is wider", run(*asking(both[0]), "--to", "lichess-bullet")[1])
 
     def test_few_puzzles_do_not_make_the_range_wider(self):
         few = run("--from", "lichess-puzzle=1500:50:20", "--to", "lichess-blitz")[1]
@@ -643,13 +644,15 @@ class SeveralRatings(unittest.TestCase):
         got = data(*have)["to"]
         self.assertNotIn("lichess-blitz", got)
         self.assertEqual(got["lichess-classical"]["used"], ["lichess-blitz"])
-        self.assertEqual((got["lichess-bullet"]["used"], got["lichess-bullet"]["rating"]), (["lichess-bullet"], 1396))
+        self.assertEqual((got["lichess-bullet"]["used"], got["lichess-bullet"]["rating"]), (["lichess-bullet", "lichess-blitz"], 1410))
         self.assertGreater(got["lichess-bullet"]["within"], 50)
+        alone = data(*asking("lichess-bullet=1396:113"), "--to", "lichess-bullet")["to"]["lichess-bullet"]
+        self.assertEqual((alone["used"], alone["rating"]), (["lichess-bullet"], 1396))
         out = run(*have)[1]
         self.assertIn("Lichess bullet 1396 (deviation 113)", out)
         self.assertIn("from Lichess blitz", out)
-        self.assertIn("from that rating itself", out)
-        self.assertIn("Lichess bullet 1396 hasn't settled (a deviation of 113), so the range is wider", out)
+        self.assertIn("from Lichess bullet and Lichess blitz", out)
+        self.assertIn("Lichess bullet 1396 hasn't settled (a deviation of 113), so it counts for less", out)
         self.assertIn("Lichess classical 1704 hasn't settled (a deviation of 424), so it was left out", out)
 
     def test_their_own_rating_has_no_limits(self):
@@ -783,20 +786,151 @@ class SeveralRatings(unittest.TestCase):
         self.assertEqual(maia("25+0", rapid, there, "lichess-classical=1700:300:3")["used"], ["lichess-rapid", "chesscom-rapid"])
 
     def test_a_slow_game_starts_from_the_surest_of_classical_and_rapid(self):
-        """Without a jump where the classical one starts to count as settled."""
+        """With only a small jump where the classical one starts to count as settled: before, the rapid one has a little say."""
         rapid = "lichess-rapid=1500:45:1000"
         for clock in "25+0", "30+0", "30+20":
             for more in (), ("chesscom-rapid=1100:50:900",):
                 around = [maia(clock, f"lichess-classical=1800:{d}:500", rapid, *more) for d in (89, 90, 91)]
                 self.assertEqual([got["used"][0] for got in around], ["lichess-classical"] * 3, (clock, more))
-                self.assertLessEqual(max(got["elo"] for got in around) - min(got["elo"] for got in around), 20, (clock, more))
+                self.assertLessEqual(max(got["elo"] for got in around) - min(got["elo"] for got in around), 60, (clock, more))
                 self.assertEqual(maia(clock, "lichess-classical=1800:250:500", rapid, *more)["used"][0], "lichess-rapid", (clock, more))
         # It takes more to leave it out if the rapid one hasn't settled either
-        self.assertEqual(maia("30+0", "lichess-classical=1800:200:500", "lichess-rapid=1500:250:20")["used"], ["lichess-classical"])
+        self.assertEqual(maia("30+0", "lichess-classical=1800:200:500", "lichess-rapid=1500:250:20")["used"], ["lichess-classical", "lichess-rapid"])
 
     def test_only_puzzles_do_not_give_maia(self):
         self.assertNotIn("maia", data("--from", "lichess-puzzle=1800:70")["to"])
         self.assertIn("maia", data("--from", "lichess-puzzle=1800:70", "--from", "lichess-blitz=1500")["to"])
+
+
+class Contradictions(unittest.TestCase):
+    """Answers that said one thing and did another, or that changed a lot with one more game."""
+
+    def test_long_games_start_from_rapid_before_blitz_or_puzzles(self):
+        for clock in ("25+0", "30+0", "20+10", "30+20"):
+            for other in ("lichess-blitz=1500:50:900", "lichess-puzzle=2000:50:900", "lichess-bullet=1500:50:900"):
+                got = maia(clock, other, "lichess-rapid=1900:50:900")
+                self.assertEqual(got["used"], ["lichess-rapid"], (clock, other))
+                self.assertEqual(got["elo"], one(1900, "lichess-rapid", "maia", clock)["elo"])
+
+    def test_maias_ranges_are_all_measured_the_same_way(self):
+        # Comparing two of them only says which one is surer if both are about Maia's number
+        maias = convert_rating.tables().maias
+        for clock in ("1+0", "3+2", "10+0", "30+0", "daily"):
+            for start in PLACES:
+                to = convert_rating.played_at(clock, start.split("-")[0])
+                if start != to and (start, clock) not in {("lichess-classical", "daily"), ("lichess-puzzle", "daily"), ("lichess-blitz", "1+0")}:
+                    self.assertIn((start, to), maias)
+
+    def test_daily_starts_from_the_site_that_has_it_if_both_are_as_sure(self):
+        self.assertEqual(maia("daily", "lichess-blitz=1500", "chesscom-blitz=1300")["used"], ["chesscom-blitz"])
+        self.assertEqual(data(*asking("lichess-blitz=1500", "chesscom-blitz=1300"), "--to", "chesscom-daily")["to"]["chesscom-daily"]["used"], ["chesscom-blitz"])
+
+    def test_every_clock_at_once_says_what_to_play_in_daily(self):
+        every, daily, blitz = (" ".join(data(1500, "--from", "chesscom-daily", "--to", "maia", *c)["notes"]) for c in ((), ("--clock", "daily"), ("--clock", "3+2")))
+        self.assertIn("would play", every)
+        self.assertIn("In daily it's the other way around", every)
+        self.assertNotIn("would play", daily)
+        self.assertIn("first move of its list", daily)
+        self.assertNotIn("daily it's", blitz)
+
+    def test_one_that_has_not_settled_is_averaged_with_what_the_others_say(self):
+        alone, other = one(1700, "lichess-blitz", "maia", "3+2")["elo"], one(1500, "lichess-rapid", "maia", "3+2")["elo"]
+        got = maia("3+2", "lichess-blitz=1700::29", "lichess-rapid=1500")
+        self.assertEqual(got["used"], ["lichess-blitz", "lichess-rapid"])
+        self.assertTrue(other + 100 < got["elo"] < alone - 100, got)
+        self.assertEqual(maia("3+2", "lichess-blitz=1700::30", "lichess-rapid=1500")["elo"], alone)
+        # Their blitz rating gets the same treatment, so that both lines say the same
+        both = data(*asking("lichess-blitz=1700::29", "lichess-rapid=1500"), "--to", "lichess-blitz")
+        self.assertEqual(both["to"]["lichess-blitz"]["used"], ["lichess-blitz", "lichess-rapid"])
+        self.assertTrue(1480 < both["to"]["lichess-blitz"]["rating"] < 1580, both)
+        self.assertIn("so it counts for less", " ".join(both["notes"]))
+
+    def test_averaging_two_is_surer_than_either(self):
+        got = data(*asking("lichess-blitz=1700::29", "lichess-rapid=1500"), "--to", "lichess-blitz")["to"]["lichess-blitz"]
+        own = convert_rating.unsure("lichess-blitz", convert_rating.Rating(1700, None, 29))
+        self.assertAlmostEqual(got["within"], (own ** -2 + convert_rating.how_far("lichess-rapid", "lichess-blitz", 1500) ** -2) ** -.5, delta=2.6)
+
+    def test_one_that_is_much_less_sure_is_left_out(self):
+        # Averaging it was worse for people if it counted for less than about 40%
+        for games, used in ((29, ["lichess-blitz", "lichess-rapid"]), (25, ["lichess-blitz", "lichess-rapid"]), (8, ["lichess-rapid"]), (1, ["lichess-rapid"])):
+            self.assertEqual(maia("3+2", f"lichess-blitz=1700::{games}", "lichess-rapid=1500")["used"], used, games)
+
+    def test_one_that_has_not_settled_is_not_averaged_with_puzzles_or_daily(self):
+        self.assertEqual(maia("3+2", "lichess-blitz=1500::29", "lichess-puzzle=2200")["used"], ["lichess-blitz"])
+        self.assertEqual(data(*asking("chesscom-blitz=1500::29", "chesscom-daily=1000"), "--to", "chesscom-blitz")["to"]["chesscom-blitz"]["used"], ["chesscom-blitz"])
+
+    def test_two_that_are_as_unsettled_do_not_count_for_less(self):
+        got = " ".join(data(*asking("lichess-blitz=1500:150:100", "chesscom-blitz=1000:150:100"), "--to", "maia", "--clock", "3+2")["notes"])
+        self.assertNotIn("counts for less", got)
+        self.assertIn("the range is wider", got)
+        self.assertIn("halfway", got)
+
+    def test_does_not_ask_for_the_two_that_they_gave(self):
+        ask = "give those if they have them"
+        self.assertNotIn(ask, " ".join(data(*asking("chesscom-bullet=900:50:900", "chesscom-blitz=1300:300:3"), "--to", "maia", "--clock", "1+0")["notes"]))
+        self.assertIn(ask, " ".join(data(900, "--from", "chesscom-bullet", "--to", "maia", "--clock", "1+0")["notes"]))
+
+    def test_other_ways_to_write_a_name(self):
+        for text, name in (("Chess com blitz", "chesscom-blitz"), ("chess-com_rapid", "chesscom-rapid"), ("lichess puzzles", "lichess-puzzle"), ("Chess.com Daily", "chesscom-daily")):
+            self.assertEqual(convert_rating.column(text), name)
+        for text in ("puzzles", "puzzle"):
+            _, _, err = run(1500, "--from", "lichess-blitz", "--to", text)
+            self.assertIn("lichess-puzzle. Chess.com's puzzle ratings can't be converted", err)
+            self.assertNotIn("FIDE", err)
+
+    def test_maia_has_no_deviation_nor_games(self):
+        for text in ("maia=1500:100", "maia=1500::10"):
+            code, _, err = run("--from", text, "--clock", "3+2", "--to", "lichess-blitz")
+            self.assertEqual(code, 1)
+            self.assertIn("maia", err)
+
+    def test_a_rough_guess_is_one_both_ways(self):
+        checked = 0
+        for site, clock in itertools.product(("lichess", "chesscom"), ("1+0", "2+1", "3+0", "3+2", "10+0", "15+10")):
+            own = convert_rating.played_at(clock, site)
+            to = {r: one(r, own, "maia", clock) for r in range(300, 2960, 20)}
+            for r, there in to.items():
+                around = [to[x] for x in (r - 20, r, r + 20) if x in to]
+                if len(around) == 3 and not any("outside" in x for x in around) and len({x["measured"] for x in around}) == 1:  # not where it changes: the numbers are rounded
+                    back = one(there["elo"], "maia", own, clock)
+                    self.assertEqual(there["measured"], back["measured"], (own, clock, r))
+                    checked += 1
+        self.assertGreater(checked, 800)
+
+    def test_the_surest_one_says_how_far_off_it_is(self):
+        # Barely settled, and one that hasn't but with thousands of games: the second is surer, and two don't make it less off
+        have = "lichess-blitz=1500:60:30", "chesscom-blitz=1300:95:5000"
+        sure = convert_rating.unsure("chesscom-blitz", convert_rating.Rating(1300, 95, 5000))
+        self.assertLess(sure, convert_rating.unsure("lichess-blitz", convert_rating.Rating(1500, 60, 30)))
+        self.assertAlmostEqual(maia("3+2", *have)["within"], math.hypot(75, sure), delta=2.6)
+
+    def test_few_puzzles_are_still_their_own(self):
+        got = data(*asking("lichess-puzzle=1500:50:20", "lichess-rapid=1500"), "--to", "lichess-puzzle")["to"]["lichess-puzzle"]
+        self.assertEqual((got["rating"], got["used"]), (1500, ["lichess-puzzle"]))
+
+    def test_a_handful_of_games_give_way_to_puzzles(self):
+        self.assertEqual(data(*asking("lichess-blitz=1500::5", "lichess-puzzle=2000"), "--to", "lichess-blitz")["to"]["lichess-blitz"]["used"], ["lichess-puzzle"])
+
+    def test_what_is_said_only_from_maia(self):
+        plain = " ".join(data(1500, "--from", "lichess-blitz", "--to", "maia", "--clock", "3+2")["notes"])
+        self.assertNotIn("who would win", plain)
+        blitz = " ".join(data(1500, "--from", "maia", "--to", "chesscom-blitz", "--clock", "3+2")["notes"])
+        self.assertNotIn("daily", blitz)
+        self.assertIn("Give or take 50 to 100", blitz)
+        rapid = " ".join(data(1500, "--from", "maia", "--to", "lichess-rapid", "--clock", "3+2")["notes"])
+        self.assertNotIn("Give or take 50 to 100", rapid)
+
+    def test_from_maia_either_step_can_be_a_rough_guess(self):
+        self.assertFalse(one(1500, "maia", "lichess-puzzle", "daily")["measured"] and one(600, "maia", "lichess-rapid", "3+2")["measured"])
+        with mock.patch.object(convert_rating, "guess", wraps=convert_rating.guess) as inner:
+            inner.side_effect = lambda r, a, b, clock=None: {"number": 1500, "within": 100, "measured": False, "added": 0} if a != "maia" else mock.DEFAULT
+            self.assertFalse(convert_rating.best({"maia": convert_rating.Rating(1500)}, "lichess-rapid", "3+2")["measured"])
+
+    def test_what_the_last_numbers_are_based_on(self):
+        # Each from separate groups of people: METHOD.md, "How far off it can be"
+        for start, to, rating, low, high in (("lichess-puzzle", "chesscom-rapid", 1400, 760, 840), ("lichess-puzzle", "chesscom-rapid", 2200, 1870, 1930), ("lichess-puzzle", "chesscom-blitz", 1400, 740, 790),
+                                             ("chesscom-rapid", "chesscom-blitz", 1700, 1390, 1410), ("chesscom-bullet", "lichess-rapid", 1400, 1850, 1880), ("chesscom-bullet", "chesscom-blitz", 2500, 2440, 2470)):
+            self.assertTrue(low <= one(rating, start, to)["rating"] <= high, (start, to, rating, one(rating, start, to)))
 
 
 class Profiles(unittest.TestCase):

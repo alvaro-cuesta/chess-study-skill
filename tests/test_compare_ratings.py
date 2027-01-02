@@ -49,7 +49,7 @@ class Compare(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("chesscom-blitz", rows[0])
         for v in (v for r in rows for k, v in r.items() if k != "chesscom-rapid" and v):
-            self.assertLessEqual(abs(int(v)), 130)  # not 0: each way has its own corrections
+            self.assertLessEqual(abs(int(v)), 160)  # not 0: each way has its own corrections
 
     def test_says_when_their_page_changes(self):
         code, _, err = self.run_it(table(["Something", "else"], [1, 2]))

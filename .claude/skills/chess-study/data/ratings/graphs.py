@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Draw the graphs of METHOD.md again, from the same files as `measure.py table`, next to this script.
+"""Draw the graphs of METHOD.md again, from the files of `measure.py table` and the answers to the first
+games of Chess.com (cc-maia.jsonl), which the table doesn't use.
 
   graphs.py people.json li-maia.jsonl cc-maia.jsonl li-clock-maia.jsonl cc-clock-maia.jsonl
 """
