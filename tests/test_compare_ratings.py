@@ -22,7 +22,7 @@ def table(*rows) -> str:
 def page(more: int = 0) -> str:
     """Invented ratings, which are ours plus `more`, as their page writes them."""
     at = (1100, 1500, 1900)
-    rows = [{k: r + more if k == "chesscom-blitz" else compare.convert_rating.guess(r, "chesscom-blitz", k)["rating"] + more for k in compare.PLACES} for r in at]
+    rows = [{k: r + more if k == "chesscom-blitz" else compare.convert_rating.best({"chesscom-blitz": compare.convert_rating.Rating(r)}, k)["rating"] + more for k in compare.PLACES} for r in at]
     return (table(["Chess.com<br>Blitz", "Bullet<br>(+/- 9)N=9", "Rapid(+/- 9)", "FIDE(+/- 9)"],
                   *([r, p["chesscom-bullet"], p["chesscom-rapid"], "--"] for r, p in zip(at, rows)))
             + table(["Chess.comBlitz", *(f"Lichess {s}(+/- 9)" for s in ("Blitz", "Bullet", "Rapid", "Classical"))],

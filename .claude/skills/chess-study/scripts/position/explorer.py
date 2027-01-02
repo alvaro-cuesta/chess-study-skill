@@ -5,7 +5,8 @@ Read first:
 - If there is no token for the lichess database, tell the user how to get one instead of skipping it:
   they can log in with lichess_login.py or give you a token of their own. masters needs none.
 - A rating in --ratings is a group that runs up to the next one: 1400 alone is 1400-1599. They are Lichess's:
-  for a Chess.com rating, convert_rating.py --to lichess-blitz (or the speed that you ask about) first.
+  for a Chess.com rating, convert_rating.py --to lichess-blitz (or the speed that you ask about) first. The same person
+  can be in another group at each speed. If their rating is near the edge of a group, take the next one too.
 
 Databases:
   masters  games of 2200+ players (works without a token). Not only over the board: it has correspondence

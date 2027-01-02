@@ -453,8 +453,8 @@ def lichess_names(month: str) -> list[str]:
 
 
 def lichess_ratings(user: dict, now: float) -> dict[str, int]:
-    """The ratings that mean something: active lately, with enough games."""
-    if user.get("disabled") or user.get("tosViolation") or now - user.get("seenAt", 0) / 1000 > 120 * 86400:
+    """The ratings that mean something: a person's, active lately, with enough games."""
+    if user.get("title") == "BOT" or user.get("disabled") or user.get("tosViolation") or now - user.get("seenAt", 0) / 1000 > 120 * 86400:
         return {}
     enough = dict.fromkeys(SPEEDS, 30) | {"classical": 20, "puzzle": PUZZLES}
     return {s: p["rating"] for s, p in user.get("perfs", {}).items() if s in enough and p["games"] >= enough[s] and p["rd"] < 90}
@@ -690,6 +690,9 @@ def together(people_path: str, paths: list[str]) -> dict:
     # it's half by who was found by their daily games and half by who was found in other ways
     rare = {(w, s): same_rank([(p["rapid"], p[s]) for p in evenly(found[s], found.get(f"some {s}", []))]) for w, s in sorted(FROM_RAPID) if found.get(s)}
 
+    # What daily says about the rest is apart, because it has less to do with them
+    from_daily = [typical([(p["daily"], p["rapid"]) for p in group], 1) for group in (found["daily"], found.get("some daily")) if group] if found.get("daily") else []
+
     # Puzzles, by who also plays blitz there, and the way back apart
     puzzles = [(p["blitz"], p["puzzle"]) for p in found.get("puzzle", [])]
     to_puzzles, from_puzzles = (typical(puzzles), typical([p[::-1] for p in puzzles], 1)) if puzzles else (None, None)
@@ -702,6 +705,8 @@ def together(people_path: str, paths: list[str]) -> dict:
                   for s, poly in jump_there.items()}
         if puzzles:
             there |= {("lichess", "puzzle"): float(np.polyval(to_puzzles, blitz)), ("from-lichess", "puzzle"): back(from_puzzles, blitz)}
+        if from_daily:
+            there["from-chesscom", "daily"] = back(np.mean(from_daily, 0), there["chesscom", "rapid"])
         return there | {(w, s): float(np.polyval(poly, there[w, "rapid"])) for (w, s), poly in rare.items()}
 
     def clock(maia: float, c: str) -> dict[str, float]:
@@ -730,7 +735,7 @@ def table(people_path: str, paths: list[str]) -> str:
     """A row for each level: the person's ratings, and then the Maia that plays like them at each time control."""
     all_of_it = together(people_path, paths)
     person, clock, enough = (all_of_it[k] for k in ("person", "clock", "enough"))
-    cells = [c for w in ("lichess", "chesscom", "from-lichess") for c in ((w, s) for s in (*SPEEDS, "classical", "daily", "puzzle"))
+    cells = [c for w in ("lichess", "chesscom", "from-lichess", "from-chesscom") for c in ((w, s) for s in (*SPEEDS, "classical", "daily", "puzzle"))
              if c in person(1500)]
     speeds = SPEED_OF | LONG
     plays = [(w, c, name) for w in ("lichess", "chesscom") for c in speeds if w in clock(1500, c) for name in NAMED.get(c, (c,))]

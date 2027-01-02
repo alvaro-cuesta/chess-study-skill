@@ -59,7 +59,7 @@ Coaching happens in the chat, with short headings, moves and links: a Socratic e
 
 Pitch explanations to the user's level, even when the game is someone else's. The level sets the words and the depth; *what* to explain comes from the game's own errors.
 
-Estimate it from their rating in the speed of the game, from `data/players/<site>-<me>/profile.json` (refresh with `fetch_user.py --me` if it's old), and from how they talk about chess. Rating scales differ between sites (Lichess runs higher than Chess.com, both differ from FIDE) and between speeds; `convert_rating.py` goes from one to another. The explorer, the online games and Maia don't use Chess.com's ratings: convert them first. And a rating with few games says little, so the bands below are rough; adjust as you learn what they know. With no rating, go by how they talk, or ask.
+Estimate it from their rating in the speed of the game, from `data/players/<site>-<me>/profile.json` (refresh with `fetch_user.py --me` if it's old), and from how they talk about chess. Rating scales differ between sites (Lichess runs higher than Chess.com, both differ from FIDE) and between speeds; `convert_rating.py` goes from one to another. The explorer and the online games use Lichess's ratings: convert Chess.com's first. Maia has its own numbers, which also change with the time control: convert any rating for it, Lichess's too. And a rating with few games says little, so the bands below are rough; adjust as you learn what they know. With no rating, go by how they talk, or ask.
 
 | Level | Rough rating, as in Lichess blitz or rapid | Language and depth |
 |---|---|---|
@@ -84,7 +84,7 @@ Use words, with the number in brackets when it helps:
 
 - The tools give evals from White's point of view. Say them from the focused player's side ("you were clearly better", "+2 for you"), or say which sign favors whom.
 - Win% from `analyze_game.py` is the clearest way to show what a mistake cost ("your winning chances went from about 50% to 23%").
-- These words describe the engine's verdict, not practical chances: at club level, and with little time on the clock, a "winning" position is often still a fight. Say so when it matters. `eval_position.py --engine maia3 --elo <rating>` gives the score that players of a rating can expect from a position.
+- These words describe the engine's verdict, not practical chances: at club level, and with little time on the clock, a "winning" position is often still a fight. Say so when it matters. `eval_position.py --engine maia3 --elo <Maia's number for them>` (`convert_rating.py --to maia --clock <the game's>`) gives the score that players of a rating can expect from a position.
 - An eval is not a reason. Never say "this is bad because the engine says −2"; find the concrete line or idea behind it.
 - Positions that are lost anyway: say so, and look for the move where it got lost instead.
 - Say when several moves were fine and only one was bad. The user doesn't need to find the engine's first choice every time; `eval_position.py --multipv 5` shows how many moves keep the evaluation.

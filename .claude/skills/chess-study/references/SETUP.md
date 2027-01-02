@@ -35,7 +35,7 @@ Make one short proposal, in terms of their chess rather than of programs: what y
 - **Other people's games:** collections that you search for examples and exercises (`game_databases.py --help` has the sizes). From what they want and their level, think whether one would really help, and propose only that, or none: going over their own games doesn't need them, and they can be added any day. For example:
   - to learn plans, structures or endings: some recent months of tournament games between strong players;
   - a club player, or one who plays over the board: tournament games around their rating and a bit above;
-  - under 1400 or so: online games around their rating, with evals, for exercises and for the mistakes that people like them make;
+  - under 1400 or so on Lichess: online games around their rating, with evals, for exercises and for the mistakes that people like them make;
   - opening questions that go deep: correspondence games;
   - Chess960 or another variant: Lichess's games of that one;
   - a player they admire: that one's games. They are tiny, so there is nothing to settle.

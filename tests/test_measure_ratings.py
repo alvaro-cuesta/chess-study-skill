@@ -413,6 +413,8 @@ class Ratings(unittest.TestCase):
         user = {"seenAt": 1000e3, "perfs": {"blitz": good, "rapid": good | {"games": 3}, "bullet": good | {"rd": 200}}}
         self.assertEqual(measure.lichess_ratings(user, 1000), {"blitz": 1500})
         self.assertEqual(measure.lichess_ratings(user, 1000 + 365 * 86400), {})
+        self.assertEqual(measure.lichess_ratings(user | {"title": "GM"}, 1000), {"blitz": 1500})
+        self.assertEqual(measure.lichess_ratings(user | {"title": "BOT"}, 1000), {}, "an engine account isn't a person")
         stats = {"chess_blitz": {"last": {"rating": 900, "date": 1000, "rd": 40}, "record": {"win": 20, "loss": 9, "draw": 1}},
                  "chess_rapid": {"last": {"rating": 900, "date": 1000, "rd": 40}, "record": {"win": 1, "loss": 0, "draw": 0}}}
         self.assertEqual(measure.chesscom_ratings(stats, 1000), {"blitz": 900})
@@ -496,9 +498,9 @@ class Fit(unittest.TestCase):
         self.assertEqual([r[0] for r in rows], [str(n) for n in range(600, 2401, 100)])
         ratings = next(i for i, name in enumerate(head) if name.startswith("maia-"))
         cells = [int(c) for c in rows[10][:ratings]]
-        for got, right in zip(cells, [1600, 1550, 1550, 1650, 1700, 1850, 1250, 1250, 1350, 1300, 1900], strict=True):
+        for got, right in zip(cells, [1600, 1550, 1550, 1650, 1700, 1850, 1250, 1250, 1350, 1300, 1900, 1300], strict=True):
             self.assertAlmostEqual(got, right, delta=45 if right in (1850, 1900) else 20)
-        self.assertEqual(head[5:ratings:5], ["lichess-puzzle", "from-lichess-puzzle"])
+        self.assertEqual(head[5:ratings:5] + [head[ratings - 1]], ["lichess-puzzle", "from-lichess-puzzle", "from-chesscom-daily"])
         plays = {name.removeprefix("maia-"): {int(r[0]): r[i] for r in rows} for i, name in enumerate(head) if i >= ratings}
         for name, more in ("lichess-3+2", 0), ("chesscom-3+2", 0), ("lichess-25+0", 150), ("lichess-30+20", 150), ("chesscom-daily", 150):
             for level in 1000, 1400, 1800, 2200:
@@ -542,7 +544,19 @@ class Fit(unittest.TestCase):
                 rows.append(measure.together("people.json", [])["person"](1600))
         change = {k: rows[1][k] - rows[0][k] for k in rows[0]}
         self.assertAlmostEqual(change.pop(("chesscom", "daily")), -100, delta=25)
+        self.assertAlmostEqual(change.pop(("from-chesscom", "daily")), -100, delta=25)
         self.assertEqual(set(change.values()), {0})
+
+    def test_who_is_far_from_the_middle_in_daily_is_not_so_far_in_the_rest(self):
+        found, people = self.world()
+        saved = json.loads(people.read_text())
+        off = np.random.default_rng(4).normal(0, 300, len(saved["daily"]))
+        saved["daily"] = [{"rapid": p["rapid"], "daily": p["rapid"] + by} for p, by in zip(saved["daily"], off)]
+        with mock.patch.object(measure, "answers", return_value=found), mock.patch.object(measure, "Path", return_value=mock.Mock(read_text=lambda **_: json.dumps(saved))):
+            person = measure.together("people.json", [])["person"]
+        low, high = (person(level)["from-chesscom", "daily"] for level in (1200, 2000))
+        rapid = person(2000)["chesscom", "rapid"] - person(1200)["chesscom", "rapid"]
+        self.assertAlmostEqual((high - low) / rapid, 2, delta=0.25, msg="half of what makes daily ratings differ is only daily")
 
     def test_between_the_sites_bullet_goes_only_by_the_people(self):
         sites = []

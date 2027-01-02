@@ -209,6 +209,12 @@ A decision can change when its reason has. Before you go against one, tell the u
   *Why:* one figure for both ways promised too much from Lichess to Chess.com, where usually only about 4 in 10 people were within it instead of half, and adding up steps did too (`METHOD.md`, "How far off it can be"). "Give or take 50 to 100" for Maia is about the average person, and from another speed half of the people are off by 75 to 145.
 - **At both ends, the tool corrects its number for what people usually have more or less** (`corrections.csv`, 2027-01-02), also Maia's. Until then it only said which way it missed.
   *Why:* the table matches ranks so that it can be read both ways, which goes too far at the ends. A final review found that the warnings left two numbers to choose from, and got lost when two ratings were combined. A whole second table for guesses was hardly better in the middle; correcting only the ends is closer there and leaves the rest alone (`METHOD.md`, "What is corrected at both ends").
+- **Engine accounts don't count as people in the ratings** (2027-01-02). `measure.py` leaves out Lichess's BOT titles.
+  *Why:* they were 193 of 29,305 active accounts, but nearly all of those over 2600 in rapid and classical, so what the tool corrected at the top described engines. A review found it (`METHOD.md`, "Engine accounts").
+- **From Chess.com's daily there is another column to start from,** as from Lichess's puzzles (2027-01-02).
+  *Why:* read backwards, the first one gave 2380 in blitz for 1700 in daily. It's still a poor start, and the tool says so and asks for another rating.
+- **If both sites have a rating for Maia's number, each counts by how settled it is** (2027-01-02), and not only if both have settled.
+  *Why:* with a fixed limit, one more point of deviation could change the answer by over 100 points.
 - `support/maia3_uci.py`, `support/maia3_many.py` and `support/maia3_onnx.py` stay, although the tools are for any engine.
   *Why:* Stockfish and Leela are programs that already say all we ask of them. Maia-3 is a Python package, with an environment of its own, whose program gives the order of the likely moves but not their chances (`maia3_uci.py` adds them), and takes one position at a time (`maia3_many.py` takes hundreds). They are what lets the tools treat it like the others.
 - Don't run engine measurements next to other engine work.

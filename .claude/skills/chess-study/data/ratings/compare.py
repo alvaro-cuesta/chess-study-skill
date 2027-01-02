@@ -55,7 +55,7 @@ def compare(found: dict[str, list[int]], start: str) -> str:
     to = [p for p in PLACES if p != start]
     lines = [",".join([start, *to])]
     for rating in RATINGS:
-        ours = {place: convert_rating.guess(rating, start, place) for place in to}
+        ours = {place: convert_rating.best({start: convert_rating.Rating(rating)}, place) for place in to}
         row = [str(rating)]
         for place in to:
             known = found[start][0] <= rating <= found[start][-1] and ours[place]["rating"]
