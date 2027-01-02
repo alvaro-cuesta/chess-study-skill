@@ -56,10 +56,10 @@ ENGINES: dict[str, dict] = {
                           "d4b4d118c003bc669a939d9fb208e3ef6b367730fd79a70dbc278b18475df3d1",
                       "stockfish-macos-universal.tar.gz":
                           "a1f0e3bcc5a6927a11fe6fc8e54a779754645f3c2bae2cf13420fd1957adaa77"})},
-    "maia3": {"about": "what people of a rating would play, with chances", "mb": 200, "disk": 850,
+    "maia3": {"about": "what people of a rating would play, with chances", "mb": 60, "disk": 170,
               "larger_for_one": True,
-              "builds": {"cpu": {"mb": 180, "not_on": ("macos-x86-64",)},  # PyTorch no longer supports it
-                         "onnx": {"mb": 35, "disk": 140},
+              "builds": {"onnx": {"mb": 40, "disk": 150},
+                         "cpu": {"mb": 180, "disk": 830, "not_on": ("macos-x86-64",)},  # PyTorch no longer supports it
                          "nvidia": {"mb": 2600, "disk": 4400, "systems": ("windows-x86-64", "linux-x86-64")}},
               "nets": {"5m": (21, "Maia3-5M", "b6559de2398d7140b985f28fd2c19fb5e47ddabe",
                               "ba14208b2992d85502f5fb501934abf6aaaeb355e9f3fdf90e326911f562524f"),
@@ -113,7 +113,7 @@ def installed(name: str, dest: Path | None = None) -> dict:
         return data
     # Before 2026-12-28 there was only one build and one network, in the same record.
     asset = data.get("asset")
-    build = next(iter(ENGINES[name]["builds"]))
+    build = "cpu" if name == "maia3" else next(iter(ENGINES[name]["builds"]))
     if name == "lc0":
         build = SYSTEM if not asset else "nvidia" if "nvidia" in asset else "cpu"
     info = {k: data[k] for k in ("name", "tag", "asset", "path", "installed") if k in data}

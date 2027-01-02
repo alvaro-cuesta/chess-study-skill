@@ -151,7 +151,7 @@ You don't have to choose any of this now. When something would help with your qu
 | | What it's for | Download |
 |---|---|---|
 | **Stockfish** | The strongest chess engine, and the one Lichess uses: finding the best moves, and checking what the agent tells you. The first one to get | 110 MB |
-| **Maia** | An engine that plays like people of the rating you choose: which mistakes are normal at your level, or an opponent like the ones you meet. Not tried yet on Macs with an Intel processor | From 60 MB (160 MB on disk) |
+| **Maia** | An engine that plays like people of the rating you choose: which mistakes are normal at your level, or an opponent like the ones you meet. Not tried yet on Macs with an Intel processor | From 60 MB (170 MB on disk) |
 | **Leela** | An engine known for its positional play, as a second opinion. It's much faster with an NVIDIA graphics card. On Linux and macOS you install it yourself | From 61 MB |
 | **Endgame tables** | More exact engine analysis of endgames | 400 MB |
 | **Other people's games** | Examples and exercises from real games: tournaments and online games from Lichess, Chess960 and other variants included, correspondence games from [Ajedrez Data](https://ajedrezdata.com/), and famous players from [PGN Mentor](https://www.pgnmentor.com/). You can also give it a PGN collection of your own | From under 1 MB for one player to a few hundred MB |

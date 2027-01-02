@@ -16,8 +16,8 @@ something we measured (small trials of our own are noted):
                 For the best moves and lines, and for checking a move or a claim
   maia3         predicts what people of a given rating play, with the chance of each move. One
                 model for all ratings (Lichess's; its authors use 600 to 2600). It also predicts
-                the mistakes, and doesn't look ahead, so it isn't for judging moves. The
-                largest: it brings its own Python packages
+                the mistakes, and doesn't look ahead, so it isn't for judging moves. It
+                brings its own Python packages
   lc0           Leela Chess Zero. It learned by playing itself, and looks at far fewer positions
                 but judges each better: known for positional play and long-term plans, and weaker
                 than Stockfish at short tactics. In a trial on 37 balanced, quiet positions, its
@@ -40,22 +40,22 @@ Builds and networks (--build, --net):
 - They are kept side by side, and each one you install is added to the rest. The engine tools
   take the same options to choose one: eval_position.py ... --engine lc0 --build cpu --net medium.
   Without them, they use the fastest build here if all were benchmarked, or else nvidia for lc0
-  and cpu for maia3, and the first network of --list that is installed (maia3 has its own rule, below).
+  and onnx for maia3, and the first network of --list that is installed (maia3 has its own rule, below).
 - lc0 has a build for the CPU and one for an NVIDIA graphics card (`nvidia-smi` says if there is
   one). On a GTX 1060, nvidia saw 11 times more than a 6-core CPU, or 5 times once both had
   their best threads (see benchmark_engine.py). It can also search at the same time as
   stockfish: they kept 84% and 89% of their speed, while lc0 on the CPU kept only 41%.
 - maia3 has three, which give the same answers:
-    cpu     PyTorch on the processor.
-    onnx    ONNX Runtime, also on the processor. Much smaller (--list), so propose it when the download or
-            the disk matters, such as on a temporary machine. It's the only one for Macs with an Intel
+    onnx    the default. ONNX Runtime on the processor. It's the only one for Macs with an Intel
             processor, with an older version: nobody has tried it on one, so say so.
+    cpu     PyTorch, also on the processor, and much larger (--list). On some computers it may be faster
+            with thousands of positions.
     nvidia  PyTorch on an NVIDIA graphics card, on Windows and Linux. For thousands of positions
             (eval_many.py, whose --help has the times): the processor is enough for asking about a few. The
             sizes in --list are for a GTX 10 card on Windows, and not measured for others.
   Which is faster depends on the computer, so don't say beforehand: once they are installed, measure
-  them with benchmark_engine.py, and the tools use the fastest. For onnx, the networks are other files:
-  a --net goes to all the builds that are installed, or only to the one in --build.
+  them with benchmark_engine.py, and the tools use the fastest. The networks for onnx are other files
+  than for the other two: a --net goes to all the builds that are installed, or only to the one in --build.
 - lc0's networks: small (the default), medium, large, and elite (taught by the games of strong
   Lichess players instead of its own). The larger ones judge better but see less in the same
   time: on a GTX 1060, medium and large found no better moves than small. Try them on a faster
@@ -64,9 +64,9 @@ Builds and networks (--build, --net):
   play against and to say what people of a rating do. On 5,730 moves of people of every level:
 
         guessed the move   from 2200 on Lichess   download, all   10,000 positions (6-core CPU)
-    5m        54.6%               56.3%               200 MB               0.6 min
-    23m       55.2%               59.1%               270 MB               2 min
-    79m       55.8%               59.5%               500 MB               6 min
+    5m        54.6%               56.3%                60 MB               0.6 min
+    23m       55.2%               59.1%               130 MB               2 min
+    79m       55.8%               59.5%               350 MB               6 min
 
   On a computer used again and again, propose 23m, which has most of the gain, or 79m for the closest. With 5m
   too, thousands of positions can go faster. On a temporary machine, 5m is enough. About one position, all take
@@ -495,6 +495,9 @@ def install_maia3(dest: Path, have: dict, build: str, nets: list[str], force: bo
     if build not in builds_here("maia3"):
         raise FetchError(f"maia3 has no {build} build for {system()}, only {', '.join(builds_here('maia3'))}")
     onnx = build == "onnx"
+    if onnx and system() in _ONNX_RUNTIME and sys.version_info >= (3, 14):
+        raise FetchError(f"on {system()}, maia3 needs Python 3.11 to 3.13, and this is {platform.python_version()}: run "
+                         "this with one of those, if there is one")
     # A Python environment can't be moved, so it is made in place.
     venv = dest / ("python" if build == "cpu" else f"python-{build}")
     python = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
@@ -614,11 +617,7 @@ def print_list() -> None:
         elif engine_command(name):
             state = "installed (outside .cache/engines/)"
         elif available(name):
-            size, first = e, next(iter(builds_here(name)), None)
-            if first and first != next(iter(e["builds"])):  # the usual one isn't for this system
-                size, net = e["builds"][first], next(iter(e["nets"].values()))[0]
-                size = {k: v + net for k, v in size.items() if k in ("mb", "disk")}
-            state = f"{size['mb']} MB" + (f", {size['disk']} on disk" if "disk" in size else "")
+            state = f"{e['mb']} MB" + (f", {e['disk']} on disk" if "disk" in e else "")
         else:  # one with a `path` can still be installed another way
             state = "no download, see --help" if e.get("path") else f"not for {system()}"
         print(f"{name:10} {state:30} {e['about']}")
@@ -653,7 +652,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--tag", help="release tag, e.g. sf_19 (default: latest)")
     ap.add_argument("--net", help="which network: small, medium, large or elite for lc0; 5m, 23m or 79m for maia3")
     ap.add_argument("--build", metavar="BUILD",
-                    help="which build: cpu or nvidia for lc0, and also onnx for maia3, or a part of the name of another file of the release")
+                    help="which build: cpu or nvidia for lc0; onnx, cpu or nvidia for maia3; or a part of the name of another file of the release")
     ap.add_argument("--force", action="store_true", help="reinstall even if up to date")
     ap.add_argument("--list", action="store_true", help="show the engines, their size, and which are installed")
     ap.add_argument("--which", action="store_true", help="print the engine path and exit")

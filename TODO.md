@@ -31,9 +31,8 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
   - A real sandbox: does the agent ask for access, instead of giving up or saving in the wrong place?
   - macOS and a Linux desktop: are the folders that `folders.py` proposes right?
 - When Claude Chat can reach my computer through the desktop app, also from the phone while the PC is on: can the skill use my engines, databases and live board there? First test what it can really reach (see "Online persistence")
-- Maia-3 without PyTorch (`install_engine.py maia3 --build onnx`) works on Windows. What is left:
-  - Try it on Linux, on a Mac with an Apple processor and on one with an Intel processor, which gets an older ONNX Runtime (1.23.2, from October 2025).
-  - Should it be the build that is installed when nobody asks for one? By what doesn't depend on our timings: its size, and the systems where it works
+- Maia-3 without PyTorch works on Windows and Linux, and is the default. What is left:
+  - Try it on a Mac with an Apple processor, and on one with an Intel processor, which gets an older ONNX Runtime (1.23.2, from October 2025)
   - Offer the half-size networks (fp16) too, as an option, and have `benchmark_engine.py` try the ones that are installed. In those, a `Cast` has to change too, as the README of `bqrio/maia3-onnx` says
   - AMD and Intel cards, and Apple's: today Maia-3 only uses NVIDIA ones, and the rest go to the processor. ONNX Runtime has packages for them of about 25 MB: `onnxruntime-webgpu` (Windows, Linux and Macs with an Apple processor) and `onnxruntime-directml` (Windows, nearly any card with DirectX 12, no longer getting new features). To try: whether they run these networks, with the same answers. Their speed is for the benchmark
   - The license: the authors haven't said whether the AGPL-3.0 of their code covers the networks (CSSLab/maia3 issues 8, 11 and 28, with no answer on 2027-01-02). Until they do, don't publish copies of ours

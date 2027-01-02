@@ -57,8 +57,8 @@ class Probe(unittest.TestCase):
         self.assertIn("/releases/download/", check_network.PROBES["github.com"])
 
     def test_where_pytorch_keeps_its_files(self):
-        """download.pytorch.org only has the list: with just that allowed, Maia-3 couldn't be installed."""
-        self.assertIn("download-r2.pytorch.org", check_network.FEATURES["maia3"][1])
+        """download.pytorch.org only has the list: with just that allowed, it couldn't be installed."""
+        self.assertIn("download-r2.pytorch.org", check_network.FEATURES["maia3-pytorch"][1])
 
     def test_every_feature_has_a_probe(self):
         domains = {d for _, ds in check_network.FEATURES.values() for d in ds}
