@@ -79,4 +79,24 @@ My games, notes and preferences follow me to other computers and to Claude chat 
 
 ## A folder per tool
 
-For example, only Maia on another drive. `--dest` already installs an engine elsewhere, but then the engine tools don't find it. What works today: replacing `engines/<engine>` in the cache with a link to the other folder (a junction on Windows), as I have with Maia on E: since 2026-12-28. Would explaining that be enough?
+For example, only Maia on another drive. `--dest` already installs an engine elsewhere, but nothing records where it went, so the engine tools don't find it. Moving the whole cache already works (`folders.py --save --cache`).
+
+Preferred (2027-01-02, not built): a setting for each tool, in the settings file that already has the folders for `data/` and `.cache/`. For example, `folders.py --save --folder maia3=E:\chess-study\engines\maia3`, and then `install_engine.py maia3` as always
+
+- For: `folders.py` sets and shows where everything is, installing, updating, removing and using a tool all follow it, and it isn't lost with the cache. It's a small change: all the engine tools look for the folders through `support/engines.py`
+- `--dest` goes away, in both installers. Its check goes to the folders in the settings: never install in one that has other things in it
+- For the engines and the endgame tables. Maybe the game databases too, which can also be large
+- A tool without a setting stays in the cache. So does everything when there is no settings file, or when $CHESS_STUDY_CACHE is set, so that tests and trials don't touch the real engines
+- Changing the folder doesn't move anything: `folders.py` says what is left in the old one
+- If the drive isn't connected, the tools say so, instead of offering to download it again
+- Then change my Maia from the link to the setting. It shouldn't need downloading again, but check it
+
+Other solutions:
+
+- `--dest` records the folder in a file in the cache. For: one step, when installing. Against: the folders are then settled in two places, and the record is lost with the cache
+- Explain how to replace `engines/<engine>` in the cache with a link to the other folder, as I have with Maia on E: since 2026-12-28, or have `--dest` make the link. For: the engine tools already work with one. Against:
+  - Each system has its own links. On Windows it has to be a junction, as mine is: a symbolic link needs developer mode or an administrator, and a junction can't point to a network drive
+  - With the drive disconnected, the engine only shows as not installed
+  - From reading the code, not tried: if the linked folder has other things in it, installing Stockfish or Leela deletes the subfolders it doesn't know, and `--remove` deletes everything
+
+A bug to fix in any case: if `engines/syzygy` is a junction, `install_syzygy.py --remove` says "removed" and deletes nothing (tried on 2027-01-02)
