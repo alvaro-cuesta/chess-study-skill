@@ -22,7 +22,7 @@ def table(*rows) -> str:
 def page(more: int = 0) -> str:
     """Invented ratings, which are ours plus `more`, as their page writes them."""
     at = (1100, 1500, 1900)
-    rows = [{k: v["rating"] + more for k, v in compare.convert_rating.convert(r, "chesscom-blitz", list(compare.PLACES), None)["to"].items()} for r in at]
+    rows = [{k: r + more if k == "chesscom-blitz" else compare.convert_rating.guess(r, "chesscom-blitz", k)["rating"] + more for k in compare.PLACES} for r in at]
     return (table(["Chess.com<br>Blitz", "Bullet<br>(+/- 9)N=9", "Rapid(+/- 9)", "FIDE(+/- 9)"],
                   *([r, p["chesscom-bullet"], p["chesscom-rapid"], "--"] for r, p in zip(at, rows)))
             + table(["Chess.comBlitz", *(f"Lichess {s}(+/- 9)" for s in ("Blitz", "Bullet", "Rapid", "Classical"))],
@@ -49,7 +49,7 @@ class Compare(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("chesscom-blitz", rows[0])
         for v in (v for r in rows for k, v in r.items() if k != "chesscom-rapid" and v):
-            self.assertLessEqual(abs(int(v)), 30)
+            self.assertLessEqual(abs(int(v)), 80)  # not 0: at both ends, going back doesn't give quite the same
 
     def test_says_when_their_page_changes(self):
         code, _, err = self.run_it(table(["Something", "else"], [1, 2]))

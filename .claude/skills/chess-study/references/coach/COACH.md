@@ -59,9 +59,9 @@ Coaching happens in the chat, with short headings, moves and links: a Socratic e
 
 Pitch explanations to the user's level, even when the game is someone else's. The level sets the words and the depth; *what* to explain comes from the game's own errors.
 
-Estimate it from their rating in the speed of the game, from `data/players/<site>-<me>/profile.json` (refresh with `fetch_user.py --me` if it's old), and from how they talk about chess. Rating scales differ between sites (Lichess runs higher than Chess.com, both differ from FIDE) and between speeds; `convert_rating.py` goes from one to another. And a rating with few games says little, so the bands below are rough; adjust as you learn what they know. With no rating, go by how they talk, or ask.
+Estimate it from their rating in the speed of the game, from `data/players/<site>-<me>/profile.json` (refresh with `fetch_user.py --me` if it's old), and from how they talk about chess. Rating scales differ between sites (Lichess runs higher than Chess.com, both differ from FIDE) and between speeds; `convert_rating.py` goes from one to another. The explorer, the online games and Maia don't use Chess.com's ratings: convert them first. And a rating with few games says little, so the bands below are rough; adjust as you learn what they know. With no rating, go by how they talk, or ask.
 
-| Level | Rough rating | Language and depth |
+| Level | Rough rating, as in Lichess blitz or rapid | Language and depth |
 |---|---|---|
 | beginner | under ~1200 | No jargon; name the piece and the square; very short lines |
 | club | ~1200–1800 | The usual names for ideas (fork, pin, outpost, intermezzo, overloaded piece), with a few words of explanation the first time unless the user already uses them: a name is shorter than describing the idea each time, and easier to remember; abstract words ("pressure", "initiative") only with the piece, square and threat behind them; short lines |
