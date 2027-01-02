@@ -38,10 +38,7 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
   - Offer my computer's engines (Stockfish, Leela, Maia) to the chat through that server, when the computer is on. They are likely faster than on the chat's temporary machine, which also has to download them first. Not measured
     - The coach has to find out whether my computer is there, and carry on with the temporary machine's engines when it isn't
     - What to offer: the engine itself, or whole jobs, such as analyzing a game? The skill's tools start an engine as a program, and on the temporary machine they probably can't call an MCP server: only the coach can
-- Maia-3 without PyTorch works on Windows and Linux, and is the default. What is left:
-  - Try it on a Mac with an Apple processor, and on one with an Intel processor, which gets an older ONNX Runtime (1.23.2, from October 2025)
-  - AMD and Intel cards, and Apple's: today Maia-3 only uses NVIDIA ones, and the rest go to the processor. ONNX Runtime has packages for them of about 25 MB: `onnxruntime-webgpu` (Windows, Linux and Macs with an Apple processor) and `onnxruntime-directml` (Windows, nearly any card with DirectX 12, no longer getting new features). To try: whether they run these networks, with the same answers. Their speed is for the benchmark
-  - The license: the authors haven't said whether the AGPL-3.0 of their code covers the networks (CSSLab/maia3 issues 8, 11 and 28, with no answer on 2027-01-02). Until they do, don't publish copies of ours
+- The license of Maia-3's networks: the authors haven't said whether the AGPL-3.0 of their code covers them (CSSLab/maia3 issues 8, 11 and 28, with no answer on 2027-01-02). Until they do, don't publish copies of ours
 - Fix the versions of what Maia-3 installs with `pip` for its PyTorch builds, which today are the newest of the day. Only its code and its networks have a fixed one, and ONNX Runtime in the `onnx` build
 - Other affordances for each place where I may be using the skill, and sometimes several at the same time on the same conversation, so what works in one may not open in another. Then say in `SKILL.md` what to use where. What is known (2026-12-26, from the docs except where it says tried):
 

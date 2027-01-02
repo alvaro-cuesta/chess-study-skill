@@ -47,7 +47,7 @@ Builds and networks (--build, --net):
   stockfish: they kept 84% and 89% of their speed, while lc0 on the CPU kept only 41%.
 - maia3 has four, which give the same answers (onnx-half, within about half a point of each chance):
     onnx    the default. ONNX Runtime on the processor. It's the only one for Macs with an Intel
-            processor, with an older version: nobody has tried it on one, so say so.
+            processor, with an older version.
     cpu     PyTorch, also on the processor, and much larger (--list). On some computers it may be faster
             with thousands of positions.
     onnx-half   as onnx, with networks of half the size: 11, 46 and 156 MB. For who wants a larger network
