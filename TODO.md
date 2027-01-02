@@ -35,6 +35,9 @@ Kinds of session to explore, by trying them for real: is the skill missing any t
   - A real sandbox: does the agent ask for access, instead of giving up or saving in the wrong place?
   - macOS and a Linux desktop: are the folders that `folders.py` proposes right?
 - When Claude Chat can reach my computer through the desktop app, also from the phone while the PC is on: can the skill use my engines, databases and live board there? With a local MCP server, a chat in the desktop app could use Maia, my games and my notes (the prototype in "Interactive board", above). Not tried: the databases, the live board, and from the phone (see "Online persistence")
+  - Offer my computer's engines (Stockfish, Leela, Maia) to the chat through that server, when the computer is on. They are likely faster than on the chat's temporary machine, which also has to download them first. Not measured
+    - The coach has to find out whether my computer is there, and carry on with the temporary machine's engines when it isn't
+    - What to offer: the engine itself, or whole jobs, such as analyzing a game? The skill's tools start an engine as a program, and on the temporary machine they probably can't call an MCP server: only the coach can
 - Maia-3 without PyTorch works on Windows and Linux, and is the default. What is left:
   - Try it on a Mac with an Apple processor, and on one with an Intel processor, which gets an older ONNX Runtime (1.23.2, from October 2025)
   - Offer the half-size networks (fp16) too, as an option, and have `benchmark_engine.py` try the ones that are installed. In those, a `Cast` has to change too, as the README of `bqrio/maia3-onnx` says
