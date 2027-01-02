@@ -9,6 +9,9 @@ Read first:
 - If they have several ratings, give all of them, with how settled each is, or let it read their saved profile: each
   answer starts from the rating that says most about it. That is surer than choosing one yourself.
 - Use the numbers as they are: what it knows that they miss by is already in them.
+- To compare two people, turn one's rating into the other's site and speed, and say on which site the difference is:
+  the same gap is more points on Chess.com. To see if somebody's own ratings agree, or which is the odd one, turn each
+  one alone into the same speed, with a command for each.
 - Ask only for what you need (--to, --clock): everything at once is long.
 
 Examples:
@@ -23,14 +26,14 @@ Examples:
 
 Several ratings (--from name=rating:deviation:games): the deviation is how unsure the site is of a rating, rd in the saved
 profiles. It's low with many recent games, and high with few or old ones. From 90, or with fewer than 30 games, the rating
-hasn't settled: then it counts for less, or is left out, and the output says so. Leave out what you don't know (1517,
-1517:48 or 1517::2612), and the rating counts as settled in that.
+hasn't settled: then the range is wider, it counts for less or it's left out, and the output says so. For puzzles it's
+fewer than 50. Leave out what you don't know (1517, 1517:48 or 1517::2612), and the rating counts as settled in that.
 
 Ratings (--from, --to): lichess-bullet, lichess-blitz, lichess-rapid, lichess-classical, lichess-puzzle,
 chesscom-bullet, chesscom-blitz, chesscom-rapid, chesscom-daily, and maia. Chess.com counts long games as rapid.
 
-Clocks (--clock): minutes+seconds, such as 3+2, or daily. One that wasn't measured goes between two that were, or as
-the most similar, and the output says which.
+Clocks (--clock): minutes+seconds, such as 3+2 (180+2 in a PGN), or daily. One that wasn't measured goes between two
+that were, or as the most similar, and the output says which.
 
 How far to trust it:
 - Half of the people are between the two numbers that it prints. The rest are further off, a few by 300 or more.
@@ -40,8 +43,9 @@ How far to trust it:
   person to person.
 - A puzzle rating says less about how somebody plays than a bullet, blitz, rapid or classical rating: start from one of
   those if they have it. Chess.com's daily says the least.
-- It says nothing about Chess.com's puzzle ratings, FIDE or other federations, variants, correspondence ratings on
-  Lichess, or new accounts. Don't estimate those from its numbers either: say that it isn't known.
+- It says nothing about Chess.com's puzzle ratings, FIDE or other federations, variants, or correspondence ratings on
+  Lichess. Don't estimate those from its numbers either: say that it isn't known, and ask for an online rating. If they
+  have none and want to play Maia, start somewhere reasonable, say that it's a guess, and change it after a game or two.
 
 How it was measured: data/ratings/METHOD.md, in the skill's own folder. You don't need it to use this.
 """
@@ -74,6 +78,7 @@ PUZZLE = "lichess-puzzle"
 DAILY = "chesscom-daily"
 BOTH_THERE = "chesscom-bullet", "chesscom-blitz"  # for Maia in bullet, halfway between both is the best start there
 RATINGS = 100, 3500 # what it takes
+SURE = 500          # the largest deviation that a site gives
 LOWEST = 200        # few people below it were found
 HIGHEST = 3000      # and hardly any above it
 LOWEST_GAMES = 400  # no games below it were measured, so Maia's number is a guess there
@@ -106,7 +111,7 @@ class Tables(NamedTuple):
     plays: dict    # the Maia that plays like it at each time control of each site
     within: dict   # how far half of the people are from one rating to another
     maias: dict    # how far Maia's number is in the second one's speed
-    more: dict     # what the people at both ends usually have more than the table says
+    more: dict     # what people usually have more than the table says
     heights: dict  # as `within`, where it isn't the same at every rating
     borrowed: set  # the site and time control of what was only measured on the other site
 
@@ -178,21 +183,15 @@ def along(points: list[tuple[int, int]] | None, x: float) -> float | None:
 
 
 def how_far(a: str, b: str, rating: float | None = None) -> int | None:
-    """Half of the people are within this many points: as measured, near this rating if it depends on it, or else by
-    several steps, which add up as independent errors do."""
+    """Half of the people are within this many points: as measured, near this rating if it depends on it, or else
+    through another rating, as the two errors add up if they are independent."""
     within = tables().within
     if rating is not None and (near := along(tables().heights.get((a, b)), rating)):
         return round(near / 5) * 5
     if step := within.get((a, b)):
         return step
-    nearest = {a: 0.0}
-    for _ in range(4):
-        for one, so_far in list(nearest.items()):
-            for other in ALL:
-                step = within.get((one, other))
-                if step and so_far + step ** 2 < nearest.get(other, math.inf):
-                    nearest[other] = so_far + step ** 2
-    return round(math.sqrt(nearest[b]) / 5) * 5 if b in nearest else None
+    through = [within[a, m] ** 2 + within[m, b] ** 2 for m in ALL if (a, m) in within and (m, b) in within]
+    return round(math.sqrt(min(through)) / 5) * 5 if through else None
 
 
 def seconds(clock: str) -> int:
@@ -263,11 +262,11 @@ def way_back(start: str, clock: str | None = None) -> list[tuple[int, int]]:
     """Each rating and its level. Some have another column to start from: METHOD.md says why. Not for the Maia that
     plays like them at that same speed, which was measured by that rating."""
     columns = tables().columns
-    same = clock and start == DAILY and speed_at(clock, "chesscom") == "daily"
+    same = start == DAILY and clock == "daily"
     return [(there, level) for level, there in (None if same else columns.get(f"from-{start}")) or columns[start]]
 
 
-def guess(rating: int, start: str, name: str, clock: str | None = None) -> dict:
+def guess(rating: float, start: str, name: str, clock: str | None = None) -> dict:
     """One answer from one rating. `number` has no limits yet, and `added` is the part of it that comes from
     corrections.csv."""
     columns, plays, _, _, _, _, borrowed = tables()
@@ -275,13 +274,16 @@ def guess(rating: int, start: str, name: str, clock: str | None = None) -> dict:
     clocks = alike(clock, plays[site]) if clock and MAIA in (start, name) else []
     line = [(maia, level) for level, maia in playing(clocks, plays[site])] if start == MAIA else way_back(start, clock if name == MAIA else None)
     level, measured = between(line, rating), line[0][0] <= rating <= line[-1][0] and not any((site, c) in borrowed for c, _ in clocks)
+    if start == MAIA:
+        there = played_at(clock, site)
+        if name == there or (name == "lichess-blitz" and in_bullet(clock)):  # as good as the one that it plays, as in maia_within
+            return {"number": between(columns[name], level), "within": None, "measured": measured, "added": 0.0}
+        got = guess(between(columns[there], level), there, name)  # from the rating that it plays like
+        return got | {"within": round(math.hypot(got["within"], AVERAGE) / 5) * 5, "measured": got["measured"] and measured}
     if name != MAIA:
         added = correction(start, name, rating)
-        within = how_far(start, name, rating)
-        if start == MAIA:
-            there = played_at(clock, site)
-            within = None if there == name else round(math.hypot(how_far(there, name), AVERAGE) / 5) * 5
-        return {"number": between(columns[name], level) + added, "within": within, "measured": measured, "added": added}
+        few = start == PUZZLE and name.startswith("chesscom")  # few people with both were found
+        return {"number": between(columns[name], level) + added, "within": how_far(start, name, rating), "measured": measured and not few, "added": added}
     number = added = 0.0
     for c, share in clocks:
         rows, there, moved = plays[site][c], played_at(c, site), level
@@ -312,9 +314,17 @@ def finished(name: str, got: dict) -> dict:
     return {"rating": None if outside else number} | got | ({"outside": outside} if outside else {})
 
 
+def few(name: str, r: Rating) -> bool:
+    return r.games is not None and r.games < (ENOUGH_PUZZLES if name == PUZZLE else ENOUGH)
+
+
 def settled(name: str, r: Rating) -> bool:
     """What isn't known counts as settled."""
-    return (r.deviation or 0) < UNSETTLED and (r.games is None or r.games >= (ENOUGH_PUZZLES if name == PUZZLE else ENOUGH))
+    return (r.deviation or 0) < UNSETTLED and not few(name, r)
+
+
+def played(name: str, games: int) -> str:
+    return f"{games} {'puzzle' if name == PUZZLE else 'game'}{'s' * (games != 1)}"
 
 
 def unsure(name: str, r: Rating) -> float:
@@ -365,7 +375,8 @@ def for_maia(have: dict[str, Rating], clock: str, found: dict[str, dict]) -> dic
         return None
     # As sure as the surest one: what the average is off by isn't less with two
     surest = max(shares, key=shares.get)
-    direct = found[surest]["within"] is None and settled(surest, have[surest])
+    pair = any(surest in of and len(of) > 1 for of in groups)  # both of Chess.com, where either one is as good
+    direct = (pair or found[surest]["within"] is None) and settled(surest, have[surest])
     off = 1 / math.sqrt(max(w for each in by_site.values() for w in each.values()))
     got = together(found, shares) | {"within": None if direct else round(off / 5) * 5, "used": list(shares)}
     if len(shares) > 1:
@@ -425,16 +436,16 @@ def notes(have: dict[str, Rating], answer: dict) -> list[str]:
     out = []
     for name, r in have.items():
         if not settled(name, r):
-            few = r.games is not None and r.games < (ENOUGH_PUZZLES if name == PUZZLE else ENOUGH)
-            what = "puzzle" if name == PUZZLE else "game"
-            why = f"only {r.games} {what}{'s' * (r.games != 1)}" if few else f"a deviation of {r.deviation:g}"
-            then = "was left out: the others say more" if name not in used else "counts for less" if len(have) > 1 else "the range is wider"
-            out.append(f"{said(name)} {r.rating} hasn't settled ({why}), so it {then}." if then != "the range is wider" else f"{said(name)} {r.rating} hasn't settled ({why}), so {then}.")
-            if name in used and name != PUZZLE and (r.deviation or 0) > 150 and (r.games or 0) < 150:
-                out.append("A rating like that is usually too low: ask again when they have played more.")
+            why = f"only {played(name, r.games)}" if few(name, r) else f"a deviation of {r.deviation:g}"
+            then = ("it was left out: the others say more" if name not in used
+                    else "it counts for less" if any(name in one["used"] and len(one["used"]) > 1 for one in every)
+                    else "the range is wider" if unsure(name, r) else "it may say less about them than usual")
+            out.append(f"{said(name)} {r.rating} hasn't settled ({why}), so {then}.")
+            if name in used and name != PUZZLE and (few(name, r) or (r.deviation > 150 and (r.games or 0) < 1000)):
+                out.append("A rating like that is usually too low, often by about 100: ask again when they have played more.")
         if r.last_played and name in used:
             out.append(f"{said(name)} was last played on {r.last_played}, so it may say little about now.")
-    for site, day in {(n.split("-")[0], r.saved_on) for n, r in have.items() if r.saved_on and n in used}:
+    for site, day in dict.fromkeys((n.split("-")[0], r.saved_on) for n, r in have.items() if r.saved_on and n in used):
         out.append(f"Their {SITES[site]} ratings were saved on {day}: fetch_user.py gets the ones of now.")
     if any(not one["measured"] and not one.get("outside") for one in every):
         out.append("Where it says \"rough guess\", few games or people were found near that rating, or none at that time control.")
@@ -451,6 +462,8 @@ def notes(have: dict[str, Rating], answer: dict) -> list[str]:
                 out.append("For Maia in bullet, such as 1+0 or 2+1, people's moves follow a settled Lichess blitz rating best, or Chess.com's bullet and blitz together: give those if they have them.")
             if any(one["within"] and not in_bullet(c) and not any(n in (f"{s}-{speed_at(c, s)}" for s in SITES) for n in one["used"]) for c, one in maias.items()):
                 out.append("A settled rating in the speed that Maia will play is a surer start: give it if they have one.")
+        if "lichess-bullet" in have and any(in_bullet(c) and "lichess-blitz" in one["used"] for c, one in maias.items()):
+            out.append("It leaves their Lichess bullet rating out of 1+0 and 2+1 on purpose: people's moves follow the blitz one better.")
         if max(one["elo"] for one in maias.values()) >= 2000:
             out.append("From 2000 up, Maia's larger networks (23m and 79m) may need about 50 more.")
         two = [[sum(s for n, s in one["share"].items() if n.startswith(site)) for site in SITES] for one in maias.values() if len({n.split("-")[0] for n in one.get("share", {})}) > 1]
@@ -461,17 +474,19 @@ def notes(have: dict[str, Rating], answer: dict) -> list[str]:
         if any(one["within"] is None and not one.get("outside") for one in ratings.values()):
             out.append("\"Give or take 50 to 100\" is for the average person that it plays like. How far one person can be isn't known, and it may be more.")
         out.append("It plays like them, mistakes included. That doesn't say who would win.")
-    if PUZZLE in used and (maias or set(ratings) - {PUZZLE}):
+    others = [one["used"] for n, one in ratings.items() if one["used"] != [n]]
+    if any(PUZZLE in u for u in [*others, *(one["used"] for one in maias.values())]):
         out.append("A puzzle rating says little about how somebody plays" + (": if they have a bullet, blitz, rapid or classical rating, start from that one." if set(have) <= {PUZZLE, DAILY} else ", but it's surer than their other ratings here."))
-    if PUZZLE in ratings and used != {PUZZLE}:
-        out.append("For puzzles that they'd solve about three times out of four, take 200 less. It's for people who have done 50 puzzles or more: who hardly does any may be further off.")
-    others = {n: one["used"] for n, one in ratings.items() if one["used"] != [n]}
-    if any(DAILY in u for u in others.values()) or any(DAILY in one["used"] for c, one in maias.items() if c != "daily"):
-        out.append("Chess.com's daily says little about the other speeds: who plays a lot of it usually has less than this at them, and who doesn't has more. Ask for another rating.")
-    if DAILY in others:
-        out.append("Chess.com's daily is too uncertain for one person: it's halfway between who plays a lot of it, who usually has more, and who doesn't, who has less.")
-    if set(others) - {PUZZLE} and MAIA not in have:
-        out.append("Some people are simply better at one speed or on one site.")
+    if PUZZLE in ratings:
+        out.append("For puzzles that they'd solve about three times out of four, take 200 less." + ("" if ratings[PUZZLE]["used"] == [PUZZLE] else " The number is for people who have done 50 puzzles or more: the rest may be further off."))
+    from_daily = MAIA in have and clock == "daily"  # that Maia plays like their daily rating
+    if any(DAILY in u for u in others) or any(DAILY in one["used"] for c, one in maias.items() if c != "daily") or (from_daily and set(ratings) != {DAILY}):
+        out.append("Chess.com's daily says little about anything else. People who play a lot of it usually have less than these numbers, and the rest have more. "
+                   + ("" if from_daily else "Ask for another rating. If they have none, start a bit lower if they play a lot of daily, and change it if it doesn't fit."))
+    if DAILY in ratings and ratings[DAILY]["used"] != [DAILY] and not from_daily:
+        out.append("The Chess.com daily number is very unsure for one person: people who play a lot of daily usually have more than it says, and the rest have less.")
+    if any(n != PUZZLE and one["used"] != [n] for n, one in ratings.items()) and MAIA not in have:
+        out.append("Some people are simply better at one speed or on one site, so theirs can be further off.")
     return [*out, "An estimate of our own from January 2027, not an official conversion."]
 
 
@@ -481,7 +496,7 @@ def show(answer: dict) -> None:
 
     def rated(name: str) -> str:
         r = have[name]
-        known = ([f"deviation {r['deviation']:g}"] if r["deviation"] is not None else []) + ([f"{r['games']} {'puzzle' if name == PUZZLE else 'game'}{'s' * (r['games'] != 1)}"] if r["games"] is not None else [])
+        known = ([f"deviation {r['deviation']:g}"] if r["deviation"] is not None else []) + ([played(name, r["games"])] if r["games"] is not None else [])
         return f"{said(name)} {r['rating']}" + (f" ({', '.join(known)})" if known else "")
 
     def half(number: int, got: dict, verb: str, ends: tuple[int, int]) -> str:
@@ -534,7 +549,8 @@ def column(text: str) -> str:
     name = re.sub(r"[\s_-]+", "-", text.lower().replace(".", "").strip())
     name = {"maia3": MAIA, "maia-3": MAIA, "lichess-puzzles": PUZZLE}.get(name, name)
     if name not in ALL:
-        why = ("Chess.com's puzzle ratings can't be converted: start from a game rating. " if name.startswith("chesscom-puzzle")
+        why = (f"Say on which site: {' or '.join(n for n in ALL if n.endswith(f'-{name}'))}. " if any(n.endswith(f"-{name}") for n in ALL)
+               else "Chess.com's puzzle ratings can't be converted: start from a game rating. " if name.startswith("chesscom-puzzle")
                else "FIDE, national and other sites' ratings weren't measured, so don't guess one from this either. " if not name.startswith(tuple(SITES)) else "")
         raise argparse.ArgumentTypeError(f"{text!r} isn't one of {', '.join(ALL)}. {why}".strip())
     return name
@@ -547,6 +563,8 @@ def given(text: str) -> tuple[str, Rating | None]:
         return column(name), None
     if not (m := re.fullmatch(r"(\d+)(?::(\d+(?:\.\d+)?)?(?::(\d+))?)?", number.strip())):
         raise argparse.ArgumentTypeError(f"{text!r} isn't like lichess-blitz=1500, or lichess-blitz=1500:48:2612 with its deviation and its games")
+    if m[2] and float(m[2]) > SURE:
+        raise argparse.ArgumentTypeError(f"{text!r}: a deviation is {SURE} at most. The games go after a second colon, such as lichess-blitz=1500::2612")
     return column(name), Rating(int(m[1]), float(m[2]) if m[2] else None, int(m[3]) if m[3] else None)
 
 
@@ -577,7 +595,7 @@ def saved(accounts: list[tuple[str, str]]) -> dict[str, Rating]:
             if (column := f"{site}-{speed}") in ALL and isinstance(r, dict) and (rating := number(r.get("rating"), *RATINGS)):
                 last = day(r.get("last_played"))
                 old = last and fetched and (fetched - last).days > OLD
-                have[column] = Rating(round(rating), number(r.get("rd"), 0, 1000), number(r.get("games"), 0, math.inf), str(last) if old else None,
+                have[column] = Rating(round(rating), number(r.get("rd"), 0, SURE), number(r.get("games"), 0, math.inf), str(last) if old else None,
                                       str(fetched) if fetched and (dt.date.today() - fetched).days > OLD_PROFILE else None)
     return have
 
@@ -612,12 +630,14 @@ def asked(opts: argparse.Namespace) -> tuple[dict[str, Rating], list[str], str |
         raise ValueError("the rating must be between {} and {}: {}".format(*RATINGS, ", ".join(wrong)))
 
     clock = None
-    if opts.clock is not None:
-        clock = re.sub(r"\s", "", opts.clock.lower())
+    if len(opts.clock) > 1:
+        raise ValueError("one --clock at a time: ask again for the other one, or leave it out to get them all")
+    for text in opts.clock:
+        clock = re.sub(r"\s", "", text.lower())
         if clock != "daily" and not (CLOCK.fullmatch(clock) and seconds(clock)):
-            raise ValueError(f"--clock is minutes+seconds, such as 3+2, or daily, not {opts.clock!r}")
+            raise ValueError(f"--clock is minutes+seconds, such as 3+2, or daily, not {text!r}")
         clock = clock if clock == "daily" else "+".join(str(int(n)) for n in clock.split("+"))
-    to = list(dict.fromkeys(opts.to or [n for n in ALL if (n not in have or not settled(n, have[n])) and (n != MAIA or set(have) != {PUZZLE})]))
+    to = opts.to or [n for n in ALL if (n not in have or not settled(n, have[n])) and (n != MAIA or set(have) != {PUZZLE})]
     if MAIA in have:
         if len(have) > 1 or MAIA in to:
             raise ValueError("maia can't be one of several ratings, nor be converted to itself: from maia, ask for people's ratings")
@@ -637,7 +657,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--me", action="store_true", help="start from all the ratings in the user's saved profiles")
     ap.add_argument("--player", action="append", default=[], metavar="USER", help="the same with somebody's, as in fetch_user.py; once more for their account on the other site")
     ap.add_argument("--to", type=column, action="append", metavar="RATING", help="what to estimate; can be repeated (default: everything, but not maia from puzzles)")
-    ap.add_argument("--clock", help="with maia: the time control, such as 3+2")
+    ap.add_argument("--clock", action="append", default=[], help="with maia: the time control, such as 3+2")
     ap.add_argument("--json", action="store_true", help="print it as data")
     opts = ap.parse_args(argv)
     try:

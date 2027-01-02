@@ -7,7 +7,8 @@ Read first:
 - Each database is sorted into groups (people or engines, ordinary chess or a variant): say which one
   you want in each search.
 - Don't compare Lichess ratings with FIDE's: they are different scales. Nor with Chess.com's: to pick games of
-  somebody's level from `online`, turn their rating into Lichess's with convert_rating.py.
+  somebody's level from `online`, turn their rating into Lichess's with convert_rating.py, --to the speed that you
+  download (lichess-rapid for rapid).
 
 For what the opening explorer can't answer, because it only knows exact positions: model games for a
 pawn structure, a plan or an ending; the same sacrifice where it works and where it doesn't; what
