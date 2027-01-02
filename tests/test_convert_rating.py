@@ -101,7 +101,6 @@ class SeveralRatings(unittest.TestCase):
         self.assertEqual(used("1+0", bullet, "lichess-blitz=1600:200:9"), ["lichess-bullet"], "only if blitz has settled")
         self.assertEqual(used("1+0", bullet, "lichess-rapid=1700:50:900"), ["lichess-bullet"])
         self.assertEqual(used("1+0", bullet, blitz, "chesscom-bullet=900:50:900"), ["lichess-blitz", "chesscom-bullet"])
-        self.assertEqual(used("1+0", "chesscom-bullet=900:50:900", "chesscom-blitz=1000:50:900"), ["chesscom-bullet"], "it was only seen on Lichess")
         got = data("--from", bullet, "--from", blitz)["to"]
         self.assertEqual((got["maia"]["used"]["1+0"], got["maia"]["used"]["3+2"]), (["lichess-blitz"], ["lichess-blitz"]))
         why = "better start than a bullet one"
@@ -109,6 +108,39 @@ class SeveralRatings(unittest.TestCase):
         self.assertIn(why, run("1400", "--from", "lichess-bullet", "--to", "maia", "--clock", "2+1")[1])
         self.assertNotIn(why, run("1400", "--from", "lichess-bullet", "--to", "maia", "--clock", "3+2")[1])
         self.assertNotIn(why, run("900", "--from", "chesscom-bullet", "--to", "maia", "--clock", "1+0")[1])
+
+    def test_in_bullet_maia_goes_halfway_between_bullet_and_blitz_on_chesscom(self):
+        bullet, blitz = "chesscom-bullet=900:50:900", "chesscom-blitz=1300:50:900"
+        def maia(clock, *have):
+            return data(*(x for h in have for x in ("--from", h)), "--to", "maia", "--clock", clock)["to"]["maia"]
+        for clock in "1+0", "2+1", "1+1":
+            each = {n: data(r, "--from", n, "--to", "maia", "--clock", clock)["to"]["maia"]["elo"] for n, r in (("chesscom-bullet", "900"), ("chesscom-blitz", "1300"))}
+            got = maia(clock, bullet, blitz)
+            self.assertEqual((got["used"], got["each"], got["within"]), (list(each), each, None), clock)
+            self.assertAlmostEqual(got["elo"], sum(each.values()) / 2, delta=5)
+            self.assertNotIn("usually", got)
+        # Only if both have settled, and only in bullet
+        self.assertEqual(maia("1+0", bullet, "chesscom-blitz=1300:200:9")["used"], ["chesscom-bullet"])
+        self.assertEqual(maia("1+0", "chesscom-bullet=900:300:3", blitz)["used"], ["chesscom-blitz"])
+        self.assertEqual(maia("3+2", bullet, blitz)["used"], ["chesscom-blitz"])
+        # Each site counts the same, however many ratings of it there are
+        three = maia("1+0", bullet, blitz, "lichess-blitz=1900:50:900")
+        self.assertEqual(three["used"], ["chesscom-bullet", "chesscom-blitz", "lichess-blitz"])
+        self.assertAlmostEqual(three["elo"], (maia("1+0", bullet, blitz)["elo"] + three["each"]["lichess-blitz"]) / 2, delta=10)
+        out = run("--from", bullet, "--from", blitz, "--to", "maia", "--clock", "1+0")[1]
+        each = maia("1+0", bullet, blitz)["each"]
+        self.assertIn(f"from Chess.com bullet ({each['chesscom-bullet']}) and Chess.com blitz ({each['chesscom-blitz']})", out)
+        self.assertIn("halfway between what their bullet and their blitz give", out)
+        self.assertNotIn("plays more seriously", out)
+        everything = run("--from", bullet, "--from", blitz, "--from", "lichess-blitz=1900:50:900", "--to", "maia")[1]
+        self.assertRegex(everything, r"1\+0, give or take 50 to 100, from Chess.com bullet \(\d+\), Chess.com blitz \(\d+\) and Lichess blitz \(\d+\)")
+        self.assertIn("plays more seriously", everything)
+        # With only one of them, it asks for the other
+        for ask in (("900", "--from", "chesscom-bullet"), ("1300", "--from", "chesscom-blitz"), ("--from", bullet)):
+            self.assertIn("give both", run(*ask, "--to", "maia", "--clock", "1+0")[1])
+            self.assertNotIn("give both", run(*ask, "--to", "maia", "--clock", "3+2")[1])
+        self.assertNotIn("give both", out)
+        self.assertNotIn("start from that one", run("1300", "--from", "chesscom-blitz", "--to", "maia", "--clock", "1+0")[1], "it asks for both")
 
     def test_maia_uses_both_sites_if_both_have_that_speed(self):
         def maia(deviation):
@@ -267,9 +299,13 @@ class ConvertRating(unittest.TestCase):
             return got.get("usually"), got.get("usually_by")
         for rating, start, clock, usual in (("1000", "lichess-rapid", "3+2", ("more", 70)), ("2350", "lichess-rapid", "1+0", ("less", 110)),
                                             ("800", "lichess-bullet", "3+2", ("more", 100)), ("700", "chesscom-bullet", "10+0", ("less", 135)),
-                                            ("700", "chesscom-rapid", "2+1", ("more", 80)), ("600", "chesscom-blitz", "15+10", ("less", 50))):
+                                            ("600", "chesscom-blitz", "15+10", ("less", 50)),
+                                            # In bullet on Chess.com, by the moves, and further up than in the rest
+                                            ("700", "chesscom-blitz", "1+0", ("more", 140)), ("1350", "chesscom-blitz", "1+0", ("more", 140)),
+                                            ("500", "chesscom-rapid", "1+0", ("more", 180)), ("1350", "chesscom-rapid", "1+0", ("more", 180)), ("700", "chesscom-rapid", "2+1", ("more", 60)), ("1350", "chesscom-rapid", "2+1", ("more", 60))):
             self.assertEqual(maia(rating, start, clock), usual, (rating, start, clock))
         for rating, start, clock in (("1000", "lichess-rapid", "10+0"), ("1600", "lichess-rapid", "1+0"), ("1000", "lichess-rapid", "1+0"), ("800", "lichess-blitz", "2+1"), ("1000", "lichess-rapid", "30+0"), ("1000", "lichess-rapid", "daily"),
+                                     ("1450", "chesscom-rapid", "2+1"), ("900", "chesscom-blitz", "2+1"), ("1450", "chesscom-blitz", "1+0"), ("1450", "chesscom-rapid", "1+0"), ("900", "chesscom-bullet", "1+0"),
                                      ("700", "lichess-classical", "10+0"), ("500", "chesscom-daily", "10+0"), ("900", "lichess-puzzle", "3+2")):
             self.assertEqual(maia(rating, start, clock), (None, None), (rating, start, clock))
         out = run("1000", "--from", "lichess-rapid", "--to", "maia", "--clock", "3+0")[1]
@@ -285,8 +321,8 @@ class ConvertRating(unittest.TestCase):
         found = {(a, b.split("-")[1], side) for a, b in itertools.permutations(convert_rating.ALL, 2) if a.split("-")[0] == b.split("-")[0]
                  and {a.split("-")[-1], b.split("-")[-1]} <= {"bullet", "blitz", "rapid"}
                  for level in range(600, 2401, 50) if (side := convert_rating.usually(a, b, level))}
-        # Only for who has under 400 in blitz there, where there are no games and the number is a rough guess anyway
-        found.remove(("chesscom-blitz", "bullet", "more"))
+        # On Chess.com the moves say it, by time control (MISSES_IN_BULLET)
+        found -= {("chesscom-blitz", "bullet", "more"), ("chesscom-rapid", "bullet", "more")}
         # The moves of low-rated people don't say which way it misses there, whatever their ratings say
         found -= {("lichess-blitz", "bullet", "more"), ("lichess-blitz", "bullet", "less"), ("lichess-rapid", "bullet", "more")}
         self.assertEqual(found, set(convert_rating.MAIA_MISSES))

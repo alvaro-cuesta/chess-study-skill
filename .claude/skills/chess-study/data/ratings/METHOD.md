@@ -104,6 +104,19 @@ The Maia of each time control, less the level of the row, on each site:
 | blitz | 28 | 33 |
 | rapid | 35 | 48 | Part of what separates the sites at the same clock is chance, above all at the bottom.
 
+**Is a number for each time control needed?** (2 January 2027.) Half of the games made Maia's numbers and the other half judged them, 12 times. They were this many points off on average, starting from a rating in the same speed:
+
+| | One for each time control | One with increment and one without | One for the whole speed |
+|---|---|---|---|
+| Lichess bullet | 43 | 43 | 203 |
+| Chess.com bullet | 35 | 35 | 179 |
+| Lichess blitz | 34 | 50 | 68 |
+| Chess.com blitz | 29 | 36 | 56 |
+| Lichess rapid | 33 | 34 | 48 |
+| Chess.com rapid | 38 | 42 | 66 |
+
+In bullet it is, because 1+0 and 2+1 are 330 to 490 apart. In blitz and rapid, the increment is what matters most. They stay as they are because the games are there already, the tool chooses the column, and merging them would only make it a bit less exact.
+
 ### Classical and daily
 
 Measured the same evening, after the rest. Each belongs to a rating that only one of the sites has: Chess.com counts long games as rapid, and Lichess's correspondence is another crowd (see below).
@@ -290,7 +303,7 @@ So we asked Lichess for the other ratings of who played our games, and judged Ma
 - **The 2+1 column on Lichess is 80 points lower than its games say** up to level 1600, and less and less until 2000. From a bullet rating the games ask for about 40 less, and from blitz for 120, so one column has to go in between. `measure.py table` does it.
 - **It helps on other games too:** the first 2+1 games, from before, which hadn't been used for this. With 80 less, Maia predicts the moves better from a blitz rating (344 games) and from a rapid one (90), beyond chance, and probably from a bullet one (546).
 - **In the lowest rows 2+1 is still above 3+2,** by 80 at level 1100 and 160 at 900. Few games were found there.
-- **Chess.com's wasn't checked:** we don't know who played those games. Its 2+1 is below its 3+2 in every row.
+- **Chess.com's 2+1 isn't too high:** see below.
 
 **In bullet, the moves follow a player's blitz more than their bullet rating.** Of two people with the same average of both, the one with 200 more bullet than blitz plays like a Maia 100 points lower in 1+0 (give or take 50), and 115 in 2+1 (70). So we took the table's number from each of their two ratings, and from every mix of both, and looked at which one predicts their moves best (2 January 2027):
 
@@ -304,8 +317,29 @@ So we asked Lichess for the other ratings of who played our games, and judged Ma
 
 - **On Lichess, the tool starts from blitz for 1+0 and 2+1** if that rating has settled, also when there is a bullet one. Only blitz alone is better than bullet alone by more than chance in the first three rows; in the fourth it's likely. The result is the same if each column may be a bit too high or low.
 - **We think that** a bullet rating depends more on how fast somebody is, which Maia doesn't imitate. We haven't checked it.
-- **On Chess.com it still starts from bullet,** because we don't know who played those games.
+- **On Chess.com it's different:** see below.
 - **Without blitz, rapid would help too** in 1+0 and 2+1, with a share of half or more, but only some 300 games say so. The tool doesn't use it.
+
+**On Chess.com, it's best halfway between bullet and blitz** (2 January 2027). Our games there didn't say who played them, and its API can't look up one game. So we asked again for the lists of games where we had found them, and for the ratings of who played: 1,562 games of 1+0 and 1,404 of 2+1 are from people with settled bullet and blitz ratings. Each mix of the two numbers was judged as above:
+
+| Maia will play | Games | Best share of blitz | Between |
+|---|---|---|---|
+| 1+0, from bullet or blitz | 1,562 | 50% | 40% and 70% |
+| 2+1, from bullet or blitz | 1,404 | 60% | 20% and 100% |
+
+- **If both have settled, the tool uses the average** in 1+0 and 2+1. It beats bullet alone beyond chance in 1+0, where most of the gain is under a Maia of 1100. In 2+1 it's only just beyond chance if every game counts the same, and not if the commonest ratings count more. Blitz alone is no better than bullet alone in either.
+- **It's less sure than on Lichess.** With the people split in two halves, the average was clearly better in one, and in the other it could be chance. The first games couldn't be used, because we didn't save who played them.
+- **Rapid doesn't help:** the best share of it is 0 to 30%, and the gain could be chance.
+
+This is how far the right number was from the table's, starting from each rating alone:
+
+| From Chess.com | 1+0 | 2+1 |
+|---|---|---|
+| Bullet, at every rating | -20 (-60 to 0) | +20 (-20 to +40) |
+| Blitz from 600 to 1400 | +140 (+100 to +180) | +20 (-60 to +80) |
+| Rapid under 1400 | +180 (+120 to +240) | +60 (0 to +120) |
+
+So the columns stay, because from bullet they're right, and the tool says "usually about 140 more" and "180 more" for 1+0, and "60 more" from rapid to 2+1, where people's ratings say the same. From 1400 up there is no clear miss, and under 600 in blitz it isn't clear either (-141 to +120, 154 games).
 
 ### How far off it can be
 
@@ -358,12 +392,12 @@ The tool says which way, and by how much, where this shows. **Maia's number goes
 | Lichess rapid | 1+0, 2+1 | from 2190 | 136 | -143, -77 |
 | Lichess rapid | 3+0 to 5+3 | from 2190 | 171 | -43 to -60 |
 | Lichess blitz | 1+0, 2+1 | from 2130 | 446 | -40, -26 (no warning) |
-| Chess.com rapid | 1+0, 2+1 | under 1000 | 209 | +78, +83 |
+| Chess.com rapid | 1+0, 2+1 | under 1000 | 209 | +78, +83 (by the moves instead) |
 | Chess.com rapid | 3+0 to 5+0 | under 580 | 120 | +33 to +60 |
 | Chess.com bullet | 10+0 to 15+10 | under 1000 | 213 | -127 to -148 |
 | Chess.com blitz | 10+0 to 15+10 | under 800 | 268 | -46 to -56 |
 
-Three of them have no warning, since 2 January 2027, because the moves of those players don't say the same ("Who plays 2+1"). From Lichess blitz, their bullet rating isn't a better guide than the blitz one that we started from. At the bottom, in 1+0, the right number was 70 lower from blitz (-400 to +90, 67 games) and 140 lower from rapid (-400 to +95, 33 games), so we can't say which way it misses. The moves do agree from bullet to the blitz clocks (+60 to +400), and from rapid to them they don't contradict it (0 to +250). The others weren't checked that way.
+Three of them have no warning, since 2 January 2027, because the moves of those players don't say the same ("Who plays 2+1"). From Lichess blitz, their bullet rating isn't a better guide than the blitz one that we started from. At the bottom, in 1+0, the right number was 70 lower from blitz (-400 to +90, 67 games) and 140 lower from rapid (-400 to +95, 33 games), so we can't say which way it misses. The moves do agree from bullet to the blitz clocks (+60 to +400), and from rapid to them they don't contradict it (0 to +250). From Chess.com's blitz and rapid to 1+0 and 2+1, the warnings come from the moves ("Who plays 2+1"): up to 1400, more than the ratings said in 1+0 and a bit less in 2+1. The others weren't checked that way.
 
 Everywhere else the usual miss is under 30 points. The tool says which way and about how much, and doesn't correct the number: moving it to what the people with that rating usually have only helped clearly at a few ends (from Lichess rapid of 900 to 1100 to 1+0, half were within 116 points instead of 173), and over everybody by 0 to 6 points on Lichess and up to 18 on Chess.com.
 
@@ -396,7 +430,7 @@ So somebody who played a lot long ago is worth more than the deviation says, and
 
 If the games aren't known, it only adds the deviation, whole. What isn't corrected is that an unsettled rating is usually low for that person, often by 50 to 100 points and by more with very few games.
 
-**Each answer starts from the rating with the smallest margin,** not from an average of all. The exception is Maia's number for 1+0 and 2+1, which starts from Lichess blitz and not from its bullet ("Who plays 2+1"). Averaging the two others only helped for blitz, which is between them. Half of the people were within:
+**Each answer starts from the rating with the smallest margin,** not from an average of all. The exception is Maia's number for 1+0 and 2+1, which starts from Lichess blitz and not from its bullet, and on Chess.com from the average of both ("Who plays 2+1"). Averaging the two others only helped for blitz, which is between them. Half of the people were within:
 
 | | People | From the nearest one | From both |
 |---|---|---|---|

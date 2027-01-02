@@ -32,8 +32,8 @@ the most similar, and the output says which.
 
 How far to trust it:
 - Half of the people are within the margin that it prints. The rest are further off, a few by 300 or more.
-- A rating from the same speed is surer than one from another, also for Maia's number, except on Lichess in 1+0 and 2+1,
-  where blitz is a better start than bullet.
+- A rating from the same speed is surer than one from another, also for Maia's number, except in 1+0 and 2+1: on Lichess
+  blitz is a better start than bullet, and on Chess.com halfway between both is the best. Give both if they have them.
 - It's weakest at both ends, above all under 700 on Chess.com and in bullet. Daily varies the most from
   person to person.
 - A puzzle rating says less about how somebody plays than any game rating: start from a game rating if they have one.
@@ -75,11 +75,14 @@ LOW_RAPID = 1350   # the row of 800 in Chess.com blitz: below it, the rapid ther
 LOW_PUZZLE = 1400  # the row of 1500 in Lichess puzzles: below it, the rapid and classical there come out too high
 LOW_THERE = {"chesscom-bullet": 1600, "chesscom-rapid": 1300}  # the rows of 1000: below them, each one misses the other
 # How much Maia's number usually misses where usually() says so, from a rating in another speed. METHOD.md has where
-# it's from, and why Lichess blitz and low rapid have none to bullet
+# it's from, and why Lichess blitz and low rapid have none to bullet, nor Chess.com's rapid
 MAIA_MISSES = {("lichess-bullet", "blitz", "more"): 100, ("lichess-bullet", "rapid", "more"): 150,
                ("lichess-rapid", "bullet", "less"): 110,
                ("lichess-rapid", "blitz", "more"): 70, ("lichess-rapid", "blitz", "less"): 50, ("chesscom-bullet", "rapid", "less"): 135,
-               ("chesscom-blitz", "rapid", "less"): 50, ("chesscom-rapid", "bullet", "more"): 80, ("chesscom-rapid", "blitz", "more"): 45}
+               ("chesscom-blitz", "rapid", "less"): 50, ("chesscom-rapid", "blitz", "more"): 45}
+# In bullet on Chess.com the moves say it: from which rating and under which other, and how much more Maia's number should be
+MISSES_IN_BULLET = {("chesscom-blitz", "1+0"): (600, 1400, 140), ("chesscom-rapid", "1+0"): (0, 1400, 180), ("chesscom-rapid", "2+1"): (0, 1400, 60)}
+TOGETHER_THERE = "chesscom-bullet", "chesscom-blitz"  # for Maia in bullet, halfway between both is the best start there
 FASTEST_FIRST = "bullet", "blitz", "rapid", "classical", "daily"
 SAME = ", give or take 50 to 100"  # Maia's number from a rating in the speed that it will play
 TYPICAL = 50      # the deviation of most settled ratings, which the margins already have in them
@@ -140,8 +143,9 @@ def speed_at(clock: str, site: str) -> str:
     return next((speed for speed, under in limits if seconds < under), "classical" if site == "lichess" else "rapid")
 
 
-def blitz_first(clock: str | None) -> bool:
-    """Whether Lichess's blitz rating is a better start than its bullet one for Maia's number. METHOD.md, "Who plays 2+1"."""
+def in_bullet(clock: str | None) -> bool:
+    """Whether Maia will play bullet, or every time control. There, blitz is a better start than bullet on Lichess, and both
+    together are on Chess.com. METHOD.md, "Who plays 2+1"."""
     return clock is None or speed_at(clock, "lichess") == "bullet"
 
 
@@ -149,7 +153,7 @@ def maia_within(start: str, clock: str, within: dict, maias: dict) -> int | None
     """How far Maia's number is for half of the people, if their rating is from another speed than the one it will play.
     Nothing if it's the same, or as good: then only the average of the people with that rating was measured."""
     site, speed = start.split("-")
-    if (played := speed_at(clock, site)) == speed or (start == "lichess-blitz" and blitz_first(clock)):
+    if (played := speed_at(clock, site)) == speed or (start == "lichess-blitz" and in_bullet(clock)):
         return None
     to = f"{site}-{played}" if f"{site}-{played}" in ALL else f"chesscom-{played}"
     return maias.get((start, to)) or how_far(start, to, within)
@@ -176,8 +180,12 @@ def usually(start: str, name: str, level: float) -> str | None:
     return "less" if level >= ENDS[1] and faster and site == "lichess" else None
 
 
-def maia_side(start: str, clock: str, level: float) -> tuple[str, int] | None:
+def maia_side(start: str, clock: str, level: float, rating: int) -> tuple[str, int] | None:
     """Which way Maia's number usually misses, and by how much: where the rating in the speed that it will play does."""
+    nearest = max(alike(clock, tables()[1]["lichess"]), key=lambda c: c[1])[0]
+    low, under, by = MISSES_IN_BULLET.get((start, nearest), (0, 0, 0))
+    if low <= rating < under:
+        return "more", by
     site, speed = start.split("-")[0], speed_at(clock, start.split("-")[0])
     side = usually(start, f"{site}-{speed}", level) if f"{site}-{speed}" in ALL and f"{site}-{speed}" != start else None
     return (side, by) if (by := MAIA_MISSES.get((start, speed, side))) else None
@@ -256,12 +264,12 @@ def convert(rating: int, start: str, to: list[str], clock: str | None) -> dict:
             if clock:
                 answer["measured"] &= near(clocks)
                 answer["to"][MAIA] = {"elo": elo(clocks), "within": maia_within(start, clock, within, maias)}
-                if side := maia_side(start, clock, level):
+                if side := maia_side(start, clock, level, rating):
                     answer["to"][MAIA] |= dict(zip(("usually", "usually_by"), side))
             else:
                 answer["to"][MAIA] = {"by_clock": {c: elo([(c, 1.0)]) for c in plays[site]},
                                       "within": {c: maia_within(start, c, within, maias) for c in plays[site]},
-                                      "usually": {c: side for c in plays[site] if (side := maia_side(start, c, level))},
+                                      "usually": {c: side for c in plays[site] if (side := maia_side(start, c, level, rating))},
                                       "guesses": [c for c in plays[site] if not near([(c, 1.0)])]}
         else:
             there = round(between(ladder[name], level) / 10) * 10
@@ -277,6 +285,13 @@ def unsure(within: int | None, deviation: float | None, games: int | None) -> fl
     if games is None or not within:  # for a rating's own speed there is only what the site says
         return math.hypot(within or 0, over)
     return math.hypot(within, 0.8 * over, 500 / math.sqrt(games + 5))
+
+
+def halfway(parts: list[dict]) -> dict:
+    """Maia's number in the middle of several, each from one rating or already in the middle of some."""
+    return {"elo": round(sum(one["elo"] for one in parts) / len(parts) / 10) * 10, "within": None, "measured": all(one["measured"] for one in parts),
+            "used": [u for one in parts for u in one["used"]],
+            "each": {k: elo for one in parts for k, elo in one.get("each", {one["used"][0]: one["elo"]}).items()}}
 
 
 def from_several(have: dict[str, tuple[int, float | None, int | None]], to: list[str], clock: str | None) -> dict:
@@ -301,13 +316,17 @@ def from_several(have: dict[str, tuple[int, float | None, int | None]], to: list
                 share = [off ** -2 for off, _ in parts]
                 there = round(sum(one[key] * s for (_, one), s in zip(parts, share)) / sum(share) / 10) * 10
                 found.append((TOGETHER / math.sqrt(sum(share)), TYPICAL, len(found), {key: there, "measured": all(one["measured"] for _, one in parts), "used": pair}))
-        if name == MAIA and blitz_first(clock) and "lichess-blitz" in by_start and by_start["lichess-blitz"][0] < 50:
-            found = [f for f in found if f[3]["used"] != ["lichess-bullet"]]
+        if name == MAIA and in_bullet(clock):
+            if "lichess-blitz" in by_start and by_start["lichess-blitz"][0] < 50:
+                found = [f for f in found if f[3]["used"] != ["lichess-bullet"]]
+            if all(p in have and unsure(None, *have[p][1:]) < 50 for p in TOGETHER_THERE):
+                parts = [by_start[p][1] for p in TOGETHER_THERE]
+                found = [f for f in found if f[3]["used"][0] not in TOGETHER_THERE]
+                found.insert(0, (0, TYPICAL, -1, halfway(parts)))
         # Nothing says which site to trust if both have a settled rating in the speed that Maia will play
-        same = [one for off, _, _, one in found if name == MAIA and len(one["used"]) == 1 and one["within"] is None and off < 50]
+        same = [one for off, _, _, one in found if name == MAIA and one.get("within", 0) is None and off < 50]
         if len(same) > 1:
-            return {"elo": round(sum(one["elo"] for one in same) / len(same) / 10) * 10, "within": None, "measured": all(one["measured"] for one in same),
-                    "used": [one["used"][0] for one in same], "each": {one["used"][0]: one["elo"] for one in same}}
+            return halfway(same)
         off, _, _, one = min(found, key=lambda f: f[:3])
         # A settled rating in the same speed: for Maia, only the average of the people with it was measured
         return one | {"within": None if off < 50 and one["used"] != [name] else round(off / 5) * 5}
@@ -381,10 +400,15 @@ def about_maia(answer: dict) -> None:
     margins = list(got["within"].values()) if isinstance(got["within"], dict) else [got["within"]]
     if None in margins:
         print("\"Give or take\" is for the average person with that rating. Each one may be further off.")
-    if any(margins) and answer.get("from") != PUZZLE:
+    starts = answer.get("have", [answer.get("from")])
+    there = [s for s in starts if s in TOGETHER_THERE] if in_bullet(answer.get("clock")) else []
+    if any(margins) and answer.get("from") != PUZZLE and not (answer.get("clock") and len(there) == 1):
         print("If they have a settled rating in the speed that Maia will play, start from that one: it's surer.")
-    if "lichess-bullet" in answer.get("have", [answer.get("from")]) and blitz_first(answer.get("clock")):
+    if "lichess-bullet" in starts and in_bullet(answer.get("clock")):
         print("In 1+0 and 2+1, a settled Lichess blitz rating is a better start than a bullet one: people's moves follow it more closely, also in bullet.")
+    if there:
+        print("In 1+0 and 2+1 on Chess.com, people's moves are closest to halfway between what their bullet and their blitz give"
+              + (", if both have settled." if len(there) > 1 else ": give both if they have settled."))
     if got.get("usually"):
         print("Where Maia's number says \"usually\", guesses from another speed go too far for people this low or high, so lean that way.")
     if max(got.get("by_clock", {}).values() or [got["elo"]]) >= 2000:
@@ -406,7 +430,10 @@ def show_several(answer: dict, notes: list[str]) -> None:
         return f", half of the people within {got_within}" if got_within else SAME
 
     def source(used: list[str], name: str = "", each: dict | None = None) -> str:
-        return ", from that rating itself" if used == [name] else f", from {' and '.join(said(u) + (f' ({each[u]})' if each else '') for u in used)}"
+        if used == [name]:
+            return ", from that rating itself"
+        *first, last = (said(u) + (f" ({each[u]})" if each else "") for u in used)
+        return f", from {', '.join(first)}{' and ' if first else ''}{last}"
     print(f"With {', '.join(rated(n) for n in answer['have'])}:")
     rough = False
     for name, got in answer["to"].items():
@@ -437,8 +464,9 @@ def show_several(answer: dict, notes: list[str]) -> None:
         print(ROUGH)
     if MAIA in answer["to"]:
         about_maia(answer)
-        if answer["to"][MAIA].get("each"):
-            print("With two numbers in brackets, it's halfway between them: both sites' ratings are as sure. The one from the site where the person plays more seriously may be closer.")
+        each = answer["to"][MAIA].get("each") or {}
+        if any(len({start.split("-")[0] for start in one}) > 1 for one in ([each] if answer.get("clock") else each.values())):
+            print("With numbers from both sites in brackets, it's halfway between the sites: their ratings are as sure. The site where the person plays more seriously may be closer.")
     if PUZZLE in answer["to"]:
         print(PUZZLES_DONE)
     said_already = []
