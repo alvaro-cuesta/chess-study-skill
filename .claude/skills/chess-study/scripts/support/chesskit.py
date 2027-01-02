@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import codecs
 import io
 import json
 import math
@@ -43,12 +44,28 @@ PIECE_NAMES = {chess.PAWN: "pawn", chess.KNIGHT: "knight", chess.BISHOP: "bishop
 
 # --------------------------------------------------------------------------- PGN and selectors
 
+def _as_windows_1252(e: UnicodeError) -> tuple[str, int]:
+    if not isinstance(e, UnicodeDecodeError):
+        raise e
+    return e.object[e.start:e.end].decode("cp1252", "replace"), e.end
+
+
+# For open(errors=...): PGNs from before UTF-8 are in Latin-1, which Windows-1252 includes.
+OLD_PGN = "old-pgn"
+codecs.register_error(OLD_PGN, _as_windows_1252)
+
+
 def load_game(pgn_path: str, index: int = 1) -> chess.pgn.Game:
     if pgn_path == "-":
         text = sys.stdin.read()
     else:
         try:
-            text = Path(pgn_path).read_text(encoding="utf-8-sig")
+            try:
+                text = Path(pgn_path).read_text(encoding="utf-8-sig")
+            except UnicodeDecodeError:
+                text = Path(pgn_path).read_text(encoding="utf-8-sig", errors=OLD_PGN)
+                print(f"note: {pgn_path} isn't in UTF-8. It was read as Windows-1252: if the names or comments "
+                      "look wrong, it's in another encoding", file=sys.stderr)
         except OSError as e:
             raise ChessError(f"cannot read {pgn_path}: {e.strerror}") from None
     stream = io.StringIO(text)

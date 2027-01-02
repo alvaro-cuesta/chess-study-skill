@@ -353,6 +353,36 @@ class State(BoardTest):
         self.user("draw", at="n1", shapes=["a2a4:red"])  # it was on its way when the board moved
         self.assertEqual(self.live.drawn, [])
 
+    def test_each_thing_opened_is_another_board_for_the_page(self):
+        # The names start again in each one, so the page can't tell them apart by name and position.
+        self.open()
+        boards = [self.live.page()["board"]]
+        self.live.go({"at": "n1"})
+        self.assertEqual(self.live.page()["board"], boards[0])
+        self.live.go({"at": "start"})
+        for change in (self.open, lambda: self.live.setup({"turn": "black"}), lambda: self.live.back({})):
+            change()
+            boards.append(self.live.page()["board"])
+        self.live = live_board.Live()  # the page stays open when the server starts again
+        self.open()
+        boards.append(self.live.page()["board"])
+        self.assertEqual(len(set(boards)), 5)
+
+    def test_arrows_on_their_way_do_not_land_on_another_game(self):
+        self.open()
+        before = self.live.page()["board"]
+        self.open()
+        self.user("draw", at="n0", board=before, shapes=["e2e4:green"])
+        self.assertEqual(self.live.drawn, [])
+        self.user("draw", at="n0", board=self.live.page()["board"], shapes=["e2e4:green"])
+        self.assertEqual(len(self.live.drawn), 1)
+
+    def test_an_old_file_that_is_not_utf_8_can_be_opened(self):
+        path = self.game.with_name("board.pgn")
+        path.write_bytes('[White "Müller"]\n\n1. e4 *\n'.encode("cp1252"))
+        self.live.load({"path": str(path)})
+        self.assertIn("Müller", self.live.title())
+
     def test_steps_in_a_row_are_one_event_and_the_last_arrows_too(self):
         self.open()
         for at in ("n1", "n2", "n3"):

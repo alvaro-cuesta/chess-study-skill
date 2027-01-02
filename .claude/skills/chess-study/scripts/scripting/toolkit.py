@@ -127,7 +127,7 @@ from pathlib import Path
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from helptext import from_docstring  # noqa: E402
-from chesskit import (PIECE_VALUES, ChessError, comments_of, find_node, line_san, line_tokens,  # noqa: E402
+from chesskit import (OLD_PGN, PIECE_VALUES, ChessError, comments_of, find_node, line_san, line_tokens,  # noqa: E402
                       load_game, move_label, opening_name, parse_move, play_line, set_comment, user_color, win_percent)
 import game_databases  # noqa: E402
 from fetch_user import PLAYERS_DIR, my_accounts, parse_user, player_dir  # noqa: E402
@@ -386,16 +386,19 @@ def _read(histories: list[History], files: list[Path], options: argparse.Namespa
         if h.missing():
             notes.append(f"the history isn't complete: {h.missing()}")
         _say(f"{h.site}:{h.username}: {count - before} games" + "".join(f"; {n}" for n in notes))
-    before = count
+    before, read, ids = count, set(), set()
     for path in files:
         name = path.parent.name if path.name == "source.pgn" else path.name
-        if DATABASES in path.parents:  # two of them can have files with the same name
-            name = path.relative_to(DATABASES).as_posix()
-        if name in seen:
+        if name in seen or path.resolve() in read:  # in a history, or the same file twice
             continue
-        seen.add(name)
+        read.add(path.resolve())
+        if DATABASES in path.parents:
+            name = path.relative_to(DATABASES).as_posix()
+        if name in ids:  # of another file, in another folder
+            name = path.as_posix()
+        ids.add(name)
         url = game_meta(str(path)).get("url")
-        with open(path, encoding="utf-8-sig", errors="replace") as f:
+        with open(path, encoding="utf-8-sig", errors=OLD_PGN) as f:
             for n in itertools.count(1):
                 pgn = chess.pgn.read_game(f, Visitor=reader)
                 if pgn is None:

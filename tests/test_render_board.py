@@ -215,6 +215,14 @@ class Render(TempDirTest):
         self.assertTrue(d.board.turn)
         self.assertIsNone(d.lastmove)
 
+    def test_line_goes_on_after_a_pass(self):
+        d = render_board.build_diagram({"fen": chess.STARTING_FEN, "line": "e4 pass e5, pass"}, None)
+        self.assertEqual([m[:3] for m in d.moves], [(1, True, "e4"), (1, False, "pass"), (2, True, "e5"), (2, False, "pass")])
+        game = render_board.load_game("game.pgn", 1)
+        d = render_board.build_diagram({"at": "1w", "line": "pass d4"}, game)
+        self.assertEqual([m[2] for m in d.moves], ["e4", "pass", "d4"])
+        self.assertEqual(d.lastmove, chess.Move.from_uci("d2d4"))
+
     def test_line_from_the_command_line_and_from_a_spec(self):
         self.ok("game.pgn", "--at", "1w", "--line", "c5", "-o", "a.html")
         Path("spec.json").write_text(json.dumps(

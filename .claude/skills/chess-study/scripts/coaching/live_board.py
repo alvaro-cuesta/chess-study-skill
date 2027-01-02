@@ -124,7 +124,7 @@ from pathlib import Path
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from helptext import from_docstring  # noqa: E402
-from chesskit import (ChessError, comments_of, find_node, load_game, move_label, opening_name,  # noqa: E402
+from chesskit import (OLD_PGN, ChessError, comments_of, find_node, load_game, move_label, opening_name,  # noqa: E402
                       parse_move, set_comment, user_color)
 from links import analysis_link, game_meta  # noqa: E402
 from paths import BOARD, GAMES, need  # noqa: E402
@@ -337,7 +337,7 @@ def free_file(folder: Path, name: str = "board") -> Path:
 
 def games_in(path: Path) -> int:
     n = 0
-    with open(path, encoding="utf-8-sig") as f:
+    with open(path, encoding="utf-8-sig", errors=OLD_PGN) as f:
         while chess.pgn.read_headers(f) is not None:
             n += 1
     return n
@@ -450,6 +450,7 @@ class Live:
         folder = file.parent if file else save_folder(path, text, game.board().fen())
         with self.changed:
             self.tree, self.current, self.hidden = tree, current, set()
+            self.new_board()
             self.behind: tuple | None = None  # the game, while a what-if is on the board
             self.file = file or free_file(folder)
             self.earlier = sorted(p.as_posix() for p in folder.glob("board*.pgn") if p != self.file)
@@ -504,7 +505,13 @@ class Live:
                 self.changed.notify_all()
         return {}
 
+    def new_board(self) -> None:
+        """Names start again in each game, so the page needs this to know that it's another one. Not a
+        count, because the page stays open when the server starts again."""
+        self.board_id = secrets.token_hex(8)
+
     def show_other(self, name: str) -> None:
+        self.new_board()
         self.current, self.drawn, self.pointed = name, [], ([], [])
         self.ask, self.button = None, ""
         self.bump()
@@ -661,7 +668,7 @@ class Live:
         """The user's arrows. They come with the position they were drawn on, because the board
         may have moved on before they arrived."""
         with self.changed:
-            if req.get("at") == self.current:
+            if req.get("at") == self.current and req.get("board", self.board_id) == self.board_id:
                 drawn = [parse_annotation(s, "green") for s in split_list(req.get("shapes"))]
                 if drawn != self.drawn:
                     self.drawn = drawn
@@ -802,7 +809,7 @@ class Live:
         arrows, icons = self.pointed
         return {
             "rev": self.rev, "theme": theme.version(), "title": self.title(), "behind": bool(self.behind),
-            "current": name, "moves": moves, "orientation": self.orientation,
+            "board": self.board_id, "current": name, "moves": moves, "orientation": self.orientation,
             "fen": board.fen(), "turn": "white" if board.turn else "black", "check": board.is_check(),
             "last": [chess.square_name(s) for s in (node.move.from_square, node.move.to_square)] if node.move else [],
             "dests": dests, "note": clean_comment(node), "heading": node_title(node),

@@ -153,6 +153,22 @@ class Search(TempDirTest):
                          [("lichess-game-first001", True), ("lichess-game-second02", False),
                           ("lichess-game-third003", True), ("pgn-x", None), ("pgn-x#2", None)])
 
+    def test_files_with_the_same_name_are_all_read_and_each_one_once(self):
+        for folder, move in (("p1/games", "e4"), ("p2/games", "d4")):
+            Path(folder).mkdir(parents=True)
+            Path(folder, "2026-01.pgn").write_text(f"1. {move} *\n")
+            Path(folder, "source.pgn").write_text(f"1. {move} *\n")
+        files = ["p1/games/2026-01.pgn", "p2/games/2026-01.pgn"]
+        found = self.quietly(games, *files, "p1/../p1/games/2026-01.pgn", Path(files[1]).resolve())
+        self.assertEqual([(g.id, g.positions()[0].san) for g in found], [("2026-01.pgn", "e4"), (files[1], "d4")])
+        found = self.quietly(games, "p1/games/source.pgn", "p2/games/source.pgn")
+        self.assertEqual([g.positions()[0].san for g in found], ["e4", "d4"])
+
+    def test_a_file_that_is_not_utf_8_keeps_its_names(self):
+        Path("old.pgn").write_bytes('[White "Müller"]\n\n1. e4 *\n'.encode("cp1252"))
+        found = self.quietly(games, "old.pgn", headers=lambda h: h["White"] == "Müller")
+        self.assertEqual([g.white for g in found], ["Müller"])
+
     def test_filters(self):
         self.assertEqual([g.id for g in self.quietly(games, "me", result="loss", color="black")], ["lichess-game-second02"])
         self.assertEqual([g.id for g in self.quietly(games, "me", since="2026-01-15")], ["lichess-game-second02"])

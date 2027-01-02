@@ -79,7 +79,7 @@ const signColor = () => state.sign ? SVGS[state.sign](0).match(/fill="(#\w+)"/)[
 function drew(shapes) {
   const text = shapes.filter(s => ["green", "red", "blue", "yellow"].includes(s.brush))
     .map(s => `${s.orig}${s.dest ?? ""}:${s.brush}`);
-  send("draw", { at: state.current, shapes: text });
+  send("draw", { board: state.board, at: state.current, shapes: text });
 }
 
 function moved(from, to) {
@@ -127,7 +127,8 @@ function draw(old = null) {
   ground.setAutoShapes([...state.arrows.map(parseShape), ...glyphs()]);
   // Chessground forgets the user's arrows each time it's given a position. While it's the same
   // one, keep what is on the screen: the server may not have heard of the last arrow yet.
-  const same = old && old.current === state.current && old.fen === state.fen;
+  // Each game has its own n0, so the board has to be the same too.
+  const same = old && old.board === state.board && old.current === state.current && old.fen === state.fen;
   ground.setShapes(same ? drawn : state.drawn.map(parseShape));
   if (!same) $("promotion").hidden = true;
 }

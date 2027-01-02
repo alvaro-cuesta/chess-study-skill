@@ -117,7 +117,7 @@ from pathlib import Path
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [d.path for d in os.scandir(SCRIPTS)]  # they import each other across folders
 from helptext import from_docstring  # noqa: E402
-from chesskit import ChessError, find_node, load_game, play_line, win_percent  # noqa: E402
+from chesskit import ChessError, find_node, line_tokens, load_game, play_line, win_percent  # noqa: E402
 from links import analysis_link, game_link, game_meta  # noqa: E402
 import theme  # noqa: E402
 
@@ -412,12 +412,11 @@ def diagram_from_fen(fen: str) -> Diagram:
 def play_from(d: Diagram, line: str) -> Diagram:
     """The position after a line played from the diagram's. What belongs to the position it
     starts from (PGN comment, arrows, signs, eval, clock, link to the game) is left out."""
-    board = play_line(d.board, line)
-    moves, before = list(d.moves), d.board.copy(stack=False)
-    for move in board.move_stack[len(d.board.move_stack):]:
-        if move:
-            moves.append((before.fullmove_number, before.turn, before.san(move), "", False))
-        before.push(move)
+    board, moves = d.board, list(d.moves)
+    for tok in line_tokens(line):  # one by one: after a pass, the board forgets the moves before it
+        before, board = board, play_line(board, tok)
+        san = before.san(board.peek()) if board.move_stack else "pass"
+        moves.append((before.fullmove_number, before.turn, san, "", False))
     return Diagram(board=board, lastmove=board.move_stack[-1] if board.move_stack else None,
                    players=d.players, moves=moves, ending=ending(board),
                    title=f"{d.title}, then {' '.join(line.replace(',', ' ').split())}")

@@ -33,11 +33,11 @@ class FakeTables:
 
 
 class Lookup(unittest.TestCase):
-    def look(self, *args, dtz=True, online=None):
+    def look(self, *args, dtz=True, online=None, fen=FEN):
         with mock.patch("engines.find_syzygy", return_value="tables"), \
                 mock.patch("chess.syzygy.open_tablebase", return_value=FakeTables(dtz)), \
                 mock.patch("tablebase.http_get_json", side_effect=online) as asked:
-            code, out, err = run(tablebase.main, "--fen", FEN, *args)
+            code, out, err = run(tablebase.main, "--fen", fen, *args)
         return code, out, err, asked.call_count
 
     ANSWER = {"category": "win", "dtz": 5, "dtm": 9, "moves": [
@@ -66,6 +66,44 @@ class Lookup(unittest.TestCase):
                 _, out, _, _ = self.look("--online", online=[{"category": category, "moves": []}])
                 self.assertIn("50-MOVE RULE", out)
                 self.assertNotIn("DTM", out)
+
+    def test_moves_since_the_last_capture_count_for_the_50_move_rule(self):
+        # The root's DTZ is 9. Rb1 leaves 5, and the other moves of the rook and king 9.
+        # At 91 the root's own 9 would leave it open, but Rb1 settles it.
+        for clock, root, rb1, ra7 in ((90, "WIN (", "win:", "win, unless"), (91, "WIN (", "win:", "win, but drawn"),
+                                      (95, "WIN, BUT DRAWN", "win, but drawn", "win, but drawn")):
+            with self.subTest(clock):
+                code, out, _, asked = self.look(fen=FEN.replace("0 1", f"{clock} 90"))
+                self.assertEqual((code, asked), (0, 0))
+                self.assertIn(f"White to move: {root}", out)
+                for move, result in (("Rb1", rb1), ("Ra7", ra7)):
+                    line = next(x for x in out.splitlines() if f"{move} (" in x)
+                    self.assertTrue(line.startswith(f"  {result}"), line)
+
+    def test_the_rounding_of_the_dtz_only_matters_at_the_limit(self):
+        for clock, win, loss in ((0, "win", "loss"), (83, "win", "loss"), (84, "syzygy-win", "syzygy-loss"),
+                                 (85, "cursed-win", "blessed-loss")):
+            with self.subTest(clock):
+                self.assertEqual(tablebase.with_clock("win", 16, clock), win)
+                self.assertEqual(tablebase.with_clock("loss", -16, clock), loss)
+        self.assertEqual(tablebase.with_clock("win", 100, 0), "win")
+        self.assertEqual(tablebase.with_clock("draw", 0, 99), "draw")
+
+    def test_a_capture_starts_the_count_again(self):
+        fen = "4k3/8/8/8/8/8/1p6/1R2K3 w - - 95 90"
+        _, out, _, _ = self.look(fen=fen)
+        self.assertIn("White to move: WIN (", out)
+        self.assertIn("  win: Rxb2 ", out)
+        self.assertIn("  win, but drawn by the 50-move rule: Kf2 ", out)
+
+    def test_mate_comes_before_the_50_move_rule(self):
+        _, out, _, _ = self.look(fen="7k/5Q2/5K2/8/8/8/8/8 w - - 91 90")
+        self.assertIn("White to move: WIN (", out)
+        self.assertIn("  win: Qg7# (mate)", out)
+
+    def test_without_dtz_or_network_a_count_under_way_leaves_it_open(self):
+        _, out, _, _ = self.look(dtz=False, online=FetchError("no network"), fen=FEN.replace("0 1", "40 90"))
+        self.assertIn("WIN, OR A DRAW BY THE 50-MOVE RULE", out)
 
     def eight(self, answer, fen="8/5k2/7p/r6P/4PP2/8/4K3/1R6 w - - 0 1"):
         with mock.patch("tablebase.http_get_json", return_value=answer):

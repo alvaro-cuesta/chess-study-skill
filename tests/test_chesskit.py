@@ -2,9 +2,10 @@ import contextlib
 import io
 import json
 import unittest
+from pathlib import Path
 from unittest import mock
 
-import helpers  # noqa: F401
+from helpers import TempDirTest
 import chess
 import chess.engine
 import chesskit
@@ -36,6 +37,25 @@ class CloudEval(unittest.TestCase):
 
     def test_a_move_that_does_not_fit_ends_the_line(self):
         self.assertEqual(self.ask(chess.Board(), "e2e4 e2e4"), [chess.Move.from_uci("e2e4")])
+
+
+class Reading(TempDirTest):
+    def load(self, data: bytes):
+        Path("x.pgn").write_bytes(data)
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            game = chesskit.load_game("x.pgn")
+        return game.headers["White"], [n.san() for n in game.mainline()], err.getvalue()
+
+    def test_old_files_that_are_not_utf_8(self):
+        text = '[White "Müller, José"]\r\n\r\n1. e4 { “sí” } e5 *\r\n'
+        for encoding in ("utf-8", "utf-8-sig", "cp1252"):
+            with self.subTest(encoding):
+                white, moves, err = self.load(text.encode(encoding))
+                self.assertEqual((white, moves), ("Müller, José", ["e4", "e5"]))
+                self.assertEqual("Windows-1252" in err, encoding == "cp1252")
+
+    def test_a_byte_of_no_encoding_does_not_stop_it(self):
+        self.assertEqual(self.load(b'[White "A\x81\xfc"]\n\n1. e4 *\n')[:2], ("A\ufffdü", ["e4"]))
 
 
 if __name__ == "__main__":

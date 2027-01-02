@@ -26,8 +26,11 @@ Notes:
   pawn of material for each side; the output says so when it doesn't have one. It gives the
   distance to conversion (DTC: moves to the next capture, promotion or mate) instead of DTM
   and DTZ.
+- The moves since the last capture or pawn move count for the 50-move rule: a PGN has them, and a
+  FEN says them in its fifth field.
 - With local tables, DTZ is sometimes one ply off (Syzygy stores it rounded in some
-  positions; results are exact), and moves are ranked by DTZ.
+  positions), and moves are ranked by DTZ. If that ply could decide whether the 50-move rule
+  makes it a draw, the result says so, and --online may settle it. Other results are exact.
 - Positions with castling rights always go to Lichess.
 """
 
@@ -67,7 +70,21 @@ EXPLAIN = {
 
 WDL_CATEGORY = {2: "win", 1: "cursed-win", 0: "draw", -1: "blessed-loss", -2: "loss"}
 # The opponent's result after our move, best for us first.
-ORDER = {"loss": 0, "blessed-loss": 1, "draw": 2, "cursed-win": 3, "win": 4}
+ORDER = {"loss": 0, "syzygy-loss": 1, "maybe-loss": 1, "blessed-loss": 2, "draw": 3, "cursed-win": 4,
+         "maybe-win": 5, "syzygy-win": 5, "win": 6}
+
+
+def with_clock(category: str, dtz: int | None, clock: int) -> str:
+    """The result when `clock` plies have gone by since the last capture or pawn move. Syzygy's own
+    result takes for granted that there are none."""
+    if not clock or category not in ("win", "loss"):
+        return category
+    if dtz is None:
+        return f"maybe-{category}"
+    plies = abs(dtz) + clock
+    if plies == 100:  # one more, if the DTZ was rounded, is too many
+        return f"syzygy-{category}"
+    return category if plies < 100 else {"win": "cursed-win", "loss": "blessed-loss"}[category]
 
 
 def _probe(tb: chess.syzygy.Tablebase, board: chess.Board) -> dict:
@@ -83,7 +100,7 @@ def _probe(tb: chess.syzygy.Tablebase, board: chess.Board) -> dict:
         dtz = tb.probe_dtz(board)
     except chess.syzygy.MissingTableError:  # WDL-only install
         dtz = None
-    return {**d, "category": WDL_CATEGORY[wdl], "dtz": dtz}
+    return {**d, "category": with_clock(WDL_CATEGORY[wdl], dtz, board.halfmove_clock), "dtz": dtz}
 
 
 def local_lookup(board: chess.Board) -> dict | None:
@@ -109,8 +126,10 @@ def local_lookup(board: chess.Board) -> dict | None:
         dtz = abs(m["dtz"]) if m["dtz"] is not None else 0
         # Mate first; win fast (short DTZ), lose slowly (long DTZ).
         return (not m["checkmate"], ORDER[m["category"]],
-                -dtz if m["category"] in ("win", "cursed-win") else dtz)
+                -dtz if m["category"].endswith("win") else dtz)
     data["moves"] = sorted(moves, key=key)
+    if data["category"].startswith(("syzygy-", "maybe-")):  # a move can settle it, such as a capture that wins
+        data["category"] = INVERT[data["moves"][0]["category"]]
     data["ranked"] = all(m["dtz"] is not None for m in moves)
     data["source"] = f"local Syzygy tables ({path})"
     return data
